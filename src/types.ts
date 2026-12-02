@@ -88,15 +88,27 @@ export interface Application {
   charge?: number;
   details: Record<string, any>;
   fileUrl?: string;
+  phone?: string;
   status: 'processing' | 'clarification' | 'completed' | 'rejected';
   assignedTo?: string; // operator email (display & legacy fallback)
   assignedToUid?: string; // canonical immutable Firebase Auth UID
   date: string;
   updatedAt?: string;
   paymentMethod?: string;
-  paymentStatus?: 'pending' | 'completed';
+  originalPaymentMethod?: string;
+  paymentStatus?: 'pending' | 'completed' | 'failed' | 'refunded';
   razorpayPaymentId?: string;
   razorpayOrderId?: string;
+  razorpayOrderAmountPaise?: number;
+  razorpayOrderCreatedAt?: string;
+  transactionRef?: string;
+  paidAt?: string;
+  refundedAt?: string;
+  refundAmount?: number;
+  lastPaymentError?: string;
+  paymentUpdatedBy?: string;
+  paymentUpdatedByRole?: string;
+  paymentUpdatedAt?: string;
   notes: ApplicationNote[] | Record<string, ApplicationNote>;
 }
 

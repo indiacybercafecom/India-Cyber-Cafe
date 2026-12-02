@@ -508,9 +508,12 @@ function rememberWebhookEvent(eventId: string) {
 
 // Optional hook registered by operatorService for Razorpay webhook application reconciliation
 type ApplicationWebhookHandler = (params: {
+  event?: string;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
   amountPaise?: number;
+  currency?: string;
+  errorDescription?: string;
   notes?: Record<string, any>;
 }) => Promise<boolean>;
 let applicationWebhookHandler: ApplicationWebhookHandler | null = null;
@@ -2631,12 +2634,31 @@ export async function handleRazorpayWebhook(req: Request, res: Response) {
         }
       } else if (applicationWebhookHandler) {
         await applicationWebhookHandler({
+          event,
           razorpayOrderId: rzpOrderId,
           razorpayPaymentId: paymentId,
           amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+          currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
           notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
         }).catch((err: any) => {
           console.warn('Application webhook reconciliation notice:', err?.message || err);
+        });
+      }
+    }
+
+    if (event === 'payment.failed' && rzpOrderId) {
+      const matched = await findOrderByRazorpayOrderId(rzpOrderId);
+      if (!matched && applicationWebhookHandler) {
+        await applicationWebhookHandler({
+          event: 'payment.failed',
+          razorpayOrderId: rzpOrderId,
+          razorpayPaymentId: paymentId,
+          amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+          currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
+          errorDescription: payment?.error_description || payment?.error_reason || 'Payment failed',
+          notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
+        }).catch((err: any) => {
+          console.warn('Application failed-payment webhook notice:', err?.message || err);
         });
       }
     }
@@ -2659,6 +2681,17 @@ export async function handleRazorpayWebhook(req: Request, res: Response) {
           await revokeDigitalDownloads(order.id);
           await updateOrderInDatabase(order.id, { digitalDeliveryStatus: 'revoked' }, rtdbPath);
         }
+      } else if (!matched && applicationWebhookHandler) {
+        await applicationWebhookHandler({
+          event: 'payment.refunded',
+          razorpayOrderId: rzpOrderId,
+          razorpayPaymentId: paymentId,
+          amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+          currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
+          notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
+        }).catch((err: any) => {
+          console.warn('Application refund webhook notice:', err?.message || err);
+        });
       }
     }
 

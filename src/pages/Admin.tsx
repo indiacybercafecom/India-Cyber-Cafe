@@ -16,6 +16,12 @@ import { exportDataComprehensive } from '../services/exportService';
 import { generateSlug } from '../utils/slugGenerator';
 import { fetchAdminPrivacyRequests, updatePrivacyRequestStatus, PRIVACY_REQUEST_CATEGORIES } from '../services/privacyRequestService';
 import { UserAvatar } from '../components/UserAvatar';
+import {
+  formatPaymentMethodLabel,
+  formatPaymentStatusLabel,
+  formatRupees,
+  normalizeApplicationPaymentStatus,
+} from '../utils/applicationPaymentRules';
 const getEmbeddedTimestamp = (id: string | undefined): number | null => {
   const match = id?.match(/^ICC(?:\/STORE)?-(\d{2})(\d{2})(\d{4})-(\d{2})(\d{2})(\d{2})-/);
   if (!match) return null;
@@ -657,53 +663,77 @@ export function Admin({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-navy text-white">
-                    <th className="p-6 font-bold">ID</th>
-                    <th className="p-6 font-bold">User</th>
-                    <th className="p-6 font-bold">Service</th>
-                    <th className="p-6 font-bold">Operator</th>
-                    <th className="p-6 font-bold">Status</th>
-                    <th className="p-6 font-bold">Action</th>
+                    <th className="p-5 font-bold">ID</th>
+                    <th className="p-5 font-bold">User</th>
+                    <th className="p-5 font-bold">Service</th>
+                    <th className="p-5 font-bold">Payment</th>
+                    <th className="p-5 font-bold">Operator</th>
+                    <th className="p-5 font-bold">Status</th>
+                    <th className="p-5 font-bold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredApps.map(app => (
-                    <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="p-6 font-medium text-slate-600">{app.id}</td>
-                      <td className="p-6">
-                        <div className="font-bold text-navy">{app.name}</div>
-                        <div className="text-xs text-slate-400">{app.email}</div>
-                      </td>
-                      <td className="p-6 font-bold text-navy">{app.serviceName}</td>
-                      <td className="p-6 text-slate-500 font-medium">
-                        <div>{app.assignedTo || 'Unassigned'}</div>
-                        {app.assignedTo && !app.assignedToUid && (
-                          <div className="mt-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
-                            Needs UID Migration / Reassign
+                  {filteredApps.map(app => {
+                    const payStatus = normalizeApplicationPaymentStatus(app);
+                    return (
+                      <tr key={app.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-5 font-mono text-xs font-medium text-slate-600">{app.id}</td>
+                        <td className="p-5">
+                          <div className="font-bold text-navy">{app.name}</div>
+                          <div className="text-xs text-slate-400">{app.email}</div>
+                        </td>
+                        <td className="p-5">
+                          <div className="font-bold text-navy">{app.serviceName}</div>
+                          {app.subserviceName && <div className="text-xs text-slate-400">{app.subserviceName}</div>}
+                        </td>
+                        <td className="p-5">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-navy text-sm">{formatRupees(app.charge)}</span>
+                              <span className={`badge ${
+                                payStatus === 'completed' ? 'bg-green-600' :
+                                payStatus === 'failed' ? 'bg-red-600' :
+                                payStatus === 'refunded' ? 'bg-slate-600' : 'bg-amber-500'
+                              }`}>
+                                {formatPaymentStatusLabel(app)}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {formatPaymentMethodLabel(app.paymentMethod)}
+                            </div>
                           </div>
-                        )}
-                      </td>
-                      <td className="p-6">
-                        <span className={`badge ${
-                          app.status === 'completed' ? 'bg-green-500' : 
-                          app.status === 'processing' ? 'bg-orange-500' : 
-                          app.status === 'rejected' ? 'bg-red-500' : 'bg-blue-500'
-                        }`}>
-                          {app.status}
-                        </span>
-                      </td>
-                      <td className="p-6">
-                        <div className="flex gap-2">
-                          <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-sm">View</button>
-                          <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all">
-                            <IconRenderer name="trash" className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="p-5 text-slate-500 font-medium">
+                          <div>{app.assignedTo || 'Unassigned'}</div>
+                          {app.assignedTo && !app.assignedToUid && (
+                            <div className="mt-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                              Needs UID Migration / Reassign
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-5">
+                          <span className={`badge ${
+                            app.status === 'completed' ? 'bg-green-500' :
+                            app.status === 'processing' ? 'bg-orange-500' :
+                            app.status === 'rejected' ? 'bg-red-500' : 'bg-blue-500'
+                          }`}>
+                            {app.status}
+                          </span>
+                        </td>
+                        <td className="p-5">
+                          <div className="flex gap-2">
+                            <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-sm">View</button>
+                            <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all">
+                              <IconRenderer name="trash" className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {filteredApps.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="p-10 text-center text-slate-400 italic">No applications found.</td>
+                      <td colSpan={7} className="p-10 text-center text-slate-400 italic">No applications found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -712,38 +742,53 @@ export function Admin({
 
             {/* Mobile View for Apps */}
             <div className="sm:hidden divide-y divide-slate-100">
-              {filteredApps.map(app => (
-                <div key={app.id} className="p-6 space-y-4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <div className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">{app.id}</div>
-                      <div className="font-bold text-navy">{app.name}</div>
-                      <div className="text-xs text-slate-500">{app.serviceName}</div>
+              {filteredApps.map(app => {
+                const payStatus = normalizeApplicationPaymentStatus(app);
+                return (
+                  <div key={app.id} className="p-6 space-y-3.5">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="text-xs text-slate-400 font-mono font-bold uppercase tracking-wider mb-1">{app.id}</div>
+                        <div className="font-bold text-navy">{app.name}</div>
+                        <div className="text-xs text-slate-500">{app.serviceName}{app.subserviceName ? ` — ${app.subserviceName}` : ''}</div>
+                      </div>
+                      <span className={`badge ${
+                        app.status === 'completed' ? 'bg-green-500' :
+                        app.status === 'processing' ? 'bg-orange-500' :
+                        app.status === 'rejected' ? 'bg-red-500' : 'bg-blue-500'
+                      }`}>
+                        {app.status}
+                      </span>
                     </div>
-                    <span className={`badge ${
-                      app.status === 'completed' ? 'bg-green-500' : 
-                      app.status === 'processing' ? 'bg-orange-500' : 
-                      app.status === 'rejected' ? 'bg-red-500' : 'bg-blue-500'
-                    }`}>
-                      {app.status}
-                    </span>
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
+                      <span className="text-slate-600">
+                        <strong className="text-navy">{formatRupees(app.charge)}</strong> · {formatPaymentMethodLabel(app.paymentMethod)}
+                      </span>
+                      <span className={`badge ${
+                        payStatus === 'completed' ? 'bg-green-600' :
+                        payStatus === 'failed' ? 'bg-red-600' :
+                        payStatus === 'refunded' ? 'bg-slate-600' : 'bg-amber-500'
+                      }`}>
+                        {formatPaymentStatusLabel(app)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-1">
+                      <div className="text-xs text-slate-400 italic">
+                        <div>By: {app.assignedTo || 'Unassigned'}</div>
+                        {app.assignedTo && !app.assignedToUid && (
+                          <div className="mt-0.5 text-amber-700 font-bold not-italic">Needs UID Migration / Reassign</div>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-xs">View</button>
+                        <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 bg-red-50 rounded-lg">
+                          <IconRenderer name="trash" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center pt-2">
-                    <div className="text-xs text-slate-400 italic">
-                      <div>By: {app.assignedTo || 'Unassigned'}</div>
-                      {app.assignedTo && !app.assignedToUid && (
-                        <div className="mt-0.5 text-amber-700 font-bold not-italic">Needs UID Migration / Reassign</div>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-xs">View</button>
-                      <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 bg-red-50 rounded-lg">
-                        <IconRenderer name="trash" className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               {filteredApps.length === 0 && (
                 <div className="p-10 text-center text-slate-400 italic">No applications found.</div>
               )}

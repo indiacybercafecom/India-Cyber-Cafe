@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Application, ApplicationNote, UserProfile } from '../types';
+import { Application, ApplicationNote, PaymentGateway, UserProfile } from '../types';
 import { IconRenderer } from './Icons';
 import { SelectDropdown } from './SelectDropdown';
 import { showToast } from './Toast';
@@ -13,6 +13,14 @@ import {
   updateApplicationPaymentStatusApi,
   type EmailDeliverySummary,
 } from '../services/emailService';
+import { startExistingApplicationOnlinePayment } from '../services/applicationPaymentService';
+import {
+  formatPaymentMethodLabel,
+  formatPaymentStatusLabel,
+  formatRupees,
+  isApplicationPayableOnline,
+  normalizeApplicationPaymentStatus,
+} from '../utils/applicationPaymentRules';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 import { trimWhitespace } from '../utils/sanitizer';
@@ -32,6 +40,8 @@ interface ApplicationDetailsModalProps {
   onClose: () => void;
   currentUser: UserProfile;
   operators: UserProfile[];
+  gateways?: PaymentGateway[];
+  onApplicationUpdated?: (updatedApp: Application) => void;
 }
 
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
@@ -386,7 +396,14 @@ function AttachmentPreviewOverlay({
   );
 }
 
-export function ApplicationDetailsModal({ app, onClose, currentUser, operators }: ApplicationDetailsModalProps) {
+export function ApplicationDetailsModal({
+  app,
+  onClose,
+  currentUser,
+  operators,
+  gateways = [],
+  onApplicationUpdated,
+}: ApplicationDetailsModalProps) {
   const [noteText, setNoteText] = useState('');
   const [newStatus, setNewStatus] = useState('');
   const [noteFile, setNoteFile] = useState<File | null>(null);
@@ -394,6 +411,8 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
   const [downloadingAttachment, setDownloadingAttachment] = useState<string | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentPreviewState | null>(null);
   const [localStatusOverride, setLocalStatusOverride] = useState<string | null>(null);
+  const [localAppOverride, setLocalAppOverride] = useState<Partial<Application> | null>(null);
+  const [paymentStage, setPaymentStage] = useState<'idle' | 'creating_order' | 'checkout_open' | 'verifying'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const staffSubmittingRef = useRef(false);
   const staffClientKeyRef = useRef<string | null>(null);
@@ -421,6 +440,8 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
     setIsReplyExpanded(false);
     setLocalAppendedNotes([]);
     setLocalStatusOverride(null);
+    setLocalAppOverride(null);
+    setPaymentStage('idle');
     setReplyText('');
     setReplyFiles([]);
     setReplyLoading(false);
@@ -444,7 +465,8 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
 
   if (!app) return null;
 
-  const perms = getApplicationPermissions(app, currentUser);
+  const effectiveApp: Application = localAppOverride ? { ...app, ...localAppOverride } : app;
+  const perms = getApplicationPermissions(effectiveApp, currentUser);
 
   if (!perms.canViewApplication) {
     return (
@@ -750,6 +772,52 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
     }
   };
 
+  const handleOwnerPayNow = async () => {
+    if (paymentStage !== 'idle') return;
+    if (!perms.isApplicationOwner && !perms.isAdmin) {
+      showToast('Only the application owner can make online payment.', 'error');
+      return;
+    }
+    if (!isApplicationPayableOnline(effectiveApp)) {
+      showToast('This application is not eligible for online payment.', 'info');
+      return;
+    }
+
+    await startExistingApplicationOnlinePayment({
+      app: effectiveApp,
+      user: currentUser,
+      gateways,
+      onStateChange: (state) => {
+        setPaymentStage(state);
+      },
+      onSuccess: ({ application: updatedApp, transactionRef, alreadyPaid }) => {
+        setLocalAppOverride(updatedApp);
+        onApplicationUpdated?.(updatedApp);
+        if (alreadyPaid) {
+          showToast(
+            transactionRef
+              ? `Payment already confirmed (Ref: ${transactionRef}).`
+              : 'Payment for this application is already confirmed.',
+            'info'
+          );
+        } else {
+          showToast(
+            transactionRef
+              ? `Payment Successful! Transaction Ref: ${transactionRef}`
+              : 'Payment Successful!',
+            'success'
+          );
+        }
+      },
+      onCancel: (msg) => {
+        showToast(msg || 'Payment was cancelled. You can pay anytime.', 'info');
+      },
+      onError: (err) => {
+        showToast(err, 'error', 'Unable to complete payment. Please try again.');
+      },
+    });
+  };
+
   const handleUpdatePaymentStatus = async (status: 'pending' | 'completed') => {
     if (staffSubmittingRef.current || loading) return;
     if (!perms.canUpdatePayment) {
@@ -760,6 +828,13 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
     setLoading(true);
     try {
       const result = await updateApplicationPaymentStatusApi(app.id, status);
+      const updatedPatch: Partial<Application> = {
+        paymentStatus: status,
+        updatedAt: result.updatedAt || new Date().toISOString(),
+        ...(status === 'completed' && !effectiveApp.paidAt ? { paidAt: result.updatedAt || new Date().toISOString() } : {}),
+      };
+      setLocalAppOverride(prev => ({ ...(prev || {}), ...updatedPatch }));
+      onApplicationUpdated?.({ ...effectiveApp, ...updatedPatch });
       if (result.emailDelivery?.hasFailures) {
         showToast(`Payment status updated to ${status}, but email notification could not be sent.`, 'info');
       } else {
@@ -1025,39 +1100,142 @@ export function ApplicationDetailsModal({ app, onClose, currentUser, operators }
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
           {/* Main Info Section */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 sm:gap-y-3 pb-4 border-b border-slate-100">
-            <div className="flex justify-between sm:justify-start gap-2">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">User:</span>
-              <span className="text-slate-600 text-xs sm:text-sm">{app.name}</span>
-            </div>
-            <div className="flex justify-between sm:justify-start gap-2">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">Sub-Service:</span>
-              <span className="text-slate-600 text-xs sm:text-sm">{app.subserviceName || app.serviceName}</span>
-            </div>
-            <div className="flex justify-between sm:justify-start gap-2">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">Charge:</span>
-              <span className="text-slate-600 text-xs sm:text-sm">₹{app.charge}</span>
-            </div>
-            <div className="flex justify-between sm:justify-start gap-2 items-center">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">Status:</span>
-              <span
-                data-testid="app-status-badge"
-                className={`px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold text-white uppercase tracking-wider ${getStatusBadge(displayStatus)}`}
-              >
-                {displayStatus}
-              </span>
-            </div>
-            <div className="flex justify-between sm:justify-start gap-2">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">Payment:</span>
-              <span className="text-slate-600 text-xs sm:text-sm capitalize">{app.paymentMethod?.replace(/_/g, ' ')}</span>
-            </div>
-            <div className="flex justify-between sm:justify-start gap-2 items-center">
-              <span className="text-navy font-bold text-xs sm:text-sm min-w-[100px] sm:min-w-[140px]">Pay Status:</span>
-              <span className={`px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold text-white uppercase tracking-wider ${app.paymentStatus === 'completed' ? 'bg-green-500' : 'bg-orange-500'}`}>
-                {app.paymentStatus || 'pending'}
-              </span>
-            </div>
-          </div>
+          {(() => {
+            const normalizedPayStatus = normalizeApplicationPaymentStatus(effectiveApp);
+            const payBadgeClass =
+              normalizedPayStatus === 'completed'
+                ? 'bg-green-600'
+                : normalizedPayStatus === 'failed'
+                  ? 'bg-red-600'
+                  : normalizedPayStatus === 'refunded'
+                    ? 'bg-slate-600'
+                    : 'bg-amber-500';
+            const txRef = effectiveApp.transactionRef || effectiveApp.razorpayPaymentId;
+            const showOwnerPayBox = perms.isApplicationOwner && isApplicationPayableOnline(effectiveApp);
+
+            return (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 pb-4 border-b border-slate-100">
+                  <div className="flex justify-between sm:justify-start gap-2">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Application ID:</span>
+                    <span className="text-slate-700 font-mono text-xs sm:text-sm break-all" data-testid="modal-app-id">{effectiveApp.id}</span>
+                  </div>
+                  <div className="flex justify-between sm:justify-start gap-2">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Applicant:</span>
+                    <span className="text-slate-600 text-xs sm:text-sm">{effectiveApp.name}</span>
+                  </div>
+                  <div className="flex justify-between sm:justify-start gap-2">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Service:</span>
+                    <span className="text-slate-700 font-semibold text-xs sm:text-sm">{effectiveApp.serviceName}</span>
+                  </div>
+                  {effectiveApp.subserviceName && (
+                    <div className="flex justify-between sm:justify-start gap-2">
+                      <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Sub-Service:</span>
+                      <span className="text-slate-600 text-xs sm:text-sm">{effectiveApp.subserviceName}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between sm:justify-start gap-2 items-center">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">App Status:</span>
+                    <span
+                      data-testid="app-status-badge"
+                      className={`px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold text-white uppercase tracking-wider ${getStatusBadge(displayStatus)}`}
+                    >
+                      {displayStatus}
+                    </span>
+                  </div>
+                  <div className="flex justify-between sm:justify-start gap-2">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Amount:</span>
+                    <span className="text-navy font-bold text-xs sm:text-sm">{formatRupees(effectiveApp.charge)}</span>
+                  </div>
+                  <div className="flex justify-between sm:justify-start gap-2">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Payment Method:</span>
+                    <span className="text-slate-600 text-xs sm:text-sm">
+                      {formatPaymentMethodLabel(effectiveApp.paymentMethod)}
+                      {effectiveApp.originalPaymentMethod === 'pay_after_work' && effectiveApp.paymentMethod === 'razorpay' && (
+                        <span className="block text-[10px] text-slate-400">(Originally Pay After Work)</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between sm:justify-start gap-2 items-center">
+                    <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Payment Status:</span>
+                    <span
+                      data-testid="modal-payment-status-badge"
+                      className={`px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold text-white uppercase tracking-wider ${payBadgeClass}`}
+                    >
+                      {formatPaymentStatusLabel(effectiveApp)}
+                    </span>
+                  </div>
+                  {txRef && (
+                    <div className="flex justify-between sm:justify-start gap-2 sm:col-span-2">
+                      <span className="text-navy font-bold text-xs sm:text-sm min-w-[110px] sm:min-w-[130px]">Transaction Ref:</span>
+                      <span className="text-green-700 font-mono text-xs sm:text-sm break-all" data-testid="modal-tx-ref">
+                        {txRef}
+                        {effectiveApp.paidAt && (
+                          <span className="text-slate-400 font-sans text-[11px] ml-2">
+                            (Paid on {new Date(effectiveApp.paidAt).toLocaleString('en-IN')})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Customer Pay Now Section (Shown to Application Owner whenever online payment is pending/failed) */}
+                {showOwnerPayBox && (
+                  <div
+                    data-testid="modal-owner-payment-box"
+                    className="rounded-2xl border border-green-200 bg-green-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-navy flex items-center gap-2">
+                        <IconRenderer name="credit-card" className="w-4 h-4 text-green-700 shrink-0" />
+                        <span>
+                          {normalizedPayStatus === 'failed'
+                            ? 'Previous Payment Attempt Failed'
+                            : 'Complete Your Service Payment Online'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {effectiveApp.paymentMethod === 'pay_after_work'
+                          ? 'Pay securely anytime using UPI, Cards, or NetBanking via Razorpay. Your payment status updates automatically.'
+                          : 'Complete your pending online payment securely via Razorpay.'}
+                      </p>
+                      {effectiveApp.lastPaymentError && normalizedPayStatus === 'failed' && (
+                        <p className="text-[11px] text-red-700 font-medium">
+                          Last error: {effectiveApp.lastPaymentError}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={paymentStage !== 'idle'}
+                      data-testid="modal-pay-now-btn"
+                      onClick={handleOwnerPayNow}
+                      className="shrink-0 bg-green-600 hover:bg-green-700 text-white font-bold px-5 py-3 rounded-xl text-xs sm:text-sm shadow-md shadow-green-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      {paymentStage !== 'idle' ? (
+                        <>
+                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span>
+                            {paymentStage === 'verifying'
+                              ? 'Verifying Payment...'
+                              : paymentStage === 'checkout_open'
+                                ? 'Checkout Open...'
+                                : 'Starting Payment...'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <IconRenderer name="credit-card" className="w-4 h-4" />
+                          <span>Pay Now — {formatRupees(effectiveApp.charge)}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {/* Form Information Section */}
           <div className="space-y-2 sm:space-y-4 pb-4 border-b border-slate-100">

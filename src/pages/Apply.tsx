@@ -9,11 +9,12 @@ import { showToast } from '../components/Toast';
 import { auth } from '../firebase';
 import {
   createApplicationApi,
-  createApplicationPaymentApi,
-  confirmApplicationPaymentApi,
-  recoverApplicationPaymentApi,
   uploadApplicationAttachmentApi,
 } from '../services/emailService';
+import {
+  startNewApplicationOnlinePayment,
+  recoverPendingApplicationPaymentIfAny,
+} from '../services/applicationPaymentService';
 import {
   MAX_SERVICE_FILE_SIZE,
   uploadFileWithRetry,
@@ -22,13 +23,17 @@ import {
 import { useSubmissionLifecycle } from '../hooks/useSubmissionLifecycle';
 import { SEO } from '../components/SEO';
 import { ShareButton } from '../components/ShareButton';
+import { PaymentMethodSelector } from '../components/PaymentMethodSelector';
 import { getServiceShareData, getSubServiceShareData } from '../utils/shareUtils';
-import { getRazorpayKeyId, loadRazorpayScript } from '../services/razorpayService';
+import { loadRazorpayScript } from '../services/razorpayService';
 import { sanitizeFormData } from '../utils/sanitizer';
 import { ApplySkeleton } from '../components/Skeleton';
 import { getFriendlyErrorMessage } from '../utils/errorHandler';
-
-const PENDING_APP_PAYMENT_KEY = 'icc_pending_app_payment';
+import {
+  type ApplicationPaymentMethod,
+  formatRupees,
+  resolveApplyPaymentFlow,
+} from '../utils/applicationPaymentRules';
 
 interface ApplyProps {
   services: Service[];
@@ -81,6 +86,18 @@ export function Apply({
     percent: 0,
   });
 
+  // Explicit payment method selection modal state (used when 2+ payment methods are enabled)
+  const [isPaymentSelectorOpen, setIsPaymentSelectorOpen] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<ApplicationPaymentMethod | null>(null);
+  const [paymentSelectorError, setPaymentSelectorError] = useState<string | null>(null);
+  const preparedSubmissionRef = useRef<{
+    sanitizedDetails: Record<string, any>;
+    applicantPhone: string;
+    subserviceName?: string;
+    charge: number;
+    methods: ApplicationPaymentMethod[];
+  } | null>(null);
+
   const {
     isSubmitting: loading,
     submittingRef,
@@ -88,13 +105,19 @@ export function Apply({
     rotateIdempotencyKey,
   } = useSubmissionLifecycle();
 
+  const paymentFlow = resolveApplyPaymentFlow(selectedSubService);
+
   useEffect(() => {
     rotateIdempotencyKey();
+    setIsPaymentSelectorOpen(false);
+    setSelectedPaymentMethod(null);
+    setPaymentSelectorError(null);
+    preparedSubmissionRef.current = null;
   }, [serviceId, subserviceName, rotateIdempotencyKey]);
 
   useEffect(() => {
-    const methods = selectedSubService?.paymentMethods || [];
-    if (selectedSubService && methods.includes('razorpay') && (Number(selectedSubService.charge) || 0) > 0) {
+    const flow = resolveApplyPaymentFlow(selectedSubService);
+    if (selectedSubService && flow.methods.includes('razorpay') && flow.charge > 0) {
       void loadRazorpayScript(12000);
     }
   }, [selectedSubService]);
@@ -109,27 +132,13 @@ export function Apply({
   // Attempt crash/tab-close payment recovery if a paid service application was interrupted
   useEffect(() => {
     if (!isAuthenticated || !auth.currentUser) return;
-    let pendingRaw: string | null = null;
-    try {
-      pendingRaw = window.localStorage.getItem(PENDING_APP_PAYMENT_KEY);
-    } catch {}
-    if (!pendingRaw) return;
-
     let cancelled = false;
     (async () => {
-      try {
-        const pending = JSON.parse(pendingRaw!);
-        if (!pending?.appId || (pending.createdAt && Date.now() - pending.createdAt > 6 * 60 * 60 * 1000)) {
-          try { window.localStorage.removeItem(PENDING_APP_PAYMENT_KEY); } catch {}
-          return;
-        }
-        const rec = await recoverApplicationPaymentApi(pending.appId);
-        if (!cancelled && rec?.verified && rec?.application) {
-          try { window.localStorage.removeItem(PENDING_APP_PAYMENT_KEY); } catch {}
-          showToast('Recovered your completed payment and confirmed your application!', 'success');
-          onSuccess();
-        }
-      } catch {}
+      const recovered = await recoverPendingApplicationPaymentIfAny();
+      if (!cancelled && recovered.recovered) {
+        showToast('Recovered your completed payment and confirmed your application!', 'success');
+        onSuccess();
+      }
     })();
 
     return () => {
@@ -245,6 +254,127 @@ export function Apply({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
+  const executeApplicationSubmission = async (params: {
+    method: ApplicationPaymentMethod;
+    sanitizedDetails: Record<string, any>;
+    applicantPhone: string;
+    subserviceName?: string;
+    idempotencyKey: string;
+    signal: AbortSignal;
+  }) => {
+    const { method, sanitizedDetails, applicantPhone, subserviceName: subName, idempotencyKey, signal } = params;
+
+    if (method === 'razorpay') {
+      if (!user) {
+        throw new Error('Please login to proceed with online payment.');
+      }
+
+      await startNewApplicationOnlinePayment({
+        serviceId: service.id,
+        serviceName: service.name,
+        subserviceName: subName,
+        details: sanitizedDetails,
+        phone: applicantPhone,
+        clientRequestId: idempotencyKey,
+        user,
+        gateways,
+        signal,
+        onVerifyingChange: (verifying) => {
+          paymentProcessingRef.current = verifying;
+          if (isMountedRef.current) setPaymentProcessing(verifying);
+        },
+        onSuccess: () => {
+          if (isMountedRef.current) {
+            setIsPaymentSelectorOpen(false);
+            setPaymentSelectorError(null);
+            preparedSubmissionRef.current = null;
+          }
+          rotateIdempotencyKey();
+          showToast('Application Submitted Successfully!', 'success');
+          onSuccess();
+        },
+        onCancel: (msg) => {
+          showToast(msg || "Payment was cancelled. You can try again whenever you're ready.", 'info');
+        },
+        onError: (err) => {
+          showToast(err, 'error', 'Payment could not be completed. Please try again.');
+        },
+      });
+
+      if (isMountedRef.current) {
+        setIsPaymentSelectorOpen(false);
+        setPaymentSelectorError(null);
+      }
+      return;
+    }
+
+    await createApplicationApi(
+      {
+        serviceId: service.id,
+        subserviceName: subName,
+        paymentMethod: method,
+        details: sanitizedDetails,
+        phone: applicantPhone,
+        clientRequestId: idempotencyKey,
+      },
+      { signal }
+    );
+
+    if (isMountedRef.current) {
+      setIsPaymentSelectorOpen(false);
+      setPaymentSelectorError(null);
+      preparedSubmissionRef.current = null;
+    }
+
+    if (method === 'pay_after_work') {
+      showToast('Application submitted with Pay After Work! You can pay anytime from My Applications.', 'success');
+    } else {
+      showToast('Application Submitted Successfully!', 'success');
+    }
+    onSuccess();
+  };
+
+  const handleConfirmSelectedPaymentMethod = async () => {
+    if (submittingRef.current || paymentProcessingRef.current) return;
+    const prepared = preparedSubmissionRef.current;
+    if (!prepared || !selectedPaymentMethod) {
+      setPaymentSelectorError('Please select a payment option to continue.');
+      return;
+    }
+    if (!prepared.methods.includes(selectedPaymentMethod)) {
+      setPaymentSelectorError('Selected payment method is not enabled for this service.');
+      return;
+    }
+
+    setPaymentSelectorError(null);
+    const chosenMethod = selectedPaymentMethod;
+
+    try {
+      await runSubmission(
+        async ({ signal, idempotencyKey, setPhase }) => {
+          setPhase('submitting');
+          await executeApplicationSubmission({
+            method: chosenMethod,
+            sanitizedDetails: prepared.sanitizedDetails,
+            applicantPhone: prepared.applicantPhone,
+            subserviceName: prepared.subserviceName,
+            idempotencyKey,
+            signal,
+          });
+        },
+        { rotateKeyOnSuccess: chosenMethod !== 'razorpay' }
+      );
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        const msg = getFriendlyErrorMessage(error, 'Unable to process your selection. Please try again.');
+        if (isMountedRef.current) {
+          setPaymentSelectorError(msg);
+        }
+        showToast(error, 'error', msg);
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current || paymentProcessingRef.current) return;
@@ -307,8 +437,7 @@ export function Apply({
       }
     }
 
-    const methods = selectedSubService?.paymentMethods || [];
-    const hasRazorpay = Boolean(selectedSubService && methods.includes('razorpay') && (Number(selectedSubService.charge) || 0) > 0);
+    const decision = resolveApplyPaymentFlow(selectedSubService);
 
     try {
       await runSubmission(
@@ -384,7 +513,6 @@ export function Apply({
             }
           }
 
-          setPhase('submitting');
           const sanitizedDetails = sanitizeFormData({ ...formData, ...uploadedFiles });
           const applicantPhone =
             user.phone ||
@@ -396,145 +524,36 @@ export function Apply({
               ''
             ).trim();
 
-          if (hasRazorpay && selectedSubService) {
-          const createRes = await createApplicationPaymentApi(
-            {
-              serviceId: service.id,
-              subserviceName: selectedSubService.name,
-              details: sanitizedDetails,
-              phone: applicantPhone,
-              clientRequestId: idempotencyKey,
-            },
-            { signal }
-          );
-
-          if (!createRes?.razorpayOrderId || !createRes?.appId) {
-            throw new Error(createRes?.error || 'Unable to start online payment right now.');
+          // Multiple payment methods configured (e.g., Razorpay + Pay After Work):
+          // ALWAYS require explicit user selection instead of auto-launching Razorpay.
+          if (decision.mode === 'select') {
+            preparedSubmissionRef.current = {
+              sanitizedDetails,
+              applicantPhone,
+              subserviceName: selectedSubService?.name,
+              charge: decision.charge,
+              methods: decision.methods,
+            };
+            if (isMountedRef.current) {
+              setSelectedPaymentMethod(null);
+              setPaymentSelectorError(null);
+              setIsPaymentSelectorOpen(true);
+            }
+            return;
           }
 
-          const scriptLoaded = await loadRazorpayScript(12000);
-          if (!scriptLoaded || !window.Razorpay) {
-            throw new Error('Payment system not available. Please refresh the page.');
-          }
-
-          try {
-            window.localStorage.setItem(
-              PENDING_APP_PAYMENT_KEY,
-              JSON.stringify({ appId: createRes.appId, createdAt: Date.now() })
-            );
-          } catch {}
-
-          const activeRazorpay = gateways.find(g => g.type === 'razorpay' && g.active);
-          const key = createRes.keyId || activeRazorpay?.credentials?.keyId || getRazorpayKeyId();
-          if (!key) {
-            throw new Error('Payment gateway is not configured right now. Your filled form details remain saved.');
-          }
-
-          const options = {
-            key,
-            amount: createRes.amount,
-            currency: createRes.currency || 'INR',
-            order_id: createRes.razorpayOrderId,
-            name: 'India Cyber Cafe',
-            description: `Payment for ${service.name}`,
-            handler: async (response: any) => {
-              if (paymentProcessingRef.current) return;
-              paymentProcessingRef.current = true;
-              if (isMountedRef.current) setPaymentProcessing(true);
-
-              try {
-                const confirmRes = await confirmApplicationPaymentApi(createRes.appId, {
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_signature: response.razorpay_signature,
-                });
-
-                if (!confirmRes?.verified) {
-                  throw new Error(confirmRes?.error || 'Payment verification failed');
-                }
-
-                try { window.localStorage.removeItem(PENDING_APP_PAYMENT_KEY); } catch {}
-                rotateIdempotencyKey();
-                showToast('Application Submitted Successfully!');
-                onSuccess();
-              } catch (err: any) {
-                console.error('Application payment confirmation error:', err);
-                const recovered = await recoverApplicationPaymentApi(createRes.appId).catch(() => null);
-                if (recovered?.verified) {
-                  try { window.localStorage.removeItem(PENDING_APP_PAYMENT_KEY); } catch {}
-                  rotateIdempotencyKey();
-                  showToast('Application Submitted Successfully!');
-                  onSuccess();
-                  return;
-                }
-                paymentProcessingRef.current = false;
-                if (isMountedRef.current) setPaymentProcessing(false);
-                showToast(err, 'error', 'Payment could not be verified. Please check Track Applications before retrying.');
-              }
-            },
-            prefill: {
-              name: user.name,
-              email: user.email,
-              contact: applicantPhone || '',
-            },
-            modal: {
-              ondismiss: async () => {
-                paymentProcessingRef.current = false;
-                if (isMountedRef.current) setPaymentProcessing(false);
-                const recovered = await recoverApplicationPaymentApi(createRes.appId).catch(() => null);
-                if (recovered?.verified && isMountedRef.current) {
-                  try { window.localStorage.removeItem(PENDING_APP_PAYMENT_KEY); } catch {}
-                  rotateIdempotencyKey();
-                  showToast('Payment detected! Application submitted.', 'success');
-                  onSuccess();
-                  return;
-                }
-                showToast("Payment was cancelled. You can try again whenever you're ready.", 'info');
-              },
-            },
-            theme: { color: '#FF9933' },
-          };
-
-          const rzp = new (window as any).Razorpay(options);
-          if (typeof rzp?.on === 'function') {
-            rzp.on('payment.failed', (failureResp: any) => {
-              paymentProcessingRef.current = false;
-              if (isMountedRef.current) setPaymentProcessing(false);
-              showToast(
-                failureResp?.error?.description || failureResp?.error?.reason || 'Payment failed. Please try again.',
-                'error'
-              );
-            });
-          }
-          rzp.open();
-          return;
-        }
-
-        const resolvedMethod = methods.includes('pay_after_work')
-          ? 'pay_after_work'
-          : methods.includes('cash')
-            ? 'cash'
-            : methods.includes('free') || (selectedSubService && Number(selectedSubService.charge || 0) === 0)
-              ? 'free'
-              : 'cash';
-
-        await createApplicationApi(
-          {
-            serviceId: service.id,
+          setPhase('submitting');
+          await executeApplicationSubmission({
+            method: decision.defaultMethod,
+            sanitizedDetails,
+            applicantPhone,
             subserviceName: selectedSubService?.name,
-            paymentMethod: resolvedMethod,
-            details: sanitizedDetails,
-            phone: applicantPhone,
-            clientRequestId: idempotencyKey,
-          },
-          { signal }
-        );
-
-        showToast('Application Submitted Successfully!');
-        onSuccess();
-      },
-      { rotateKeyOnSuccess: !hasRazorpay }
-    );
+            idempotencyKey,
+            signal,
+          });
+        },
+        { rotateKeyOnSuccess: decision.mode === 'direct' && decision.defaultMethod !== 'razorpay' }
+      );
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
         showToast(error, 'error', 'Something went wrong. Please try again.');
@@ -965,9 +984,19 @@ export function Apply({
             ) : !isAuthenticated ? (
               <span className="flex items-center justify-center gap-2">
                 <IconRenderer name="lock" className="w-4 h-4 shrink-0" />
-                <span>{selectedSubService ? 'Login Required to Pay & Submit' : 'Login Required to Submit'}</span>
+                <span>{selectedSubService && paymentFlow.charge > 0 ? 'Login Required to Pay & Submit' : 'Login Required to Submit'}</span>
               </span>
-            ) : selectedSubService ? 'Proceed to Payment' : 'Submit Application'}
+            ) : !selectedSubService ? (
+              'Submit Application'
+            ) : paymentFlow.mode === 'select' ? (
+              'Continue & Choose Payment Method'
+            ) : paymentFlow.defaultMethod === 'razorpay' ? (
+              `Proceed to Pay ${formatRupees(paymentFlow.charge)}`
+            ) : paymentFlow.defaultMethod === 'pay_after_work' ? (
+              'Submit Application (Pay After Work)'
+            ) : (
+              'Submit Application'
+            )}
           </button>
 
           {!isAuthenticated && !authLoading && !userDisabled && (
@@ -987,6 +1016,27 @@ export function Apply({
         </form>
         </div>
       </div>
+
+      <PaymentMethodSelector
+        isOpen={isPaymentSelectorOpen}
+        serviceName={service.name}
+        subserviceName={selectedSubService?.name}
+        charge={paymentFlow.charge}
+        methods={preparedSubmissionRef.current?.methods || paymentFlow.methods}
+        selectedMethod={selectedPaymentMethod}
+        onSelectMethod={(method) => {
+          setSelectedPaymentMethod(method);
+          setPaymentSelectorError(null);
+        }}
+        onConfirm={handleConfirmSelectedPaymentMethod}
+        onClose={() => {
+          if (loading || paymentProcessing) return;
+          setIsPaymentSelectorOpen(false);
+          setPaymentSelectorError(null);
+        }}
+        submitting={loading}
+        error={paymentSelectorError}
+      />
     </div>
   );
 }

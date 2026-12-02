@@ -607,6 +607,9 @@ function AppContent() {
                     gateways={gateways.gateways}
                     onViewDetails={handleOpenTrackApp}
                     onUpdateApp={userApplications.updateApplication}
+                    onApplicationUpdated={(updatedApp) => {
+                      setSelectedApp((prev) => (prev && prev.id === updatedApp.id ? { ...prev, ...updatedApp } : prev));
+                    }}
                     ordersLoading={ordersLoading}
                     ordersError={ordersError}
                     onRetryOrders={userIsAdmin ? adminOrders.retry : userOrders.retry}
@@ -638,6 +641,9 @@ function AppContent() {
                     gateways={gateways.gateways}
                     onViewDetails={handleOpenTrackApp}
                     onUpdateApp={userApplications.updateApplication}
+                    onApplicationUpdated={(updatedApp) => {
+                      setSelectedApp((prev) => (prev && prev.id === updatedApp.id ? { ...prev, ...updatedApp } : prev));
+                    }}
                     ordersLoading={ordersLoading}
                     ordersError={ordersError}
                     onRetryOrders={userIsAdmin ? adminOrders.retry : userOrders.retry}
@@ -793,6 +799,10 @@ function AppContent() {
           onClose={handleCloseAppModal}
           currentUser={user}
           operators={userIsAdmin ? users.filter((u) => u.role === 'operator' && !u.disabled) : []}
+          gateways={gateways.gateways}
+          onApplicationUpdated={(updatedApp) => {
+            setSelectedApp((prev) => (prev && prev.id === updatedApp.id ? { ...prev, ...updatedApp } : prev));
+          }}
         />
       )}
 

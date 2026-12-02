@@ -32,7 +32,7 @@
     },
 
     "applications": {
-      ".indexOn": ["userId", "uid", "email", "phone", "status", "assignedTo", "assignedToUid", "date"],
+      ".indexOn": ["userId", "uid", "email", "phone", "status", "assignedTo", "assignedToUid", "date", "razorpayOrderId", "razorpayPaymentId"],
       ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (query.orderByChild === 'uid' && query.equalTo === auth.uid) || (query.orderByChild === 'userId' && query.equalTo === auth.uid) || (root.child('users').child(auth.uid).child('role').val() === 'operator' && root.child('users').child(auth.uid).child('disabled').val() !== true && query.orderByChild === 'assignedToUid' && query.equalTo === auth.uid))",
 
       "$appId": {

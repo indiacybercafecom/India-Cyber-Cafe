@@ -453,6 +453,12 @@ function recordAppIdempotency(key: string | undefined, result: any) {
 
 let serviceCatalogCache: { expiresAt: number; services: any[] } = { expiresAt: 0, services: [] };
 async function loadServiceCatalog(): Promise<any[]> {
+  if (isTestMode()) {
+    const testServices = (readTestStore() as any).services;
+    if (Array.isArray(testServices) && testServices.length > 0) {
+      return testServices;
+    }
+  }
   if (Date.now() < serviceCatalogCache.expiresAt && serviceCatalogCache.services.length > 0) {
     return serviceCatalogCache.services;
   }
@@ -535,6 +541,33 @@ let testPaymentInitBehavior: {
   firebaseWriteMode?: 'ok' | 'reject' | 'permission_denied' | 'timeout';
 } = {};
 
+export interface TestApplicationPaymentGatewayMock {
+  fetchPayment?: (paymentId: string) => Promise<{
+    id?: string;
+    order_id?: string;
+    amount?: number;
+    currency?: string;
+    status?: string;
+    error_description?: string;
+  } | null>;
+  fetchOrderPayments?: (orderId: string) => Promise<Array<{
+    id: string;
+    order_id?: string;
+    amount: number;
+    currency: string;
+    status: string;
+  }>>;
+}
+
+let testPaymentVerifyMock: TestApplicationPaymentGatewayMock | null = null;
+const inFlightApplicationPaymentFinalizations = new Map<string, Promise<any>>();
+const usedApplicationPaymentIds = new Map<string, string>();
+
+export function setApplicationPaymentGatewayMockForTesting(mock: TestApplicationPaymentGatewayMock | null) {
+  if (!isTestMode()) return;
+  testPaymentVerifyMock = mock;
+}
+
 export function setOperatorTestDbBehaviorForTesting(opts: { delayMs?: number; timeoutMs?: number }) {
   if (!isTestMode()) return;
   if (typeof opts.delayMs === 'number') testDbDelayMs = Math.max(0, opts.delayMs);
@@ -557,9 +590,13 @@ export function resetPaymentInitCachesForTesting() {
   appIdempotencyCache.clear();
   pendingDraftsMap = null;
   inFlightPaymentCreates.clear();
+  inFlightApplicationPaymentFinalizations.clear();
+  usedApplicationPaymentIds.clear();
   createdGatewayOrdersByDedupKey.clear();
   callbackRateLimitMap.clear();
+  serviceCatalogCache = { expiresAt: 0, services: [] };
   testPaymentInitBehavior = {};
+  testPaymentVerifyMock = null;
 }
 
 async function runWithTestDbTiming<T>(op: () => T, label: string): Promise<T> {
@@ -2037,107 +2074,1008 @@ export async function handleGetOperatorAttachment(req: Request, res: Response) {
   }
 }
 
+function normalizeServerPaymentStatus(app: any): 'pending' | 'completed' | 'failed' | 'refunded' {
+  if (!app) return 'pending';
+  const raw = String(app.paymentStatus || '').trim().toLowerCase();
+  if (raw === 'completed' || raw === 'paid' || raw === 'captured' || raw === 'success') return 'completed';
+  if (raw === 'refunded') return 'refunded';
+  if (raw === 'failed') return 'failed';
+  if (raw === 'pending' || raw === 'unpaid' || raw === 'initiated') return 'pending';
+  const charge = Math.max(0, Number(app.charge) || 0);
+  const method = String(app.paymentMethod || '').trim().toLowerCase();
+  if (charge <= 0 || method === 'free') return 'completed';
+  return 'pending';
+}
+
+function evaluateAppPayableOnlineServer(app: any): {
+  payable: boolean;
+  statusCode?: number;
+  code?: string;
+  reason?: string;
+} {
+  if (!app) {
+    return { payable: false, statusCode: 404, code: 'APPLICATION_NOT_FOUND', reason: 'Application not found.' };
+  }
+  const appStatus = String(app.status || '').trim().toLowerCase();
+  if (appStatus === 'rejected' || appStatus === 'cancelled' || appStatus === 'canceled') {
+    return {
+      payable: false,
+      statusCode: 400,
+      code: 'APPLICATION_NOT_PAYABLE',
+      reason: 'Payment is not allowed for cancelled or rejected applications.',
+    };
+  }
+  const payStatus = normalizeServerPaymentStatus(app);
+  if (payStatus === 'completed') {
+    return {
+      payable: false,
+      statusCode: 409,
+      code: 'ALREADY_PAID',
+      reason: 'Payment for this application has already been completed.',
+    };
+  }
+  if (payStatus === 'refunded') {
+    return {
+      payable: false,
+      statusCode: 409,
+      code: 'ALREADY_REFUNDED',
+      reason: 'This application payment was already refunded.',
+    };
+  }
+  const charge = Number(app.charge);
+  if (!Number.isFinite(charge) || charge <= 0) {
+    return {
+      payable: false,
+      statusCode: 400,
+      code: 'ZERO_CHARGE_SERVICE',
+      reason: 'This application has no payable service charge.',
+    };
+  }
+  const method = String(app.paymentMethod || '').trim().toLowerCase();
+  if (method === 'free' || method === 'cash') {
+    return {
+      payable: false,
+      statusCode: 400,
+      code: 'PAYMENT_METHOD_NOT_ONLINE',
+      reason: 'Online payment is not enabled for cash or free applications.',
+    };
+  }
+  if (method && method !== 'pay_after_work' && method !== 'razorpay' && method !== 'online') {
+    return {
+      payable: false,
+      statusCode: 400,
+      code: 'PAYMENT_METHOD_NOT_ONLINE',
+      reason: 'This application payment method cannot be settled online.',
+    };
+  }
+  return { payable: true };
+}
+
+function sanitizePaymentLedgerKey(paymentId: string): string {
+  return `rzp_${String(paymentId || '').trim().replace(/[/.#$[\]]/g, '_')}`;
+}
+
+async function withApplicationPaymentLock<T>(appId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = inFlightApplicationPaymentFinalizations.get(appId) || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => current, () => current);
+  inFlightApplicationPaymentFinalizations.set(appId, chained);
+  await previous.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inFlightApplicationPaymentFinalizations.get(appId) === chained) {
+      inFlightApplicationPaymentFinalizations.delete(appId);
+    }
+  }
+}
+
+async function findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId: string): Promise<string | null> {
+  const cleanId = cleanText(razorpayPaymentId, 120);
+  if (!cleanId) return null;
+
+  const cachedOwner = usedApplicationPaymentIds.get(cleanId);
+  if (cachedOwner) return cachedOwner;
+
+  const deterministicKey = sanitizePaymentLedgerKey(cleanId);
+  if (isTestMode()) {
+    const store = readTestStore();
+    const directLedger = store.payments?.[deterministicKey] || store.payments?.[`pay_${cleanId}`];
+    if (directLedger?.orderId) {
+      usedApplicationPaymentIds.set(cleanId, String(directLedger.orderId));
+      return String(directLedger.orderId);
+    }
+    for (const p of Object.values(store.payments || {}) as any[]) {
+      if (p && String(p.paymentId || '') === cleanId && p.orderId) {
+        usedApplicationPaymentIds.set(cleanId, String(p.orderId));
+        return String(p.orderId);
+      }
+    }
+    for (const a of Object.values(store.applications || {}) as any[]) {
+      if (a && String(a.razorpayPaymentId || '') === cleanId && a.id) {
+        usedApplicationPaymentIds.set(cleanId, String(a.id));
+        return String(a.id);
+      }
+    }
+    return null;
+  }
+
+  if (ensureAdminInit() && rtdbAdmin) {
+    try {
+      const directSnap = await withTimeout(
+        rtdbAdmin.ref(`payments/${deterministicKey}`).once('value'),
+        5000,
+        'Lookup payment ledger key'
+      );
+      if (directSnap.exists()) {
+        const val = directSnap.val();
+        if (val?.orderId) {
+          usedApplicationPaymentIds.set(cleanId, String(val.orderId));
+          return String(val.orderId);
+        }
+      }
+      const querySnap = await withTimeout(
+        rtdbAdmin.ref('payments').orderByChild('paymentId').equalTo(cleanId).limitToFirst(1).once('value'),
+        5000,
+        'Query payment ledger by paymentId'
+      );
+      if (querySnap.exists()) {
+        const first: any = Object.values(querySnap.val() || {})[0];
+        if (first?.orderId) {
+          usedApplicationPaymentIds.set(cleanId, String(first.orderId));
+          return String(first.orderId);
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
+function rememberUsedPaymentId(razorpayPaymentId: string, ownerAppId: string) {
+  if (!razorpayPaymentId || !ownerAppId) return;
+  if (usedApplicationPaymentIds.size >= 5000) {
+    const first = usedApplicationPaymentIds.keys().next().value;
+    if (first) usedApplicationPaymentIds.delete(first);
+  }
+  usedApplicationPaymentIds.set(razorpayPaymentId, ownerAppId);
+}
+
+function verifyRazorpayPaymentSignature(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}): { ok: boolean; statusCode?: number; code?: string; error?: string } {
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = params;
+  const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+
+  if (!isTestMode()) {
+    if (!keySecret) {
+      return { ok: false, statusCode: 503, code: 'RAZORPAY_UNCONFIGURED', error: 'Razorpay secret not configured on server.' };
+    }
+    const expected = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+      .digest('hex');
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(razorpaySignature), 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return { ok: false, statusCode: 400, code: 'INVALID_PAYMENT_SIGNATURE', error: 'Invalid Razorpay signature.' };
+    }
+    return { ok: true };
+  }
+
+  const testSecret = keySecret || 'test_rzp_secret';
+  const expectedTestSig = crypto
+    .createHmac('sha256', testSecret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest('hex');
+  const a = Buffer.from(expectedTestSig, 'utf8');
+  const b = Buffer.from(String(razorpaySignature), 'utf8');
+  const validHmac = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!validHmac && String(razorpaySignature) !== 'test_valid_sig') {
+    return { ok: false, statusCode: 400, code: 'INVALID_PAYMENT_SIGNATURE', error: 'Invalid test Razorpay signature.' };
+  }
+  return { ok: true };
+}
+
+async function verifyRazorpayPaymentWithGateway(params: {
+  razorpayPaymentId: string;
+  razorpayOrderId: string;
+  expectedAmountPaise: number;
+}): Promise<{ ok: boolean; statusCode?: number; code?: string; error?: string; payment?: any }> {
+  const { razorpayPaymentId, razorpayOrderId, expectedAmountPaise } = params;
+
+  const validatePaymentEntity = (pData: any) => {
+    if (!pData || typeof pData !== 'object') {
+      return { ok: false, statusCode: 400, code: 'PAYMENT_NOT_FOUND', error: 'Unable to verify payment record with Razorpay.' };
+    }
+    if (pData.order_id && String(pData.order_id) !== razorpayOrderId) {
+      return { ok: false, statusCode: 400, code: 'ORDER_MISMATCH', error: 'Payment does not belong to this Razorpay order.' };
+    }
+    if (typeof pData.amount !== 'number' || pData.amount !== expectedAmountPaise) {
+      return { ok: false, statusCode: 400, code: 'AMOUNT_MISMATCH', error: 'Paid amount does not match the service charge.' };
+    }
+    const currency = String(pData.currency || '').toUpperCase();
+    if (currency !== 'INR') {
+      return { ok: false, statusCode: 400, code: 'CURRENCY_MISMATCH', error: 'Payment currency must be INR.' };
+    }
+    const status = String(pData.status || '').toLowerCase();
+    if (status !== 'captured' && status !== 'authorized') {
+      return {
+        ok: false,
+        statusCode: 400,
+        code: 'PAYMENT_NOT_CAPTURED',
+        error: `Payment is not captured (status: ${status || 'unknown'}).`,
+      };
+    }
+    return { ok: true, payment: pData };
+  };
+
+  if (isTestMode()) {
+    if (testPaymentVerifyMock?.fetchPayment) {
+      const mocked = await testPaymentVerifyMock.fetchPayment(razorpayPaymentId);
+      return validatePaymentEntity(mocked);
+    }
+    return {
+      ok: true,
+      payment: {
+        id: razorpayPaymentId,
+        order_id: razorpayOrderId,
+        amount: expectedAmountPaise,
+        currency: 'INR',
+        status: 'captured',
+      },
+    };
+  }
+
+  const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+  const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+  if (!keyId || !keySecret) {
+    return { ok: false, statusCode: 503, code: 'RAZORPAY_UNCONFIGURED', error: 'Razorpay credentials not configured on server.' };
+  }
+
+  try {
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const pResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`, {
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!pResp.ok) {
+      return {
+        ok: false,
+        statusCode: pResp.status === 404 ? 400 : 502,
+        code: 'RAZORPAY_LOOKUP_FAILED',
+        error: 'Unable to verify payment status with Razorpay. Please retry in a moment.',
+      };
+    }
+    const pData = await pResp.json();
+    return validatePaymentEntity(pData);
+  } catch (err: any) {
+    const isTimeout = err?.name === 'TimeoutError' || String(err?.message || '').toLowerCase().includes('timed out');
+    return {
+      ok: false,
+      statusCode: isTimeout ? 504 : 502,
+      code: isTimeout ? 'RAZORPAY_TIMEOUT' : 'RAZORPAY_NETWORK_ERROR',
+      error: 'Could not reach Razorpay to confirm payment. Please retry shortly.',
+    };
+  }
+}
+
+async function fetchCapturedPaymentForOrderFromGateway(
+  razorpayOrderId: string,
+  expectedAmountPaise: number
+): Promise<{ id: string; amount: number; currency: string; status: string } | null> {
+  if (!razorpayOrderId) return null;
+
+  if (isTestMode()) {
+    if (!testPaymentVerifyMock?.fetchOrderPayments) return null;
+    const items = await testPaymentVerifyMock.fetchOrderPayments(razorpayOrderId);
+    const match = (items || []).find(
+      (p) =>
+        p &&
+        (p.status === 'captured' || p.status === 'authorized') &&
+        String(p.currency || '').toUpperCase() === 'INR' &&
+        Number(p.amount) === expectedAmountPaise
+    );
+    return match || null;
+  }
+
+  const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+  const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+  if (!keyId || !keySecret) return null;
+
+  try {
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const resp = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}/payments`, {
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) return null;
+    const data: any = await resp.json();
+    const captured = (data.items || []).find(
+      (p: any) =>
+        (p.status === 'captured' || p.status === 'authorized') &&
+        String(p.currency || '').toUpperCase() === 'INR' &&
+        Number(p.amount) === expectedAmountPaise
+    );
+    return captured || null;
+  } catch {
+    return null;
+  }
+}
+
+async function commitExistingApplicationPayment(params: {
+  appId: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  source: 'verify_api' | 'recover_api' | 'webhook' | 'order_reconcile';
+  callerIdToken?: string;
+}): Promise<{
+  application: any;
+  alreadyPaid: boolean;
+  outboxJobId?: string;
+}> {
+  const { appId, razorpayOrderId, razorpayPaymentId, source, callerIdToken } = params;
+
+  return await withApplicationPaymentLock(appId, async () => {
+    const app = await readApplication(appId, callerIdToken);
+    if (!app) {
+      throw Object.assign(new Error('Application not found.'), { statusCode: 404, code: 'APPLICATION_NOT_FOUND' });
+    }
+
+    const currentStatus = normalizeServerPaymentStatus(app);
+    if (currentStatus === 'completed') {
+      if (String(app.razorpayPaymentId || '') === razorpayPaymentId || source === 'webhook') {
+        return { application: app, alreadyPaid: true };
+      }
+      throw Object.assign(new Error('This application has already been paid.'), {
+        statusCode: 409,
+        code: 'ALREADY_PAID',
+      });
+    }
+
+    const appStatus = String(app.status || '').trim().toLowerCase();
+    if (appStatus === 'rejected' || appStatus === 'cancelled' || appStatus === 'canceled') {
+      throw Object.assign(new Error('Cannot complete payment for a rejected or cancelled application.'), {
+        statusCode: 400,
+        code: 'APPLICATION_NOT_PAYABLE',
+      });
+    }
+
+    const existingOwner = await findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId);
+    if (existingOwner && existingOwner !== appId) {
+      throw Object.assign(new Error('This Razorpay payment ID has already been used for another application.'), {
+        statusCode: 409,
+        code: 'DUPLICATE_PAYMENT_ID',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const originalMethod =
+      app.originalPaymentMethod ||
+      (app.paymentMethod && app.paymentMethod !== 'razorpay' ? app.paymentMethod : app.paymentMethod || 'pay_after_work');
+
+    const noteId = `pay_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const noteText =
+      source === 'webhook'
+        ? `Payment verified automatically via Razorpay webhook (${razorpayPaymentId}).`
+        : source === 'recover_api' || source === 'order_reconcile'
+          ? `Payment recovered and verified via Razorpay (${razorpayPaymentId}).`
+          : `Online payment completed via Razorpay (${razorpayPaymentId}).`;
+
+    const paymentNote = {
+      type: 'status',
+      by: 'System',
+      email: 'system@indiacybercafe.com',
+      authorRole: 'system',
+      text: noteText,
+      time: nowIso,
+      createdAt: Date.now(),
+    };
+
+    const appPatch: Record<string, any> = {
+      paymentStatus: 'completed',
+      paymentMethod: 'razorpay',
+      originalPaymentMethod: originalMethod,
+      razorpayPaymentId,
+      razorpayOrderId,
+      transactionRef: razorpayPaymentId,
+      paidAt: nowIso,
+      lastPaymentError: null,
+      updatedAt: nowIso,
+    };
+
+    const payLedgerKey = sanitizePaymentLedgerKey(razorpayPaymentId);
+    const ledgerEntry = {
+      id: payLedgerKey,
+      amount: Math.max(1, Number(app.charge) || 1),
+      currency: 'INR',
+      paymentId: razorpayPaymentId,
+      orderId: appId,
+      razorpayOrderId,
+      status: 'completed',
+      type: 'service_application_post_payment',
+      source,
+      createdAt: nowIso,
+    };
+
+    let updatedApp: any;
+
+    if (isTestMode()) {
+      const store = readTestStore();
+      const currentNotes = store.applications[appId]?.notes;
+      const mergedNotes = Array.isArray(currentNotes)
+        ? [...currentNotes, paymentNote]
+        : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: paymentNote };
+
+      updatedApp = stripUndefinedDeep({
+        ...store.applications[appId],
+        ...appPatch,
+        notes: mergedNotes,
+      });
+      delete updatedApp.lastPaymentError;
+      store.applications[appId] = updatedApp;
+      store.payments[payLedgerKey] = ledgerEntry;
+      writeTestStore(store);
+    } else if (ensureAdminInit() && rtdbAdmin) {
+      const multiPathUpdates: Record<string, any> = {
+        [`applications/${appId}/paymentStatus`]: 'completed',
+        [`applications/${appId}/paymentMethod`]: 'razorpay',
+        [`applications/${appId}/originalPaymentMethod`]: originalMethod,
+        [`applications/${appId}/razorpayPaymentId`]: razorpayPaymentId,
+        [`applications/${appId}/razorpayOrderId`]: razorpayOrderId,
+        [`applications/${appId}/transactionRef`]: razorpayPaymentId,
+        [`applications/${appId}/paidAt`]: nowIso,
+        [`applications/${appId}/lastPaymentError`]: null,
+        [`applications/${appId}/updatedAt`]: nowIso,
+        [`applications/${appId}/notes/${noteId}`]: paymentNote,
+        [`payments/${payLedgerKey}`]: ledgerEntry,
+      };
+      await withTimeout(
+        rtdbAdmin.ref().update(multiPathUpdates),
+        8000,
+        'Commit verified application payment'
+      );
+      const currentNotes = app.notes;
+      const mergedNotes = Array.isArray(currentNotes)
+        ? [...currentNotes, paymentNote]
+        : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: paymentNote };
+      updatedApp = { ...app, ...appPatch, notes: mergedNotes };
+      delete updatedApp.lastPaymentError;
+    } else {
+      throw Object.assign(new Error('Firebase Admin credentials not configured on server.'), {
+        statusCode: 503,
+        code: 'FIREBASE_ADMIN_UNCONFIGURED',
+      });
+    }
+
+    rememberUsedPaymentId(razorpayPaymentId, appId);
+
+    const obx = enqueueOutboxNotification({
+      idempotencyKey: `app_payment:${appId}:${razorpayPaymentId}`,
+      kind: 'application_payment',
+      appId,
+      payload: {
+        app: updatedApp,
+        transactionId: razorpayPaymentId,
+        paymentMethod: 'razorpay',
+        razorpayOrderId,
+        timestamp: nowIso,
+      },
+      maxAttempts: 5,
+    });
+
+    return {
+      application: updatedApp,
+      alreadyPaid: false,
+      outboxJobId: obx.job.jobId,
+    };
+  });
+}
+
 /**
- * POST /api/applications/:appId/verify-payment
- * Allows verified Application Owner (or Admin) to complete post-work Razorpay payment
- * without granting customers direct RTDB write access to paymentStatus.
+ * GET /api/applications/:appId/payment-status
+ * Returns authoritative server-side payment status & eligibility for an application.
  */
-export async function handleVerifyApplicationPayment(req: Request, res: Response) {
+export async function handleGetApplicationPaymentStatus(req: Request, res: Response) {
   try {
     const caller = await requireAuthenticatedCaller(req, res);
     if (!caller) return;
 
     const appId = cleanText(req.params.appId, 120);
     if (!appId || /[/.#$[\]]/.test(appId)) {
-      return res.status(400).json({ success: false, error: 'Invalid application ID' });
+      return res.status(400).json({ success: false, code: 'INVALID_APP_ID', error: 'Invalid application ID' });
     }
 
-    const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body || {};
-    if (!razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
-      return res.status(400).json({ success: false, error: 'Missing Razorpay verification fields' });
-    }
-
-    const app = await readApplication(appId);
+    const app = await readApplication(appId, caller.idToken);
     if (!app) {
-      return res.status(404).json({ success: false, error: 'Application not found' });
+      return res.status(404).json({ success: false, code: 'APPLICATION_NOT_FOUND', error: 'Application not found' });
     }
 
-    // Operators are strictly forbidden from modifying payment records or marking payments complete
     if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
-      return res.status(403).json({ success: false, error: 'Only the application owner or Admin can complete payment' });
+      return res.status(403).json({ success: false, code: 'ACCESS_DENIED', error: 'Access denied' });
     }
 
-    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-    if (!isTestMode()) {
-      if (!keySecret) {
-        return res.status(503).json({ success: false, error: 'Razorpay secret not configured on server' });
-      }
-      const expected = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-      const a = Buffer.from(expected, 'utf8');
-      const b = Buffer.from(String(razorpay_signature), 'utf8');
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-        return res.status(400).json({ success: false, error: 'Invalid Razorpay signature' });
-      }
-    } else if (String(razorpay_signature) !== 'test_valid_sig') {
-      return res.status(400).json({ success: false, error: 'Invalid test Razorpay signature' });
-    }
-
-    const nowIso = new Date().toISOString();
-    if (isTestMode()) {
-      const store = readTestStore();
-      store.applications[appId] = {
-        ...store.applications[appId],
-        paymentStatus: 'completed',
-        paymentMethod: 'razorpay',
-        razorpayPaymentId: String(razorpay_payment_id),
-        razorpayOrderId: String(razorpay_order_id),
-        updatedAt: nowIso,
-      };
-      writeTestStore(store);
-    } else if (ensureAdminInit() && rtdbAdmin) {
-      await withTimeout(
-        rtdbAdmin.ref(`applications/${appId}`).update({
-          paymentStatus: 'completed',
-          paymentMethod: 'razorpay',
-          razorpayPaymentId: String(razorpay_payment_id),
-          razorpayOrderId: String(razorpay_order_id),
-          updatedAt: nowIso,
-        }),
-        8000,
-        'Update application payment status'
-      );
-    }
-
-    const obx = enqueueOutboxNotification({
-      idempotencyKey: `app_payment:${appId}:${String(razorpay_payment_id)}`,
-      kind: 'application_payment',
-      appId,
-      payload: {
-        app: { ...app, paymentStatus: 'completed', paymentMethod: 'razorpay' },
-        transactionId: String(razorpay_payment_id),
-        paymentMethod: 'razorpay',
-        razorpayOrderId: String(razorpay_order_id),
-        timestamp: nowIso,
-      },
-      maxAttempts: 5,
-    });
+    const paymentStatus = normalizeServerPaymentStatus(app);
+    const eligibility = evaluateAppPayableOnlineServer(app);
 
     return res.json({
       success: true,
-      paymentStatus: 'completed',
-      notificationQueued: true,
-      outboxJobId: obx.job.jobId,
-      emailDelivery: buildQueuedEmailDeliverySummary(obx.job.jobId),
+      appId,
+      status: app.status || 'processing',
+      charge: Math.max(0, Number(app.charge) || 0),
+      paymentMethod: app.paymentMethod || '',
+      originalPaymentMethod: app.originalPaymentMethod || app.paymentMethod || '',
+      paymentStatus,
+      payableOnline: eligibility.payable,
+      payableReason: eligibility.reason || null,
+      razorpayOrderId: app.razorpayOrderId || null,
+      razorpayPaymentId: app.razorpayPaymentId || null,
+      transactionRef: app.transactionRef || app.razorpayPaymentId || null,
+      paidAt: app.paidAt || null,
+      refundedAt: app.refundedAt || null,
+      refundAmount: app.refundAmount ?? null,
+      lastPaymentError: app.lastPaymentError || null,
+      application: app,
     });
   } catch (err: any) {
     if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
       return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
     }
-    console.error('[operatorService] handleVerifyApplicationPayment error:', err);
-    return res.status(500).json({ success: false, error: 'Failed to verify application payment' });
+    console.error('[operatorService] handleGetApplicationPaymentStatus error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to load application payment status' });
+  }
+}
+
+/**
+ * POST /api/applications/:appId/create-payment-order
+ * Creates or reuses a server-authoritative Razorpay order for an existing pending application
+ * (e.g., Pay After Work or pending/failed online payment). Never trusts client amount.
+ */
+export async function handleCreateExistingApplicationPaymentOrder(req: Request, res: Response) {
+  const requestId = (req as any).requestId || `app_ord_${Date.now().toString(36)}`;
+  let callerUid: string | undefined;
+  try {
+    const caller = await requireAuthenticatedCaller(req, res);
+    if (!caller) return;
+    callerUid = caller.uid;
+
+    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!checkPublicNotificationRateLimit('existing-app-order', `${caller.uid}:${clientIp}`, 15, 60000)) {
+      return res.status(429).json({
+        success: false,
+        code: 'RATE_LIMITED',
+        requestId,
+        error: 'Too many payment attempts. Please wait a minute.',
+      });
+    }
+
+    const appId = cleanText(req.params.appId, 120);
+    if (!appId || /[/.#$[\]]/.test(appId)) {
+      return res.status(400).json({ success: false, code: 'INVALID_APP_ID', requestId, error: 'Invalid application ID' });
+    }
+
+    const outcome = await withApplicationPaymentLock(appId, async () => {
+      const app = await readApplication(appId, caller.idToken);
+      if (!app) {
+        return {
+          status: 404,
+          body: { success: false, code: 'APPLICATION_NOT_FOUND', requestId, error: 'Application not found.' },
+        };
+      }
+
+      if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
+        return {
+          status: 403,
+          body: { success: false, code: 'ACCESS_DENIED', requestId, error: 'Only the application owner or Admin can initiate payment.' },
+        };
+      }
+
+      const eligibility = evaluateAppPayableOnlineServer(app);
+      if (!eligibility.payable) {
+        return {
+          status: eligibility.statusCode || 400,
+          body: {
+            success: false,
+            code: eligibility.code || 'APPLICATION_NOT_PAYABLE',
+            requestId,
+            error: eligibility.reason || 'This application cannot be paid online.',
+            paymentStatus: normalizeServerPaymentStatus(app),
+            application: app,
+          },
+        };
+      }
+
+      const authoritativeCharge = Number(app.charge);
+      const amountPaise = Math.round(authoritativeCharge * 100);
+      if (!Number.isInteger(amountPaise) || amountPaise < 100 || amountPaise > 10000000) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            code: 'INVALID_PAYMENT_AMOUNT',
+            requestId,
+            error: 'Application service charge is outside valid online payment limits.',
+          },
+        };
+      }
+
+      const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+      const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+
+      // If this application already has a stored Razorpay order for this exact amount, check if already paid or reusable
+      if (
+        typeof app.razorpayOrderId === 'string' &&
+        app.razorpayOrderId.trim() &&
+        Number(app.razorpayOrderAmountPaise || amountPaise) === amountPaise
+      ) {
+        const existingOrderId = app.razorpayOrderId.trim();
+        const capturedOnGateway = await fetchCapturedPaymentForOrderFromGateway(existingOrderId, amountPaise);
+        if (capturedOnGateway) {
+          // Release lock? We are inside lock, so update directly below via internal helper without re-acquiring lock
+          return {
+            status: 200,
+            reconcileCaptured: { orderId: existingOrderId, paymentId: capturedOnGateway.id },
+          };
+        }
+
+        const createdAtMs = app.razorpayOrderCreatedAt ? Date.parse(String(app.razorpayOrderCreatedAt)) : 0;
+        const isFresh = createdAtMs > 0 && Date.now() - createdAtMs < 30 * 60 * 1000;
+        if (isFresh && (isTestMode() || keyId)) {
+          return {
+            status: 200,
+            body: {
+              success: true,
+              reused: true,
+              appId,
+              razorpayOrderId: existingOrderId,
+              order_id: existingOrderId,
+              amount: amountPaise,
+              amountInRupees: authoritativeCharge,
+              currency: 'INR',
+              keyId: keyId || 'rzp_test_key',
+              serviceName: app.serviceName,
+              subserviceName: app.subserviceName,
+              requestId,
+            },
+          };
+        }
+      }
+
+      let razorpayOrderId = '';
+      let responseKeyId = keyId;
+
+      if (isTestMode()) {
+        const rzpSim = testPaymentInitBehavior.razorpayMode || 'ok';
+        if (rzpSim === 'unconfigured') {
+          return {
+            status: 503,
+            body: { success: false, code: 'RAZORPAY_UNCONFIGURED', requestId, error: 'Payment gateway is not configured on the server.' },
+          };
+        }
+        if (rzpSim === 'network_error' || rzpSim === 'http_error') {
+          return {
+            status: 502,
+            body: { success: false, code: 'RAZORPAY_ORDER_FAILED', requestId, error: 'Unable to start online payment right now.' },
+          };
+        }
+        razorpayOrderId = `order_test_post_${crypto.randomBytes(6).toString('hex')}`;
+        responseKeyId = keyId || 'rzp_test_key';
+      } else {
+        if (!keyId || !keySecret || (!keyId.startsWith('rzp_test_') && !keyId.startsWith('rzp_live_'))) {
+          return {
+            status: 503,
+            body: { success: false, code: 'RAZORPAY_UNCONFIGURED', requestId, error: 'Payment gateway is not configured on the server.' },
+          };
+        }
+
+        const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+        let rzpResp: globalThis.Response;
+        try {
+          rzpResp = await fetch('https://api.razorpay.com/v1/orders', {
+            method: 'POST',
+            headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: amountPaise,
+              currency: 'INR',
+              receipt: appId.slice(0, 40),
+              notes: {
+                kind: 'existing_service_application',
+                appId,
+                uid: app.uid || caller.uid,
+                serviceId: app.serviceId || '',
+              },
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+        } catch (fetchErr: any) {
+          const isTimeout = fetchErr?.name === 'TimeoutError' || fetchErr?.name === 'AbortError';
+          return {
+            status: isTimeout ? 504 : 502,
+            body: {
+              success: false,
+              code: isTimeout ? 'RAZORPAY_TIMEOUT' : 'RAZORPAY_NETWORK_ERROR',
+              requestId,
+              error: 'Unable to reach Razorpay right now. Please try again shortly.',
+            },
+          };
+        }
+
+        if (!rzpResp.ok) {
+          return {
+            status: 502,
+            body: {
+              success: false,
+              code: 'RAZORPAY_ORDER_FAILED',
+              requestId,
+              error: 'Unable to create Razorpay payment order right now. Please try again.',
+            },
+          };
+        }
+
+        const rzpOrder: any = await rzpResp.json().catch(() => null);
+        if (!rzpOrder || typeof rzpOrder.id !== 'string' || !rzpOrder.id.trim().startsWith('order_')) {
+          return {
+            status: 502,
+            body: {
+              success: false,
+              code: 'RAZORPAY_INVALID_RESPONSE',
+              requestId,
+              error: 'Payment gateway returned an invalid order response.',
+            },
+          };
+        }
+        razorpayOrderId = rzpOrder.id.trim();
+        responseKeyId = keyId;
+      }
+
+      const nowIso = new Date().toISOString();
+      const orderUpdates = {
+        razorpayOrderId,
+        razorpayOrderAmountPaise: amountPaise,
+        razorpayOrderCreatedAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      if (isTestMode()) {
+        const store = readTestStore();
+        store.applications[appId] = { ...store.applications[appId], ...orderUpdates };
+        writeTestStore(store);
+      } else if (ensureAdminInit() && rtdbAdmin) {
+        await withTimeout(
+          rtdbAdmin.ref(`applications/${appId}`).update(orderUpdates),
+          8000,
+          'Persist Razorpay order on existing application'
+        );
+      } else {
+        return {
+          status: 503,
+          body: {
+            success: false,
+            code: 'FIREBASE_ADMIN_UNCONFIGURED',
+            requestId,
+            error: 'Server database access is temporarily unavailable.',
+          },
+        };
+      }
+
+      return {
+        status: 201,
+        body: {
+          success: true,
+          appId,
+          razorpayOrderId,
+          order_id: razorpayOrderId,
+          amount: amountPaise,
+          amountInRupees: authoritativeCharge,
+          currency: 'INR',
+          keyId: responseKeyId || 'rzp_test_key',
+          serviceName: app.serviceName,
+          subserviceName: app.subserviceName,
+          requestId,
+        },
+      };
+    });
+
+    if ((outcome as any).reconcileCaptured) {
+      const { orderId, paymentId } = (outcome as any).reconcileCaptured;
+      const committed = await commitExistingApplicationPayment({
+        appId,
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        source: 'order_reconcile',
+        callerIdToken: caller.idToken,
+      });
+      return res.status(200).json({
+        success: true,
+        alreadyPaid: true,
+        verified: true,
+        appId,
+        paymentStatus: 'completed',
+        transactionRef: paymentId,
+        paidAt: committed.application?.paidAt || null,
+        application: committed.application,
+        requestId,
+      });
+    }
+
+    return res.status((outcome as any).status).json((outcome as any).body);
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    const code = err?.code || 'CREATE_PAYMENT_ORDER_FAILED';
+    logStructuredAppError({ req, stage: 'create_existing_app_order', status, code, uid: callerUid, err });
+    return res.status(status).json({
+      success: false,
+      code,
+      requestId,
+      error: status >= 500 && !err?.statusCode ? 'Failed to create payment order.' : (err?.message || 'Failed to create payment order.'),
+    });
+  }
+}
+
+/**
+ * POST /api/applications/:appId/verify-payment
+ * Allows verified Application Owner (or Admin) to complete Razorpay payment for an existing
+ * application (e.g. Pay After Work) with full cryptographic, order-binding, gateway amount/currency/capture,
+ * and global duplicate-payment verification.
+ */
+export async function handleVerifyApplicationPayment(req: Request, res: Response) {
+  const requestId = (req as any).requestId || `ver_${Date.now().toString(36)}`;
+  let callerUid: string | undefined;
+  try {
+    const caller = await requireAuthenticatedCaller(req, res);
+    if (!caller) return;
+    callerUid = caller.uid;
+
+    const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!checkPublicNotificationRateLimit('verify-app-payment', `${caller.uid}:${clientIp}`, 25, 60000)) {
+      return res.status(429).json({ success: false, verified: false, code: 'RATE_LIMITED', requestId, error: 'Too many verification attempts.' });
+    }
+
+    const appId = cleanText(req.params.appId, 120);
+    if (!appId || /[/.#$[\]]/.test(appId)) {
+      return res.status(400).json({ success: false, verified: false, code: 'INVALID_APP_ID', requestId, error: 'Invalid application ID' });
+    }
+
+    const razorpay_payment_id = cleanText(req.body?.razorpay_payment_id, 120);
+    const razorpay_order_id = cleanText(req.body?.razorpay_order_id, 120);
+    const razorpay_signature = cleanText(req.body?.razorpay_signature, 256);
+    if (!razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, verified: false, code: 'MISSING_PAYMENT_FIELDS', requestId, error: 'Missing Razorpay verification fields' });
+    }
+
+    const app = await readApplication(appId, caller.idToken);
+    if (!app) {
+      return res.status(404).json({ success: false, verified: false, code: 'APPLICATION_NOT_FOUND', requestId, error: 'Application not found' });
+    }
+
+    // Operators are strictly forbidden from modifying payment records or marking payments complete
+    if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
+      return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', requestId, error: 'Only the application owner or Admin can complete payment' });
+    }
+
+    const currentStatus = normalizeServerPaymentStatus(app);
+    if (currentStatus === 'completed') {
+      if (String(app.razorpayPaymentId || '') === razorpay_payment_id) {
+        return res.json({
+          success: true,
+          verified: true,
+          duplicate: true,
+          appId,
+          paymentStatus: 'completed',
+          transactionRef: app.transactionRef || app.razorpayPaymentId || razorpay_payment_id,
+          paidAt: app.paidAt || null,
+          application: app,
+          notificationQueued: true,
+          requestId,
+        });
+      }
+      return res.status(409).json({
+        success: false,
+        verified: false,
+        code: 'ALREADY_PAID',
+        requestId,
+        error: 'Payment for this application has already been completed.',
+      });
+    }
+
+    const eligibility = evaluateAppPayableOnlineServer(app);
+    if (!eligibility.payable) {
+      return res.status(eligibility.statusCode || 400).json({
+        success: false,
+        verified: false,
+        code: eligibility.code || 'APPLICATION_NOT_PAYABLE',
+        requestId,
+        error: eligibility.reason || 'This application is not eligible for online payment.',
+      });
+    }
+
+    // Strict server-stored order binding check
+    const storedOrderId = typeof app.razorpayOrderId === 'string' ? app.razorpayOrderId.trim() : '';
+    if (!storedOrderId || storedOrderId !== razorpay_order_id) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        code: 'ORDER_ID_MISMATCH',
+        requestId,
+        error: 'Razorpay order ID does not match the server payment order for this application.',
+      });
+    }
+
+    // Cryptographic HMAC signature verification
+    const sigCheck = verifyRazorpayPaymentSignature({
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+    });
+    if (!sigCheck.ok) {
+      return res.status(sigCheck.statusCode || 400).json({
+        success: false,
+        verified: false,
+        code: sigCheck.code || 'INVALID_PAYMENT_SIGNATURE',
+        requestId,
+        error: sigCheck.error || 'Invalid Razorpay signature',
+      });
+    }
+
+    // Server-side gateway check: order match, exact amount, INR currency, captured/authorized status
+    const expectedAmountPaise = Number(app.razorpayOrderAmountPaise) || Math.round((Number(app.charge) || 0) * 100);
+    const gatewayCheck = await verifyRazorpayPaymentWithGateway({
+      razorpayPaymentId: razorpay_payment_id,
+      razorpayOrderId: razorpay_order_id,
+      expectedAmountPaise,
+    });
+    if (!gatewayCheck.ok) {
+      return res.status(gatewayCheck.statusCode || 400).json({
+        success: false,
+        verified: false,
+        code: gatewayCheck.code || 'GATEWAY_VERIFICATION_FAILED',
+        requestId,
+        error: gatewayCheck.error || 'Payment verification failed with Razorpay.',
+      });
+    }
+
+    const committed = await commitExistingApplicationPayment({
+      appId,
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      source: 'verify_api',
+      callerIdToken: caller.idToken,
+    });
+
+    return res.json({
+      success: true,
+      verified: true,
+      duplicate: committed.alreadyPaid,
+      appId,
+      paymentStatus: 'completed',
+      transactionRef: razorpay_payment_id,
+      paidAt: committed.application?.paidAt || null,
+      application: committed.application,
+      notificationQueued: true,
+      ...(committed.outboxJobId ? { outboxJobId: committed.outboxJobId } : {}),
+      emailDelivery: buildQueuedEmailDeliverySummary(committed.outboxJobId),
+      requestId,
+    });
+  } catch (err: any) {
+    if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
+      return res.status(503).json({ success: false, verified: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', requestId, error: err.message });
+    }
+    const status = err?.statusCode || 500;
+    const code = err?.code || 'VERIFY_PAYMENT_FAILED';
+    logStructuredAppError({ req, stage: 'verify_application_payment', status, code, uid: callerUid, err });
+    return res.status(status).json({
+      success: false,
+      verified: false,
+      code,
+      requestId,
+      error: status >= 500 && !err?.statusCode ? 'Failed to verify application payment' : (err?.message || 'Failed to verify application payment'),
+    });
   }
 }
 
@@ -2252,9 +3190,9 @@ export async function handleAdminUpdateApplicationPaymentStatus(req: Request, re
       return res.status(400).json({ success: false, error: 'Invalid application ID' });
     }
 
-    const paymentStatus = typeof req.body?.paymentStatus === 'string' ? req.body.paymentStatus.trim() : '';
-    if (paymentStatus !== 'pending' && paymentStatus !== 'completed') {
-      return res.status(400).json({ success: false, error: 'paymentStatus must be "pending" or "completed"' });
+    const paymentStatus = typeof req.body?.paymentStatus === 'string' ? req.body.paymentStatus.trim().toLowerCase() : '';
+    if (paymentStatus !== 'pending' && paymentStatus !== 'completed' && paymentStatus !== 'failed' && paymentStatus !== 'refunded') {
+      return res.status(400).json({ success: false, error: 'paymentStatus must be "pending", "completed", "failed", or "refunded"' });
     }
 
     const app = await readApplication(appId);
@@ -2262,15 +3200,51 @@ export async function handleAdminUpdateApplicationPaymentStatus(req: Request, re
       return res.status(404).json({ success: false, error: 'Application not found' });
     }
 
-    const previousPaymentStatus = String(app.paymentStatus || 'pending');
+    const previousPaymentStatus = normalizeServerPaymentStatus(app);
     const nowIso = new Date().toISOString();
+    const noteId = `admin_pay_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const adminNote = {
+      type: 'status',
+      by: caller.name || 'Admin',
+      email: caller.email,
+      authorUid: caller.uid,
+      authorRole: 'admin',
+      text: `Admin manually updated payment status from "${previousPaymentStatus}" to "${paymentStatus}".`,
+      time: nowIso,
+      createdAt: Date.now(),
+    };
+
+    const paymentUpdates: Record<string, any> = {
+      paymentStatus,
+      paymentUpdatedBy: caller.email,
+      paymentUpdatedByRole: caller.role,
+      paymentUpdatedAt: nowIso,
+      updatedAt: nowIso,
+      ...(paymentStatus === 'completed' && !app.paidAt ? { paidAt: nowIso } : {}),
+      ...(paymentStatus === 'refunded' && !app.refundedAt ? { refundedAt: nowIso } : {}),
+    };
 
     if (isTestMode()) {
       const store = readTestStore();
-      store.applications[appId] = { ...store.applications[appId], paymentStatus, updatedAt: nowIso };
+      const currentNotes = store.applications[appId]?.notes;
+      const mergedNotes = Array.isArray(currentNotes)
+        ? [...currentNotes, adminNote]
+        : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: adminNote };
+      store.applications[appId] = {
+        ...store.applications[appId],
+        ...paymentUpdates,
+        notes: mergedNotes,
+      };
       writeTestStore(store);
     } else if (ensureAdminInit() && rtdbAdmin) {
-      await withTimeout(rtdbAdmin.ref(`applications/${appId}`).update({ paymentStatus, updatedAt: nowIso }), 8000, 'Update paymentStatus');
+      await withTimeout(
+        rtdbAdmin.ref(`applications/${appId}`).update({
+          ...paymentUpdates,
+          [`notes/${noteId}`]: adminNote,
+        }),
+        8000,
+        'Update paymentStatus'
+      );
     } else {
       return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: 'Firebase Admin credentials not configured on server' });
     }
@@ -2282,7 +3256,7 @@ export async function handleAdminUpdateApplicationPaymentStatus(req: Request, re
         kind: 'application_payment',
         appId,
         payload: {
-          app: { ...app, paymentStatus },
+          app: { ...app, ...paymentUpdates },
           transactionId: String(app.razorpayPaymentId || `ADMIN-${Date.now()}`),
           paymentMethod: app.paymentMethod || 'manual_admin',
           timestamp: nowIso,
@@ -2296,6 +3270,8 @@ export async function handleAdminUpdateApplicationPaymentStatus(req: Request, re
       success: true,
       paymentStatus,
       updatedAt: nowIso,
+      paymentUpdatedBy: caller.email,
+      paymentUpdatedAt: nowIso,
       notificationQueued: Boolean(obxJobId),
       ...(obxJobId ? { outboxJobId: obxJobId } : {}),
       emailDelivery: obxJobId ? buildQueuedEmailDeliverySummary(obxJobId) : null,
@@ -2742,6 +3718,14 @@ async function buildAndValidateApplicationDraft(params: {
     });
   }
 
+  if (authoritativeCharge === 0 && paymentMethod === 'razorpay') {
+    throw Object.assign(new Error('Online payment is not applicable for zero-charge services.'), {
+      statusCode: 400,
+      code: 'ZERO_CHARGE_SERVICE',
+      stage: 'validate_payment_method',
+    });
+  }
+
   const normalizedAllowed = new Set(allowedMethods.map((m: string) => String(m || '').toLowerCase().trim()));
   if (normalizedAllowed.has('both')) {
     normalizedAllowed.add('cash');
@@ -2751,7 +3735,7 @@ async function buildAndValidateApplicationDraft(params: {
     normalizedAllowed.add('razorpay');
   }
 
-  if (authoritativeCharge > 0 && !normalizedAllowed.has(paymentMethod) && paymentMethod !== 'razorpay') {
+  if (authoritativeCharge > 0 && !normalizedAllowed.has(paymentMethod)) {
     throw Object.assign(new Error(`Payment method "${paymentMethod}" is not enabled for this service.`), {
       statusCode: 400,
       code: 'INVALID_PAYMENT_METHOD',
@@ -2992,13 +3976,27 @@ export async function handleCreateApplication(req: Request, res: Response) {
     }
 
     const body = req.body || {};
-    const rawMethod = String(body.paymentMethod || 'cash').trim();
-    const paymentMethod: 'cash' | 'pay_after_work' | 'free' =
-      rawMethod === 'pay_after_work'
-        ? 'pay_after_work'
-        : rawMethod === 'free'
-          ? 'free'
-          : 'cash';
+    const rawMethod = String(body.paymentMethod ?? '').trim().toLowerCase();
+    if (rawMethod === 'razorpay' || rawMethod === 'online') {
+      return res.status(400).json({
+        success: false,
+        code: 'PAYMENT_FLOW_REQUIRED',
+        stage: 'validate_payment_method',
+        requestId,
+        error: 'Paid Razorpay applications must go through /api/applications/create-payment and /confirm-payment.',
+      });
+    }
+    const effectiveRawMethod = rawMethod || 'cash';
+    if (effectiveRawMethod !== 'pay_after_work' && effectiveRawMethod !== 'free' && effectiveRawMethod !== 'cash') {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_PAYMENT_METHOD',
+        stage: 'validate_payment_method',
+        requestId,
+        error: `Unsupported payment method "${effectiveRawMethod}".`,
+      });
+    }
+    const paymentMethod: 'cash' | 'pay_after_work' | 'free' = effectiveRawMethod;
     const clientRequestId = cleanText(body.clientRequestId || body.idempotencyKey, 120);
     const dedupKey = clientRequestId ? `app_create:${caller.uid}:${clientRequestId}` : undefined;
 
@@ -3014,18 +4012,6 @@ export async function handleCreateApplication(req: Request, res: Response) {
 
     const executeCreate = async (): Promise<{ status: number; body: any }> => {
       const draft = await buildAndValidateApplicationDraft({ caller, body, paymentMethod });
-      if (rawMethod === 'razorpay' && draft.charge > 0) {
-        return {
-          status: 400,
-          body: {
-            success: false,
-            code: 'PAYMENT_FLOW_REQUIRED',
-            stage: 'validate_payment_method',
-            requestId,
-            error: 'Paid Razorpay applications must go through /api/applications/create-payment and /confirm-payment.',
-          },
-        };
-      }
 
       if (isTestMode() && clientRequestId) {
         const store = readTestStore();
@@ -3039,6 +4025,14 @@ export async function handleCreateApplication(req: Request, res: Response) {
 
       const nowIso = new Date().toISOString();
       const appId = `ICC-APP-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      if (draft.charge > 0 && draft.paymentMethod === 'razorpay') {
+        throw Object.assign(new Error('Online Razorpay payments must use the verified payment checkout flow.'), {
+          statusCode: 400,
+          code: 'PAYMENT_FLOW_REQUIRED',
+        });
+      }
+      const resolvedPaymentMethod: 'cash' | 'pay_after_work' | 'free' =
+        draft.charge === 0 ? 'free' : (draft.paymentMethod as 'cash' | 'pay_after_work' | 'free');
       const paymentStatus: 'pending' | 'completed' = draft.charge === 0 ? 'completed' : 'pending';
 
       const appRecord: Record<string, any> = {
@@ -3054,7 +4048,8 @@ export async function handleCreateApplication(req: Request, res: Response) {
         charge: draft.charge,
         status: 'processing',
         paymentStatus,
-        paymentMethod: draft.paymentMethod,
+        paymentMethod: resolvedPaymentMethod,
+        originalPaymentMethod: resolvedPaymentMethod,
         details: draft.details,
         ...(draft.fileUrl ? { fileUrl: draft.fileUrl } : {}),
         date: nowIso,
@@ -3067,7 +4062,7 @@ export async function handleCreateApplication(req: Request, res: Response) {
             email: 'system@indiacybercafe.com',
             text: draft.charge === 0
               ? 'Application submitted (no service fee).'
-              : draft.paymentMethod === 'pay_after_work'
+              : resolvedPaymentMethod === 'pay_after_work'
                 ? 'Application submitted with Pay After Work.'
                 : 'Application submitted with Cash / Pay at Center.',
             time: nowIso,
@@ -3615,45 +4610,57 @@ async function finalizePendingApplicationRecord(params: {
   callerIdToken?: string;
 }): Promise<any> {
   const { appId, pendingDraft, razorpayOrderId, razorpayPaymentId, callerIdToken } = params;
-  const nowIso = new Date().toISOString();
 
-  const existingCommitted = await readApplication(appId, callerIdToken).catch(() => null);
-  if (existingCommitted && existingCommitted.paymentStatus === 'completed') {
-    removeLocalPendingDraft(appId);
-    return existingCommitted;
-  }
+  return await withApplicationPaymentLock(appId, async () => {
+    const nowIso = new Date().toISOString();
 
-  const finalRecord: Record<string, any> = stripUndefinedDeep({
-    ...(pendingDraft || {}),
-    id: appId,
-    uid: pendingDraft?.uid || '',
-    userId: pendingDraft?.uid || '',
-    status: 'processing',
-    paymentStatus: 'completed',
-    paymentMethod: 'razorpay',
-    razorpayOrderId,
-    razorpayPaymentId,
-    date: pendingDraft?.date || nowIso,
-    updatedAt: nowIso,
-    notes: {
-      [`pay_${Date.now()}`]: {
-        type: 'status',
-        by: 'System',
-        email: 'system@indiacybercafe.com',
-        text: `Application submitted and payment verified via Razorpay (${razorpayPaymentId}).`,
-        time: nowIso,
-        createdAt: Date.now(),
+    const existingCommitted = await readApplication(appId, callerIdToken).catch(() => null);
+    if (existingCommitted && normalizeServerPaymentStatus(existingCommitted) === 'completed') {
+      removeLocalPendingDraft(appId);
+      return existingCommitted;
+    }
+
+    const existingOwner = await findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId);
+    if (existingOwner && existingOwner !== appId) {
+      throw Object.assign(new Error('This Razorpay payment ID has already been used for another application.'), {
+        statusCode: 409,
+        code: 'DUPLICATE_PAYMENT_ID',
+        stage: 'confirm_duplicate_payment',
+      });
+    }
+
+    const payLedgerKey = sanitizePaymentLedgerKey(razorpayPaymentId);
+    const finalRecord: Record<string, any> = stripUndefinedDeep({
+      ...(pendingDraft || {}),
+      id: appId,
+      uid: pendingDraft?.uid || '',
+      userId: pendingDraft?.uid || '',
+      status: 'processing',
+      paymentStatus: 'completed',
+      paymentMethod: 'razorpay',
+      originalPaymentMethod: 'razorpay',
+      razorpayOrderId,
+      razorpayPaymentId,
+      transactionRef: razorpayPaymentId,
+      paidAt: nowIso,
+      date: pendingDraft?.date || nowIso,
+      updatedAt: nowIso,
+      notes: {
+        [`pay_${Date.now()}`]: {
+          type: 'status',
+          by: 'System',
+          email: 'system@indiacybercafe.com',
+          authorRole: 'system',
+          text: `Application submitted and payment verified via Razorpay (${razorpayPaymentId}).`,
+          time: nowIso,
+          createdAt: Date.now(),
+        },
       },
-    },
-  });
+    });
 
-  if (isTestMode()) {
-    const store = readTestStore();
-    store.applications[appId] = finalRecord;
-    if (store.pendingApplications) delete store.pendingApplications[appId];
-    store.payments[`pay_${razorpayPaymentId}`] = {
-      id: `pay_${razorpayPaymentId}`,
-      amount: Number(finalRecord.charge) || 0,
+    const ledgerEntry = {
+      id: payLedgerKey,
+      amount: Math.max(1, Number(finalRecord.charge) || 1),
       currency: 'INR',
       paymentId: razorpayPaymentId,
       orderId: appId,
@@ -3662,73 +4669,71 @@ async function finalizePendingApplicationRecord(params: {
       type: 'service_application',
       createdAt: nowIso,
     };
-    writeTestStore(store);
-  } else if (ensureAdminInit() && rtdbAdmin) {
-    const payKey = `app_${appId}_${razorpayPaymentId}`.replace(/[/.#$[\]]/g, '_');
-    await withTimeout(
-      rtdbAdmin.ref().update({
-        [`applications/${appId}`]: finalRecord,
-        [`pendingApplications/${appId}`]: null,
-        [`payments/${payKey}`]: {
-          id: payKey,
-          amount: Number(finalRecord.charge) || 0,
-          currency: 'INR',
-          paymentId: razorpayPaymentId,
-          orderId: appId,
-          razorpayOrderId,
-          status: 'completed',
-          type: 'service_application',
-          createdAt: nowIso,
-        },
-      }),
-      8000,
-      'Commit verified application'
-    );
-    removeLocalPendingDraft(appId);
-  } else if (callerIdToken) {
-    const resp = await fetch(
-      `${getRtdbUrl()}/applications/${encodeURIComponent(appId)}.json?auth=${encodeURIComponent(callerIdToken)}`,
-      {
-        method: 'PUT',
-        signal: AbortSignal.timeout(8000),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(finalRecord),
-      }
-    );
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      throw Object.assign(
-        new Error(`Database commit failed (${resp.status})${errText ? ': ' + errText.slice(0, 120) : ''}`),
+
+    if (isTestMode()) {
+      const store = readTestStore();
+      store.applications[appId] = finalRecord;
+      if (store.pendingApplications) delete store.pendingApplications[appId];
+      store.payments[payLedgerKey] = ledgerEntry;
+      writeTestStore(store);
+    } else if (ensureAdminInit() && rtdbAdmin) {
+      await withTimeout(
+        rtdbAdmin.ref().update({
+          [`applications/${appId}`]: finalRecord,
+          [`pendingApplications/${appId}`]: null,
+          [`payments/${payLedgerKey}`]: ledgerEntry,
+        }),
+        8000,
+        'Commit verified application'
+      );
+      removeLocalPendingDraft(appId);
+    } else if (callerIdToken) {
+      const resp = await fetch(
+        `${getRtdbUrl()}/applications/${encodeURIComponent(appId)}.json?auth=${encodeURIComponent(callerIdToken)}`,
         {
-          statusCode: resp.status === 401 || resp.status === 403 ? 403 : 503,
-          code: resp.status === 401 || resp.status === 403 ? 'RTDB_PERMISSION_DENIED' : 'RTDB_WRITE_FAILED',
-          stage: 'commit_payment_rest',
+          method: 'PUT',
+          signal: AbortSignal.timeout(8000),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(finalRecord),
         }
       );
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        throw Object.assign(
+          new Error(`Database commit failed (${resp.status})${errText ? ': ' + errText.slice(0, 120) : ''}`),
+          {
+            statusCode: resp.status === 401 || resp.status === 403 ? 403 : 503,
+            code: resp.status === 401 || resp.status === 403 ? 'RTDB_PERMISSION_DENIED' : 'RTDB_WRITE_FAILED',
+            stage: 'commit_payment_rest',
+          }
+        );
+      }
+      removeLocalPendingDraft(appId);
+    } else {
+      throw Object.assign(new Error('Database service is temporarily unavailable to commit paid application.'), {
+        statusCode: 503,
+        code: 'FIREBASE_ADMIN_UNCONFIGURED',
+        stage: 'commit_payment',
+      });
     }
-    removeLocalPendingDraft(appId);
-  } else {
-    throw Object.assign(new Error('Database service is temporarily unavailable to commit paid application.'), {
-      statusCode: 503,
-      code: 'FIREBASE_ADMIN_UNCONFIGURED',
-      stage: 'commit_payment',
+
+    rememberUsedPaymentId(razorpayPaymentId, appId);
+
+    enqueueOutboxNotification({
+      idempotencyKey: `app_submitted:${appId}`,
+      kind: 'application_submitted',
+      appId,
+      payload: { app: finalRecord, timestamp: nowIso },
+      maxAttempts: 5,
     });
-  }
 
-  enqueueOutboxNotification({
-    idempotencyKey: `app_submitted:${appId}`,
-    kind: 'application_submitted',
-    appId,
-    payload: { app: finalRecord, timestamp: nowIso },
-    maxAttempts: 5,
+    return finalRecord;
   });
-
-  return finalRecord;
 }
 
 /**
  * POST /api/applications/:appId/confirm-payment
- * Atomically verifies Razorpay signature + amount and commits the application in RTDB
+ * Atomically verifies Razorpay signature + gateway amount/currency/capture and commits the application in RTDB
  */
 export async function handleConfirmApplicationPayment(req: Request, res: Response) {
   const requestId = (req as any).requestId || `conf_${Date.now().toString(36)}`;
@@ -3739,7 +4744,9 @@ export async function handleConfirmApplicationPayment(req: Request, res: Respons
     callerUid = caller.uid;
 
     const appId = cleanText(req.params.appId, 120);
-    const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body || {};
+    const razorpay_payment_id = cleanText(req.body?.razorpay_payment_id, 120);
+    const razorpay_order_id = cleanText(req.body?.razorpay_order_id, 120);
+    const razorpay_signature = cleanText(req.body?.razorpay_signature, 256);
     if (!appId || !razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
       return res.status(400).json({ success: false, verified: false, code: 'MISSING_PAYMENT_FIELDS', stage: 'confirm_validate', requestId, error: 'Missing payment verification details.' });
     }
@@ -3749,8 +4756,16 @@ export async function handleConfirmApplicationPayment(req: Request, res: Respons
       if (caller.role !== 'admin' && !isCallerOwnerOfApp(existingApp, caller)) {
         return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', stage: 'confirm_authz', requestId, error: 'Access denied' });
       }
-      if (existingApp.paymentStatus === 'completed') {
-        return res.json({ success: true, verified: true, appId, application: existingApp, notificationQueued: true, requestId });
+      if (normalizeServerPaymentStatus(existingApp) === 'completed') {
+        return res.json({
+          success: true,
+          verified: true,
+          appId,
+          transactionRef: existingApp.transactionRef || existingApp.razorpayPaymentId || razorpay_payment_id,
+          application: existingApp,
+          notificationQueued: true,
+          requestId,
+        });
       }
     }
 
@@ -3762,62 +4777,48 @@ export async function handleConfirmApplicationPayment(req: Request, res: Respons
     if (caller.role !== 'admin' && pendingDraft.uid !== caller.uid) {
       return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', stage: 'confirm_authz', requestId, error: 'Access denied.' });
     }
-    if (pendingDraft.razorpayOrderId && pendingDraft.razorpayOrderId !== razorpay_order_id) {
+    if (!pendingDraft.razorpayOrderId || pendingDraft.razorpayOrderId !== razorpay_order_id) {
       return res.status(400).json({ success: false, verified: false, code: 'ORDER_ID_MISMATCH', stage: 'confirm_validate', requestId, error: 'Order ID mismatch.' });
     }
 
-    const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-    if (!isTestMode()) {
-      if (!keySecret) {
-        return res.status(503).json({ success: false, verified: false, code: 'RAZORPAY_UNCONFIGURED', stage: 'confirm_secret', requestId, error: 'Payment secret is not configured.' });
-      }
-      const expected = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-      const a = Buffer.from(expected, 'utf8');
-      const b = Buffer.from(String(razorpay_signature), 'utf8');
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-        return res.status(400).json({ success: false, verified: false, code: 'INVALID_PAYMENT_SIGNATURE', stage: 'confirm_signature', requestId, error: 'Invalid payment signature.' });
-      }
-      if (keyId && pendingDraft.amountPaise) {
-        try {
-          const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-          const pResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(String(razorpay_payment_id))}`, {
-            headers: { Authorization: authHeader },
-            signal: AbortSignal.timeout(6000),
-          });
-          if (pResp.ok) {
-            const pData: any = await pResp.json();
-            if (pData.order_id && pData.order_id !== razorpay_order_id) {
-              return res.status(400).json({ success: false, verified: false, code: 'ORDER_MISMATCH', stage: 'confirm_gateway', requestId, error: 'Payment does not belong to this order.' });
-            }
-            if (typeof pData.amount === 'number' && pData.amount !== Number(pendingDraft.amountPaise)) {
-              return res.status(400).json({ success: false, verified: false, code: 'AMOUNT_MISMATCH', stage: 'confirm_gateway', requestId, error: 'Paid amount mismatch.' });
-            }
-          }
-        } catch {}
-      }
-    } else {
-      const testSecret = keySecret || 'test_rzp_secret';
-      const expectedTestSig = crypto
-        .createHmac('sha256', testSecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-      const a = Buffer.from(expectedTestSig, 'utf8');
-      const b = Buffer.from(String(razorpay_signature), 'utf8');
-      const validTestHmac = a.length === b.length && crypto.timingSafeEqual(a, b);
-      if (!validTestHmac && String(razorpay_signature) !== 'test_valid_sig') {
-        return res.status(400).json({ success: false, verified: false, code: 'INVALID_PAYMENT_SIGNATURE', stage: 'confirm_signature', requestId, error: 'Invalid test payment signature.' });
-      }
+    const sigCheck = verifyRazorpayPaymentSignature({
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+    });
+    if (!sigCheck.ok) {
+      return res.status(sigCheck.statusCode || 400).json({
+        success: false,
+        verified: false,
+        code: sigCheck.code || 'INVALID_PAYMENT_SIGNATURE',
+        stage: 'confirm_signature',
+        requestId,
+        error: sigCheck.error || 'Invalid payment signature.',
+      });
+    }
+
+    const expectedAmountPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
+    const gatewayCheck = await verifyRazorpayPaymentWithGateway({
+      razorpayPaymentId: razorpay_payment_id,
+      razorpayOrderId: razorpay_order_id,
+      expectedAmountPaise,
+    });
+    if (!gatewayCheck.ok) {
+      return res.status(gatewayCheck.statusCode || 400).json({
+        success: false,
+        verified: false,
+        code: gatewayCheck.code || 'GATEWAY_VERIFICATION_FAILED',
+        stage: 'confirm_gateway',
+        requestId,
+        error: gatewayCheck.error || 'Payment verification failed with Razorpay.',
+      });
     }
 
     const finalApp = await finalizePendingApplicationRecord({
       appId,
       pendingDraft,
-      razorpayOrderId: String(razorpay_order_id),
-      razorpayPaymentId: String(razorpay_payment_id),
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
       callerIdToken: caller.idToken,
     });
 
@@ -3825,6 +4826,8 @@ export async function handleConfirmApplicationPayment(req: Request, res: Respons
       success: true,
       verified: true,
       appId,
+      transactionRef: razorpay_payment_id,
+      paidAt: finalApp?.paidAt || null,
       application: finalApp,
       notificationQueued: true,
       emailDelivery: buildQueuedEmailDeliverySummary(),
@@ -3841,7 +4844,8 @@ export async function handleConfirmApplicationPayment(req: Request, res: Respons
 
 /**
  * POST /api/applications/:appId/recover-payment
- * Recovers a paid service application if the browser tab closed before /confirm-payment finished
+ * Recovers a paid service application (either a pending draft OR an existing Pay After Work application)
+ * if the browser tab closed or network dropped before verification finished.
  */
 export async function handleRecoverApplicationPayment(req: Request, res: Response) {
   const requestId = (req as any).requestId || `rec_${Date.now().toString(36)}`;
@@ -3852,12 +4856,61 @@ export async function handleRecoverApplicationPayment(req: Request, res: Respons
     callerUid = caller.uid;
 
     const appId = cleanText(req.params.appId, 120);
+    if (!appId || /[/.#$[\]]/.test(appId)) {
+      return res.status(400).json({ success: false, code: 'INVALID_APP_ID', stage: 'recover_validate', requestId, error: 'Invalid application ID.' });
+    }
+
     const existingApp = await readApplication(appId, caller.idToken).catch(() => null);
     if (existingApp) {
       if (caller.role !== 'admin' && !isCallerOwnerOfApp(existingApp, caller)) {
         return res.status(403).json({ success: false, code: 'ACCESS_DENIED', stage: 'recover_authz', requestId, error: 'Access denied' });
       }
-      return res.json({ success: true, verified: existingApp.paymentStatus === 'completed', appId, application: existingApp, requestId });
+      if (normalizeServerPaymentStatus(existingApp) === 'completed') {
+        return res.json({
+          success: true,
+          verified: true,
+          appId,
+          transactionRef: existingApp.transactionRef || existingApp.razorpayPaymentId || null,
+          application: existingApp,
+          requestId,
+        });
+      }
+
+      // Existing pending/failed application with a stored Razorpay order — check gateway for captured payment
+      const storedOrderId = typeof existingApp.razorpayOrderId === 'string' ? existingApp.razorpayOrderId.trim() : '';
+      const expectedPaise = Number(existingApp.razorpayOrderAmountPaise) || Math.round((Number(existingApp.charge) || 0) * 100);
+      if (storedOrderId && expectedPaise > 0) {
+        const captured = await fetchCapturedPaymentForOrderFromGateway(storedOrderId, expectedPaise);
+        if (captured) {
+          const committed = await commitExistingApplicationPayment({
+            appId,
+            razorpayOrderId: storedOrderId,
+            razorpayPaymentId: captured.id,
+            source: 'recover_api',
+            callerIdToken: caller.idToken,
+          });
+          return res.json({
+            success: true,
+            verified: true,
+            recovered: true,
+            appId,
+            transactionRef: captured.id,
+            paidAt: committed.application?.paidAt || null,
+            application: committed.application,
+            notificationQueued: true,
+            requestId,
+          });
+        }
+      }
+
+      return res.json({
+        success: true,
+        verified: false,
+        appId,
+        paymentStatus: normalizeServerPaymentStatus(existingApp),
+        application: existingApp,
+        requestId,
+      });
     }
 
     const pendingDraft = await loadPendingDraft(appId);
@@ -3866,25 +4919,12 @@ export async function handleRecoverApplicationPayment(req: Request, res: Respons
       return res.status(404).json({ success: false, code: 'DRAFT_NOT_FOUND', stage: 'recover_read_draft', requestId, error: 'Application draft not found.' });
     }
 
-    const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-    if (!keyId || !keySecret || isTestMode() || !pendingDraft.razorpayOrderId) {
+    if (!pendingDraft.razorpayOrderId) {
       return res.json({ success: false, verified: false, code: 'PAYMENT_PENDING', stage: 'recover_gateway', requestId, error: 'Payment is still pending.' });
     }
 
-    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-    const resp = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(pendingDraft.razorpayOrderId)}/payments`, {
-      headers: { Authorization: authHeader },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!resp.ok) {
-      return res.status(502).json({ success: false, code: 'RAZORPAY_LOOKUP_FAILED', stage: 'recover_gateway', requestId, error: 'Failed to check payment status.' });
-    }
-    const data: any = await resp.json();
     const expectedPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
-    const captured = (data.items || []).find(
-      (p: any) => (p.status === 'captured' || p.status === 'authorized') && p.currency === 'INR' && p.amount === expectedPaise
-    );
+    const captured = await fetchCapturedPaymentForOrderFromGateway(pendingDraft.razorpayOrderId, expectedPaise);
     if (!captured) {
       return res.json({ success: false, verified: false, code: 'PAYMENT_NOT_CAPTURED', stage: 'recover_gateway', requestId, error: 'No captured payment found yet.' });
     }
@@ -3896,7 +4936,17 @@ export async function handleRecoverApplicationPayment(req: Request, res: Respons
       razorpayPaymentId: captured.id,
       callerIdToken: caller.idToken,
     });
-    return res.json({ success: true, verified: true, appId, application: finalApp, notificationQueued: true, requestId });
+    return res.json({
+      success: true,
+      verified: true,
+      recovered: true,
+      appId,
+      transactionRef: captured.id,
+      paidAt: finalApp?.paidAt || null,
+      application: finalApp,
+      notificationQueued: true,
+      requestId,
+    });
   } catch (err: any) {
     const status = err?.statusCode || 500;
     const code = err?.code || 'RECOVER_PAYMENT_FAILED';
@@ -3906,57 +4956,251 @@ export async function handleRecoverApplicationPayment(req: Request, res: Respons
   }
 }
 
+async function findExistingApplicationForWebhook(
+  candidateAppId: string,
+  razorpayOrderId?: string,
+  razorpayPaymentId?: string
+): Promise<any | null> {
+  if (isTestMode()) {
+    const store = readTestStore();
+    if (candidateAppId && store.applications?.[candidateAppId]) {
+      return store.applications[candidateAppId];
+    }
+    if (razorpayOrderId) {
+      const byOrder = Object.values(store.applications || {}).find(
+        (a: any) => a && String(a.razorpayOrderId || '') === razorpayOrderId
+      );
+      if (byOrder) return byOrder;
+    }
+    if (razorpayPaymentId) {
+      const byPay = Object.values(store.applications || {}).find(
+        (a: any) => a && String(a.razorpayPaymentId || '') === razorpayPaymentId
+      );
+      if (byPay) return byPay;
+    }
+    return null;
+  }
+
+  if (!ensureAdminInit() || !rtdbAdmin) return null;
+
+  if (candidateAppId) {
+    const snap = await withTimeout(rtdbAdmin.ref(`applications/${candidateAppId}`).once('value'), 5000, 'Read webhook existing app').catch(() => null);
+    if (snap?.exists()) return snap.val();
+  }
+  if (razorpayOrderId) {
+    const snap = await withTimeout(
+      rtdbAdmin.ref('applications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'),
+      5000,
+      'Query webhook existing app by orderId'
+    ).catch(() => null);
+    if (snap?.exists()) {
+      const first = Object.values(snap.val() || {})[0];
+      if (first) return first;
+    }
+  }
+  if (razorpayPaymentId) {
+    const snap = await withTimeout(
+      rtdbAdmin.ref('applications').orderByChild('razorpayPaymentId').equalTo(razorpayPaymentId).limitToFirst(1).once('value'),
+      5000,
+      'Query webhook existing app by paymentId'
+    ).catch(() => null);
+    if (snap?.exists()) {
+      const first = Object.values(snap.val() || {})[0];
+      if (first) return first;
+    }
+  }
+  return null;
+}
+
 export async function reconcilePendingApplicationFromWebhook(params: {
+  event?: string;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
   amountPaise?: number;
+  currency?: string;
+  errorDescription?: string;
   notes?: Record<string, any>;
 }): Promise<boolean> {
-  const { razorpayOrderId, razorpayPaymentId, amountPaise, notes } = params;
+  const { event = 'payment.captured', razorpayOrderId, razorpayPaymentId, amountPaise, currency, errorDescription, notes } = params;
   const candidateAppId = notes?.appId ? cleanText(String(notes.appId), 120) : '';
 
+  // 1. Handle payment.failed — NEVER mark paid; record failure cleanly so customer can retry
+  if (event === 'payment.failed') {
+    const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+    if (!existingApp || !existingApp.id) return false;
+    const currentStatus = normalizeServerPaymentStatus(existingApp);
+    if (currentStatus === 'completed' || currentStatus === 'refunded') {
+      return true;
+    }
+    const nowIso = new Date().toISOString();
+    const safeError = cleanText(errorDescription || 'Payment failed at gateway. You can try paying again.', 240);
+    const noteId = `payfail_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const failNote = {
+      type: 'status',
+      by: 'System',
+      email: 'system@indiacybercafe.com',
+      authorRole: 'system',
+      text: `Online payment attempt failed (${razorpayPaymentId || razorpayOrderId}): ${safeError}`,
+      time: nowIso,
+      createdAt: Date.now(),
+    };
+
+    if (isTestMode()) {
+      const store = readTestStore();
+      const cur = store.applications[existingApp.id];
+      if (!cur) return false;
+      const curNotes = cur.notes;
+      const mergedNotes = Array.isArray(curNotes)
+        ? [...curNotes, failNote]
+        : { ...(curNotes && typeof curNotes === 'object' ? curNotes : {}), [noteId]: failNote };
+      store.applications[existingApp.id] = {
+        ...cur,
+        paymentStatus: 'failed',
+        lastPaymentError: safeError,
+        updatedAt: nowIso,
+        notes: mergedNotes,
+      };
+      writeTestStore(store);
+      return true;
+    }
+
+    if (ensureAdminInit() && rtdbAdmin) {
+      await withTimeout(
+        rtdbAdmin.ref(`applications/${existingApp.id}`).update({
+          paymentStatus: 'failed',
+          lastPaymentError: safeError,
+          updatedAt: nowIso,
+          [`notes/${noteId}`]: failNote,
+        }),
+        6000,
+        'Record application payment failure'
+      );
+      return true;
+    }
+    return false;
+  }
+
+  // 2. Handle payment.refunded — track refund separately
+  if (event === 'payment.refunded') {
+    const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+    if (!existingApp || !existingApp.id) return false;
+    if (normalizeServerPaymentStatus(existingApp) === 'refunded') return true;
+
+    const nowIso = new Date().toISOString();
+    const refundAmount = typeof amountPaise === 'number' ? amountPaise / 100 : Number(existingApp.charge) || 0;
+    const noteId = `payref_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const refundNote = {
+      type: 'status',
+      by: 'System',
+      email: 'system@indiacybercafe.com',
+      authorRole: 'system',
+      text: `Payment refunded via Razorpay (₹${refundAmount}).`,
+      time: nowIso,
+      createdAt: Date.now(),
+    };
+
+    if (isTestMode()) {
+      const store = readTestStore();
+      const cur = store.applications[existingApp.id];
+      if (!cur) return false;
+      const curNotes = cur.notes;
+      const mergedNotes = Array.isArray(curNotes)
+        ? [...curNotes, refundNote]
+        : { ...(curNotes && typeof curNotes === 'object' ? curNotes : {}), [noteId]: refundNote };
+      store.applications[existingApp.id] = {
+        ...cur,
+        paymentStatus: 'refunded',
+        refundAmount,
+        refundedAt: nowIso,
+        updatedAt: nowIso,
+        notes: mergedNotes,
+      };
+      writeTestStore(store);
+      return true;
+    }
+
+    if (ensureAdminInit() && rtdbAdmin) {
+      await withTimeout(
+        rtdbAdmin.ref(`applications/${existingApp.id}`).update({
+          paymentStatus: 'refunded',
+          refundAmount,
+          refundedAt: nowIso,
+          updatedAt: nowIso,
+          [`notes/${noteId}`]: refundNote,
+        }),
+        6000,
+        'Record application payment refund'
+      );
+      return true;
+    }
+    return false;
+  }
+
+  // 3. Handle payment.captured / order.paid
+  if (currency && String(currency).toUpperCase() !== 'INR') {
+    console.warn(`[operatorService] Ignoring non-INR webhook currency (${currency}) for order ${razorpayOrderId}`);
+    return false;
+  }
+
+  // 3a. Check pendingApplications (new upfront Razorpay application draft)
+  let pendingDraft: any = null;
   if (isTestMode()) {
     const store = readTestStore();
-    const match = candidateAppId
+    pendingDraft = candidateAppId
       ? store.pendingApplications?.[candidateAppId]
       : Object.values(store.pendingApplications || {}).find((p: any) => p?.razorpayOrderId === razorpayOrderId);
-    if (!match) return false;
-    if (typeof amountPaise === 'number' && match.amountPaise && amountPaise !== Number(match.amountPaise)) return false;
+  } else if (ensureAdminInit() && rtdbAdmin) {
+    if (candidateAppId) {
+      const snap = await withTimeout(rtdbAdmin.ref(`pendingApplications/${candidateAppId}`).once('value'), 5000, 'Read webhook pending app').catch(() => null);
+      if (snap?.exists()) pendingDraft = snap.val();
+    }
+    if (!pendingDraft) {
+      const snap = await withTimeout(
+        rtdbAdmin.ref('pendingApplications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'),
+        5000,
+        'Query webhook pending app'
+      ).catch(() => null);
+      if (snap?.exists()) {
+        const first = Object.values(snap.val() || {})[0];
+        if (first) pendingDraft = first;
+      }
+    }
+  }
+
+  if (pendingDraft) {
+    const expectedPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
+    if (typeof amountPaise === 'number' && expectedPaise > 0 && amountPaise !== expectedPaise) {
+      console.warn(`[operatorService] Webhook amount mismatch on pending app ${pendingDraft.id}: got ${amountPaise}, expected ${expectedPaise}`);
+      return false;
+    }
     await finalizePendingApplicationRecord({
-      appId: match.id,
-      pendingDraft: match,
+      appId: pendingDraft.id,
+      pendingDraft,
       razorpayOrderId,
       razorpayPaymentId: razorpayPaymentId || razorpayOrderId,
     });
     return true;
   }
 
-  if (!ensureAdminInit() || !rtdbAdmin) return false;
-  let pendingDraft: any = null;
-  if (candidateAppId) {
-    const snap = await withTimeout(rtdbAdmin.ref(`pendingApplications/${candidateAppId}`).once('value'), 5000, 'Read webhook pending app');
-    if (snap.exists()) pendingDraft = snap.val();
-  }
-  if (!pendingDraft) {
-    const snap = await withTimeout(
-      rtdbAdmin.ref('pendingApplications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'),
-      5000,
-      'Query webhook pending app'
-    ).catch(() => null);
-    if (snap?.exists()) {
-      const first = Object.values(snap.val() || {})[0];
-      if (first) pendingDraft = first;
-    }
-  }
-  if (!pendingDraft) return false;
-  if (typeof amountPaise === 'number' && pendingDraft.amountPaise && amountPaise !== Number(pendingDraft.amountPaise)) {
+  // 3b. Check existing applications (e.g., Pay After Work / pending post-work payment)
+  const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+  if (!existingApp || !existingApp.id) return false;
+
+  if (existingApp.razorpayOrderId && String(existingApp.razorpayOrderId) !== razorpayOrderId) {
+    console.warn(`[operatorService] Webhook order mismatch on existing app ${existingApp.id}`);
     return false;
   }
-  await finalizePendingApplicationRecord({
-    appId: pendingDraft.id,
-    pendingDraft,
+  const expectedPaise = Number(existingApp.razorpayOrderAmountPaise) || Math.round((Number(existingApp.charge) || 0) * 100);
+  if (typeof amountPaise === 'number' && expectedPaise > 0 && amountPaise !== expectedPaise) {
+    console.warn(`[operatorService] Webhook amount mismatch on existing app ${existingApp.id}: got ${amountPaise}, expected ${expectedPaise}`);
+    return false;
+  }
+
+  await commitExistingApplicationPayment({
+    appId: existingApp.id,
     razorpayOrderId,
     razorpayPaymentId: razorpayPaymentId || razorpayOrderId,
+    source: 'webhook',
   });
   return true;
 }

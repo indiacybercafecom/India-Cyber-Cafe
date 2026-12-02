@@ -7,11 +7,20 @@ import { SEO } from '../components/SEO';
 import { showToast } from '../components/Toast';
 import { utils, writeFile } from 'xlsx';
 import { OrderDetailModal } from '../components/OrderDetailModal';
-import { loadRazorpayScript } from '../services/razorpayService';
 import { getStoredGuestOrders, StoredGuestOrderRef } from '../services/guestCheckoutService';
-import { auth } from '../firebase';
 import { isAdminUser } from '../utils/permissions';
 import { getDigitalFileTypeHint } from '../server/digitalFilePolicy';
+import {
+  startExistingApplicationOnlinePayment,
+  recoverPendingApplicationPaymentIfAny,
+} from '../services/applicationPaymentService';
+import {
+  formatPaymentMethodLabel,
+  formatPaymentStatusLabel,
+  formatRupees,
+  isApplicationPayableOnline,
+  normalizeApplicationPaymentStatus,
+} from '../utils/applicationPaymentRules';
 
 interface TrackProps {
   applications: Application[];
@@ -20,6 +29,7 @@ interface TrackProps {
   gateways: PaymentGateway[];
   onViewDetails: (app: Application) => void;
   onUpdateApp: (id: string, data: Partial<Application>) => Promise<void>;
+  onApplicationUpdated?: (app: Application) => void;
   ordersLoading?: boolean;
   ordersError?: Error | null;
   onRetryOrders?: () => void;
@@ -39,6 +49,7 @@ export function Track({
   gateways,
   onViewDetails,
   onUpdateApp,
+  onApplicationUpdated,
   ordersLoading = false,
   ordersError = null,
   onRetryOrders,
@@ -55,6 +66,9 @@ export function Track({
   const [filterType, setFilterType] = useState<'all' | 'applications' | 'orders'>('all');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isOrderDetailModalOpen, setIsOrderDetailModalOpen] = useState(false);
+  const [payingAppId, setPayingAppId] = useState<string | null>(null);
+  const [verifyingAppId, setVerifyingAppId] = useState<string | null>(null);
+  const [localUpdatedApps, setLocalUpdatedApps] = useState<Record<string, Application>>({});
 
   // Guest Order Tracking state
   const [guestOrderId, setGuestOrderId] = useState(() => searchParams.get('orderId') || '');
@@ -126,9 +140,39 @@ export function Track({
     }
   }, [searchParams, performGuestLookup]);
 
+  // Recover any interrupted Pay After Work / online application payment on mount
   useEffect(() => {
-    if (applicationId && applications.length > 0) {
-      const app = applications.find(a => a.id === applicationId);
+    if (!user || guestOnly) return;
+    let cancelled = false;
+    (async () => {
+      const rec = await recoverPendingApplicationPaymentIfAny();
+      if (!cancelled && rec.recovered && rec.application) {
+        setLocalUpdatedApps(prev => ({ ...prev, [rec.application!.id]: rec.application! }));
+        onApplicationUpdated?.(rec.application);
+        showToast(
+          rec.transactionRef
+            ? `Payment confirmed! Ref: ${rec.transactionRef}`
+            : 'Your application payment has been confirmed!',
+          'success'
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, guestOnly]);
+
+  const effectiveApplications = applications.map(app => {
+    const local = localUpdatedApps[app.id];
+    if (!local) return app;
+    // Prefer whichever record has the newer completed/refunded state
+    if (normalizeApplicationPaymentStatus(app) === 'completed') return app;
+    return { ...app, ...local };
+  });
+
+  useEffect(() => {
+    if (applicationId && effectiveApplications.length > 0) {
+      const app = effectiveApplications.find(a => a.id === applicationId);
       if (app) {
         onViewDetails(app);
       }
@@ -145,13 +189,13 @@ export function Track({
         (user.email && o.email?.toLowerCase().trim() === user.email.toLowerCase().trim())
       );
 
-  const filteredApps = applications.filter(app => {
+  const filteredApps = effectiveApplications.filter(app => {
     const matchesSearch =
       (app.id || '').toLowerCase().includes(search.toLowerCase()) ||
       (app.serviceName || '').toLowerCase().includes(search.toLowerCase()) ||
       ((app.subserviceName && app.subserviceName.toLowerCase()) || '').includes(search.toLowerCase());
 
-    const matchesFilter = filterStatus === 'all' || app.status === filterStatus;
+    const matchesFilter = filterStatus === 'all' || app.status === filterStatus || normalizeApplicationPaymentStatus(app) === filterStatus;
     const matchesType = filterType === 'all' || filterType === 'applications';
 
     return matchesSearch && matchesFilter && matchesType;
@@ -202,98 +246,55 @@ export function Track({
   };
 
   const handlePay = async (app: Application) => {
-    const scriptLoaded = await loadRazorpayScript();
-    if (!scriptLoaded || !window.Razorpay) {
-      showToast('Payment system not available. Please try again.', 'error');
+    if (payingAppId || verifyingAppId) return;
+    if (!isApplicationPayableOnline(app)) {
+      showToast('This application is not eligible for online payment.', 'info');
       return;
     }
 
-    const amountPaise = Math.round((app.charge || 0) * 100);
-    if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
-      showToast('Invalid payable amount for this application.', 'error');
-      return;
-    }
-
-    try {
-      const idToken = await auth.currentUser?.getIdToken();
-      if (!idToken) {
-        throw new Error('Authentication required to start payment.');
-      }
-
-      const orderResp = await fetch('/api/create-razorpay-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: 'INR',
-          receipt: app.id,
-          notes: {
-            applicationId: app.id,
-            serviceId: app.serviceId,
-            serviceName: app.serviceName,
-          },
-        }),
-      });
-      const orderData = await orderResp.json().catch(() => ({}));
-      const razorpayOrderId = orderData.order_id || orderData.orderId;
-      if (!orderResp.ok || !razorpayOrderId) {
-        throw new Error(orderData.error || 'Could not initialize payment order.');
-      }
-
-      const razorpayGateway = gateways.find(g => g.type === 'razorpay' && g.active);
-      const key = orderData.keyId || razorpayGateway?.credentials?.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_Rploo35wP3GfXd';
-
-      const options = {
-        key,
-        amount: amountPaise,
-        currency: 'INR',
-        order_id: razorpayOrderId,
-        name: 'India Cyber Cafe',
-        description: `Payment for ${app.serviceName}`,
-        handler: async (response: any) => {
-          try {
-            const idToken = await auth.currentUser?.getIdToken();
-            if (!idToken) {
-              throw new Error('Authentication required to verify payment.');
-            }
-            const verifyResp = await fetch(`/api/applications/${encodeURIComponent(app.id)}/verify-payment`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${idToken}`,
-              },
-              body: JSON.stringify({
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id || razorpayOrderId,
-                razorpay_signature: response.razorpay_signature,
-              }),
-            });
-            const verifyData = await verifyResp.json().catch(() => ({}));
-            if (!verifyResp.ok || !verifyData.success) {
-              throw new Error(verifyData.error || 'Payment verification failed.');
-            }
-            showToast('Payment Successful!');
-          } catch (handlerErr) {
-            console.error('Track payment verify error:', handlerErr);
-            showToast(handlerErr, 'error', 'Payment could not be verified.');
-          }
-        },
-        prefill: {
-          name: app.name,
-          email: app.email,
-          contact: user?.phone || ''
-        },
-        theme: { color: '#FF9933' }
-      };
-      const rzp = new (window as any).Razorpay(options);
-      rzp.open();
-    } catch (err) {
-      console.error('Payment start error:', err);
-      showToast(err, 'error', 'Unable to start payment. Please try again.');
-    }
+    await startExistingApplicationOnlinePayment({
+      app,
+      user,
+      gateways,
+      onStateChange: (state) => {
+        if (state === 'idle') {
+          setPayingAppId(null);
+          setVerifyingAppId(null);
+        } else if (state === 'verifying') {
+          setPayingAppId(app.id);
+          setVerifyingAppId(app.id);
+        } else {
+          setPayingAppId(app.id);
+          setVerifyingAppId(null);
+        }
+      },
+      onSuccess: ({ application: updatedApp, transactionRef, alreadyPaid }) => {
+        setLocalUpdatedApps(prev => ({ ...prev, [updatedApp.id]: updatedApp }));
+        onApplicationUpdated?.(updatedApp);
+        if (alreadyPaid) {
+          showToast(
+            transactionRef
+              ? `Payment already confirmed (Ref: ${transactionRef}).`
+              : 'Payment for this application is already confirmed.',
+            'info'
+          );
+        } else {
+          showToast(
+            transactionRef
+              ? `Payment Successful! Transaction Ref: ${transactionRef}`
+              : 'Payment Successful!',
+            'success'
+          );
+        }
+      },
+      onCancel: (msg) => {
+        showToast(msg || 'Payment was cancelled. You can try again anytime.', 'info');
+      },
+      onError: (err) => {
+        console.error('Track payment error:', err);
+        showToast(err, 'error', 'Unable to complete payment. Please try again.');
+      },
+    });
   };
 
   const getStatusBadge = (status: string) => {
@@ -303,6 +304,16 @@ export function Track({
       case 'completed': return 'bg-green-500';
       case 'rejected': return 'bg-red-500';
       default: return 'bg-slate-500';
+    }
+  };
+
+  const getPaymentBadgeClass = (app: Application) => {
+    const status = normalizeApplicationPaymentStatus(app);
+    switch (status) {
+      case 'completed': return 'bg-green-600 text-white';
+      case 'failed': return 'bg-red-600 text-white';
+      case 'refunded': return 'bg-slate-600 text-white';
+      default: return 'bg-amber-500 text-white';
     }
   };
 
@@ -655,50 +666,87 @@ export function Track({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-linear-to-r from-navy to-navy-light text-white">
-                      <th className="p-6 font-bold">Applications</th>
-                      <th className="p-6 font-bold">Service</th>
-                      <th className="p-6 font-bold">Status</th>
-                      <th className="p-6 font-bold">Date</th>
-                      <th className="p-6 font-bold">Action</th>
+                      <th className="p-5 font-bold">Application</th>
+                      <th className="p-5 font-bold">Service</th>
+                      <th className="p-5 font-bold">Status</th>
+                      <th className="p-5 font-bold">Payment</th>
+                      <th className="p-5 font-bold">Date</th>
+                      <th className="p-5 font-bold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredApps.map(app => (
-                      <tr key={app.id} className="hover:bg-slate-50 transition-colors cursor-pointer">
-                        <td className="p-6 font-medium text-slate-600">{app.id}</td>
-                        <td className="p-6">
-                          <div className="font-bold text-navy">{app.serviceName}</div>
-                          {app.subserviceName && <div className="text-xs text-slate-400">{app.subserviceName}</div>}
-                        </td>
-                        <td className="p-6">
-                          <span className={`badge ${getStatusBadge(app.status)}`}>
-                            {app.status}
-                          </span>
-                        </td>
-                        <td className="p-6 text-slate-500 text-sm">
-                          {new Date(app.date).toLocaleDateString()}
-                        </td>
-                        <td className="p-6">
-                          <div className="flex gap-2">
-                            {app.status === 'completed' && app.paymentStatus === 'pending' && (
+                    {filteredApps.map(app => {
+                      const payable = isApplicationPayableOnline(app);
+                      const isThisPaying = payingAppId === app.id;
+                      const txRef = app.transactionRef || app.razorpayPaymentId;
+                      return (
+                        <tr key={app.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="p-5 font-mono text-xs font-semibold text-slate-600">{app.id}</td>
+                          <td className="p-5">
+                            <div className="font-bold text-navy">{app.serviceName}</div>
+                            {app.subserviceName && <div className="text-xs text-slate-400">{app.subserviceName}</div>}
+                          </td>
+                          <td className="p-5">
+                            <span className={`badge ${getStatusBadge(app.status)}`}>
+                              {app.status}
+                            </span>
+                          </td>
+                          <td className="p-5">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-navy text-sm">{formatRupees(app.charge)}</span>
+                                <span className={`badge ${getPaymentBadgeClass(app)}`}>
+                                  {formatPaymentStatusLabel(app)}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {formatPaymentMethodLabel(app.paymentMethod)}
+                              </div>
+                              {txRef && (
+                                <div className="text-[10px] font-mono text-green-700 truncate max-w-[170px]" title={txRef}>
+                                  Ref: {txRef}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-5 text-slate-500 text-sm whitespace-nowrap">
+                            {new Date(app.date).toLocaleDateString()}
+                          </td>
+                          <td className="p-5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {payable && (
+                                <button
+                                  type="button"
+                                  disabled={Boolean(payingAppId)}
+                                  data-testid={`track-pay-now-${app.id}`}
+                                  onClick={() => handlePay(app)}
+                                  className="bg-green-600 text-white py-2 px-4 text-sm rounded-lg font-bold hover:bg-green-700 transition-all flex items-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                                >
+                                  {isThisPaying ? (
+                                    <>
+                                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                      <span>Processing...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <IconRenderer name="credit-card" className="w-4 h-4" />
+                                      <span>Pay Now — {formatRupees(app.charge)}</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
                               <button
-                                onClick={() => handlePay(app)}
-                                className="bg-green-600 text-white py-2 px-4 text-sm rounded-lg font-bold hover:bg-green-700 transition-all flex items-center gap-2"
+                                type="button"
+                                onClick={() => navigate(`/track/${app.id}`)}
+                                className="btn-primary py-2 px-4 text-sm whitespace-nowrap"
                               >
-                                <IconRenderer name="credit-card" className="w-4 h-4" />
-                                Pay ₹{app.charge}
+                                Details
                               </button>
-                            )}
-                            <button
-                              onClick={() => navigate(`/track/${app.id}`)}
-                              className="btn-primary py-2 px-4 text-sm"
-                            >
-                              Details
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -707,41 +755,78 @@ export function Track({
             {/* Mobile View for Applications */}
             {filteredApps.length > 0 && (
               <div className="sm:hidden divide-y divide-slate-100">
-                {filteredApps.map(app => (
-                  <div key={app.id} className="p-6 space-y-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <div className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">{app.id}</div>
-                        <div className="font-bold text-navy text-lg">{app.serviceName}</div>
-                        {app.subserviceName && <div className="text-xs text-slate-500">{app.subserviceName}</div>}
+                {filteredApps.map(app => {
+                  const payable = isApplicationPayableOnline(app);
+                  const isThisPaying = payingAppId === app.id;
+                  const txRef = app.transactionRef || app.razorpayPaymentId;
+                  return (
+                    <div key={app.id} className="p-5 space-y-3.5">
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-slate-400 font-mono font-bold uppercase tracking-wider mb-1 break-all">{app.id}</div>
+                          <div className="font-bold text-navy text-base">{app.serviceName}</div>
+                          {app.subserviceName && <div className="text-xs text-slate-500">{app.subserviceName}</div>}
+                        </div>
+                        <span className={`badge shrink-0 ${getStatusBadge(app.status)}`}>
+                          {app.status}
+                        </span>
                       </div>
-                      <span className={`badge ${getStatusBadge(app.status)}`}>
-                        {app.status}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2">
-                      <div className="text-xs text-slate-400">
-                        {new Date(app.date).toLocaleDateString()}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
+                        <div className="text-xs text-slate-600">
+                          <span className="font-bold text-navy">{formatRupees(app.charge)}</span>
+                          <span className="mx-1.5 text-slate-300">•</span>
+                          <span>{formatPaymentMethodLabel(app.paymentMethod)}</span>
+                        </div>
+                        <span className={`badge ${getPaymentBadgeClass(app)}`}>
+                          {formatPaymentStatusLabel(app)}
+                        </span>
                       </div>
-                      <div className="flex gap-2">
-                        {app.status === 'completed' && app.paymentStatus === 'pending' && (
+
+                      {txRef && (
+                        <div className="text-[11px] font-mono text-green-700 break-all">
+                          Transaction Ref: {txRef}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="text-xs text-slate-400">
+                          {new Date(app.date).toLocaleDateString()}
+                        </div>
+                        <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
+                          {payable && (
+                            <button
+                              type="button"
+                              disabled={Boolean(payingAppId)}
+                              data-testid={`track-mobile-pay-now-${app.id}`}
+                              onClick={() => handlePay(app)}
+                              className="flex-1 sm:flex-none bg-green-600 text-white py-2.5 px-4 text-xs rounded-lg font-bold hover:bg-green-700 transition-all flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60"
+                            >
+                              {isThisPaying ? (
+                                <>
+                                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                  <span>Processing...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <IconRenderer name="credit-card" className="w-3.5 h-3.5" />
+                                  <span>Pay Now — {formatRupees(app.charge)}</span>
+                                </>
+                              )}
+                            </button>
+                          )}
                           <button
-                            onClick={() => handlePay(app)}
-                            className="bg-green-600 text-white py-2 px-4 text-xs rounded-lg font-bold hover:bg-green-700 transition-all"
+                            type="button"
+                            onClick={() => navigate(`/track/${app.id}`)}
+                            className="btn-primary py-2.5 px-5 text-xs"
                           >
-                            Pay ₹{app.charge}
+                            View Details
                           </button>
-                        )}
-                        <button
-                          onClick={() => navigate(`/track/${app.id}`)}
-                          className="btn-primary py-2 px-6 text-xs"
-                        >
-                          View Details
-                        </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
@@ -889,6 +974,18 @@ export function Track({
 
       {/* Also allow authenticated user to track any guest order by ID */}
       {guestTrackerCard}
+
+      {/* Verification overlay while Razorpay payment is being confirmed */}
+      {verifyingAppId && (
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" role="alert" aria-live="assertive">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8">
+            <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
+            <p className="text-base font-semibold leading-relaxed text-navy">
+              Verifying your payment securely. Please do not refresh or close this page.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Order Detail Modal */}
       {isOrderDetailModalOpen && selectedOrder && (

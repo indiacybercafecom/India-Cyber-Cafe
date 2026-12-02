@@ -421,24 +421,33 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                           <div className="space-y-2">
                             <label className="text-xs font-bold text-navy/50 uppercase">Payment Methods</label>
                             <div className="flex flex-wrap gap-2">
-                              {['cash', 'razorpay', 'pay_after_work', 'free'].map(m => (
-                                <label key={m} className="flex items-center gap-2 text-xs bg-white px-2.5 py-1.5 rounded-lg border-2 border-slate-200 hover:border-primary cursor-pointer transition-all hover:shadow-sm">
-                                  <input 
-                                    type="checkbox" 
-                                    checked={ss.paymentMethods.includes(m)}
-                                    onChange={e => {
-                                      const newSS = [...subservices];
-                                      if (e.target.checked) {
-                                        newSS[i].paymentMethods = [...newSS[i].paymentMethods, m];
-                                      } else {
-                                        newSS[i].paymentMethods = newSS[i].paymentMethods.filter(pm => pm !== m);
-                                      }
-                                      setSubservices(newSS);
-                                    }}
-                                  />
-                                  <span className="capitalize text-xs">{m.replace(/_/g, ' ')}</span>
-                                </label>
-                              ))}
+                              {[
+                                { value: 'razorpay', label: 'Razorpay (Online)' },
+                                { value: 'pay_after_work', label: 'Pay After Work' },
+                                { value: 'cash', label: 'Cash' },
+                                { value: 'free', label: 'Free' },
+                              ].map(({ value: m, label }) => {
+                                const currentMethods = Array.isArray(ss.paymentMethods) ? ss.paymentMethods : [];
+                                return (
+                                  <label key={m} className="flex items-center gap-2 text-xs bg-white px-2.5 py-1.5 rounded-lg border-2 border-slate-200 hover:border-primary cursor-pointer transition-all hover:shadow-sm">
+                                    <input
+                                      type="checkbox"
+                                      checked={currentMethods.includes(m)}
+                                      onChange={e => {
+                                        const newSS = [...subservices];
+                                        const existing = Array.isArray(newSS[i].paymentMethods) ? newSS[i].paymentMethods : [];
+                                        if (e.target.checked) {
+                                          newSS[i].paymentMethods = Array.from(new Set([...existing, m]));
+                                        } else {
+                                          newSS[i].paymentMethods = existing.filter(pm => pm !== m);
+                                        }
+                                        setSubservices(newSS);
+                                      }}
+                                    />
+                                    <span className="text-xs font-medium text-navy">{label}</span>
+                                  </label>
+                                );
+                              })}
                             </div>
                           </div>
 

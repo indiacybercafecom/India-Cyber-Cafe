@@ -52,6 +52,8 @@ import {
   handleUserReplyApplication,
   handleGetOperatorAttachment,
   handleVerifyApplicationPayment,
+  handleGetApplicationPaymentStatus,
+  handleCreateExistingApplicationPaymentOrder,
   handleAssignApplicationOperator,
   handleAdminUpdateApplicationPaymentStatus,
   handleCreateApplication,
@@ -612,6 +614,8 @@ async function startServer() {
   app.get("/api/operator/attachments/:attachmentId", handleGetOperatorAttachment);
   app.post("/api/applications/:appId/reply-attachments", userReplyAttachmentsUploadMiddleware, handleUserReplyAttachmentUpload);
   app.post("/api/applications/:appId/reply", handleUserReplyApplication);
+  app.get("/api/applications/:appId/payment-status", handleGetApplicationPaymentStatus);
+  app.post("/api/applications/:appId/create-payment-order", handleCreateExistingApplicationPaymentOrder);
   app.post("/api/applications/:appId/verify-payment", handleVerifyApplicationPayment);
   app.post("/api/applications/:appId/assign", handleAssignApplicationOperator);
   app.post("/api/applications/:appId/payment-status", handleAdminUpdateApplicationPaymentStatus);

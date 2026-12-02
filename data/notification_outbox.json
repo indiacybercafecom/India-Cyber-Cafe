@@ -301,14 +301,14 @@
         "updatedAt": "2026-11-27T19:23:33.625Z"
       }
     },
-    "state": "queued",
-    "attempts": 4,
+    "state": "failed",
+    "attempts": 5,
     "maxAttempts": 5,
     "nextAttemptAt": 1795807590916,
     "leaseOwner": null,
     "leaseExpiresAt": null,
     "createdAt": "2026-11-27T19:23:33.625Z",
-    "updatedAt": "2026-11-27T19:26:14.916Z",
+    "updatedAt": "2026-12-01T18:15:16.767Z",
     "report": {
       "success": false,
       "hasFailures": true,
@@ -318,7 +318,7 @@
       "skippedDuplicateCount": 0,
       "events": [
         {
-          "eventId": "ntf_1795807572413_67f7835862",
+          "eventId": "ntf_1796148914254_b7e1001e7c",
           "templateId": "customerOrderConfirmed",
           "recipient": "priya.verma@example.com",
           "recipientRole": "customer",
@@ -329,7 +329,7 @@
           "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
         },
         {
-          "eventId": "ntf_1795807572413_c3cb36b4b7",
+          "eventId": "ntf_1796148914255_68adbef27e",
           "templateId": "adminOrderCreated",
           "recipient": "icc@indiacybercafe.com",
           "recipientRole": "admin",
@@ -340,8 +340,2874 @@
           "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
         },
         {
-          "eventId": "ntf_1795807572414_2a5a76dbfe",
+          "eventId": "ntf_1796148914255_5173d7450e",
           "templateId": "adminOrderCreated",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427901_1976a15e10": {
+    "jobId": "obx_1796152427901_1976a15e10",
+    "idempotencyKey": "app_submitted:ICC-APP-1796152427898-0988",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796152427898-0988",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427898-0988",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.898Z",
+        "updatedAt": "2026-12-01T19:13:47.898Z",
+        "clientRequestId": "req-paw-001",
+        "notes": {
+          "init_1796152427898": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.898Z",
+            "createdAt": 1796152427898
+          }
+        }
+      },
+      "timestamp": "2026-12-01T19:13:47.898Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429286,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.901Z",
+    "updatedAt": "2026-12-01T19:13:49.605Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429316_2015960c09",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429316_42ea576e7d",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429316_bedde82264",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427908_097fc62b3c": {
+    "jobId": "obx_1796152427908_097fc62b3c",
+    "idempotencyKey": "app_submitted:ICC-APP-1796152427908-7659",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796152427908-7659",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427908-7659",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.908Z",
+        "updatedAt": "2026-12-01T19:13:47.908Z",
+        "clientRequestId": "req-app-1",
+        "notes": {
+          "init_1796152427908": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.908Z",
+            "createdAt": 1796152427908
+          }
+        }
+      },
+      "timestamp": "2026-12-01T19:13:47.908Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429287,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.908Z",
+    "updatedAt": "2026-12-01T19:13:49.606Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429385_ded31278f1",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429385_561ca52bd8",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429385_7db73981f5",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427910_615b7497ed": {
+    "jobId": "obx_1796152427910_615b7497ed",
+    "idempotencyKey": "app_submitted:ICC-APP-1796152427910-64B7",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796152427910-64B7",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427910-64B7",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.910Z",
+        "updatedAt": "2026-12-01T19:13:47.910Z",
+        "clientRequestId": "req-app-2",
+        "notes": {
+          "init_1796152427910": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.910Z",
+            "createdAt": 1796152427910
+          }
+        }
+      },
+      "timestamp": "2026-12-01T19:13:47.910Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429289,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.910Z",
+    "updatedAt": "2026-12-01T19:13:49.608Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429427_111bd554b2",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429427_1691396b71",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429427_e60a26301e",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427917_e1dfa2d650": {
+    "jobId": "obx_1796152427917_e1dfa2d650",
+    "idempotencyKey": "app_submitted:ICC-APP-1796152427917-7B61",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796152427917-7B61",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427917-7B61",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.917Z",
+        "updatedAt": "2026-12-01T19:13:47.917Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796152427917": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.917Z",
+            "createdAt": 1796152427917
+          }
+        }
+      },
+      "timestamp": "2026-12-01T19:13:47.917Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429290,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.917Z",
+    "updatedAt": "2026-12-01T19:13:49.609Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429471_1acab6aec1",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429471_1744bb0b3f",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429471_43a950e7f4",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427924_c359fb320d": {
+    "jobId": "obx_1796152427924_c359fb320d",
+    "idempotencyKey": "app_payment:ICC-APP-1796152427917-7B61:pay_wh_cap_1",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796152427917-7B61",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427917-7B61",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.917Z",
+        "updatedAt": "2026-12-01T19:13:47.923Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796152427917": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.917Z",
+            "createdAt": 1796152427917
+          },
+          "payfail_1796152427921_6850": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Online payment attempt failed (pay_wh_failed_1): Bank declined transaction",
+            "time": "2026-12-01T19:13:47.921Z",
+            "createdAt": 1796152427921
+          },
+          "pay_1796152427923_214c": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment verified automatically via Razorpay webhook (pay_wh_cap_1).",
+            "time": "2026-12-01T19:13:47.923Z",
+            "createdAt": 1796152427923
+          }
+        },
+        "razorpayOrderId": "order_test_post_63a6a8f1db4a",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-01T19:13:47.919Z",
+        "razorpayPaymentId": "pay_wh_cap_1",
+        "transactionRef": "pay_wh_cap_1",
+        "paidAt": "2026-12-01T19:13:47.923Z"
+      },
+      "transactionId": "pay_wh_cap_1",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_63a6a8f1db4a",
+      "timestamp": "2026-12-01T19:13:47.923Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429292,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.924Z",
+    "updatedAt": "2026-12-01T19:13:49.610Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429518_01207bee78",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429518_4f0976dea8",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429518_3a7b8591ef",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427928_b282198da1": {
+    "jobId": "obx_1796152427928_b282198da1",
+    "idempotencyKey": "app_submitted:ICC-APP-1796152427928-A614",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796152427928-A614",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427928-A614",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.928Z",
+        "updatedAt": "2026-12-01T19:13:47.928Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796152427928": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.928Z",
+            "createdAt": 1796152427928
+          }
+        }
+      },
+      "timestamp": "2026-12-01T19:13:47.928Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429293,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.928Z",
+    "updatedAt": "2026-12-01T19:13:49.611Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429561_5dc070224f",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429561_2f40910bcb",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429561_fcd76481d8",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796152427931_868d8e5db1": {
+    "jobId": "obx_1796152427931_868d8e5db1",
+    "idempotencyKey": "app_payment:ICC-APP-1796152427928-A614:pay_recovered_001",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796152427928-A614",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796152427928-A614",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-01T19:13:47.928Z",
+        "updatedAt": "2026-12-01T19:13:47.931Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796152427928": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-01T19:13:47.928Z",
+            "createdAt": 1796152427928
+          },
+          "pay_1796152427931_455b": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment recovered and verified via Razorpay (pay_recovered_001).",
+            "time": "2026-12-01T19:13:47.931Z",
+            "createdAt": 1796152427931
+          }
+        },
+        "razorpayOrderId": "order_test_post_6ed1cf98463b",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-01T19:13:47.930Z",
+        "razorpayPaymentId": "pay_recovered_001",
+        "transactionRef": "pay_recovered_001",
+        "paidAt": "2026-12-01T19:13:47.931Z"
+      },
+      "transactionId": "pay_recovered_001",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_6ed1cf98463b",
+      "timestamp": "2026-12-01T19:13:47.931Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796152429373,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-01T19:13:47.931Z",
+    "updatedAt": "2026-12-01T19:13:49.656Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796152429614_7487b94e00",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429614_2999131534",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796152429614_30f2b50230",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821847_788d666824": {
+    "jobId": "obx_1796173821847_788d666824",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173821844-08B6",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173821844-08B6",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821844-08B6",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.844Z",
+        "updatedAt": "2026-12-02T01:10:21.844Z",
+        "clientRequestId": "req-paw-001",
+        "notes": {
+          "init_1796173821844": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.844Z",
+            "createdAt": 1796173821844
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:10:21.844Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823513,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.847Z",
+    "updatedAt": "2026-12-02T01:10:23.955Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823531_d579a808fa",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823531_857d916d3e",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823531_8225f920d8",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821855_f161dbfcd9": {
+    "jobId": "obx_1796173821855_f161dbfcd9",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173821855-0B4E",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173821855-0B4E",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821855-0B4E",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.855Z",
+        "updatedAt": "2026-12-02T01:10:21.855Z",
+        "clientRequestId": "req-app-1",
+        "notes": {
+          "init_1796173821855": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.855Z",
+            "createdAt": 1796173821855
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:10:21.855Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823515,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.855Z",
+    "updatedAt": "2026-12-02T01:10:23.956Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823600_c211e0c46a",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823601_84c6fbeec1",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823601_5706bbcec6",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821858_4fffb1379e": {
+    "jobId": "obx_1796173821858_4fffb1379e",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173821858-32A7",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173821858-32A7",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821858-32A7",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.858Z",
+        "updatedAt": "2026-12-02T01:10:21.858Z",
+        "clientRequestId": "req-app-2",
+        "notes": {
+          "init_1796173821858": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.858Z",
+            "createdAt": 1796173821858
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:10:21.858Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823516,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.858Z",
+    "updatedAt": "2026-12-02T01:10:23.958Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823681_61b382ef59",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823681_9bae3b0eb2",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823681_5185b780af",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821865_9061bf9799": {
+    "jobId": "obx_1796173821865_9061bf9799",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173821864-57CE",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173821864-57CE",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821864-57CE",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.864Z",
+        "updatedAt": "2026-12-02T01:10:21.864Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173821864": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.864Z",
+            "createdAt": 1796173821864
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:10:21.864Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823518,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.865Z",
+    "updatedAt": "2026-12-02T01:10:23.959Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823749_241c0eaf10",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823749_a5f0b5372a",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823749_cd67ac6268",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821872_537cf0a916": {
+    "jobId": "obx_1796173821872_537cf0a916",
+    "idempotencyKey": "app_payment:ICC-APP-1796173821864-57CE:pay_wh_cap_1",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173821864-57CE",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821864-57CE",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.864Z",
+        "updatedAt": "2026-12-02T01:10:21.872Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173821864": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.864Z",
+            "createdAt": 1796173821864
+          },
+          "payfail_1796173821869_9e60": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Online payment attempt failed (pay_wh_failed_1): Bank declined transaction",
+            "time": "2026-12-02T01:10:21.869Z",
+            "createdAt": 1796173821869
+          },
+          "pay_1796173821872_96ff": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment verified automatically via Razorpay webhook (pay_wh_cap_1).",
+            "time": "2026-12-02T01:10:21.872Z",
+            "createdAt": 1796173821872
+          }
+        },
+        "razorpayOrderId": "order_test_post_dc0b26984113",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:10:21.867Z",
+        "razorpayPaymentId": "pay_wh_cap_1",
+        "transactionRef": "pay_wh_cap_1",
+        "paidAt": "2026-12-02T01:10:21.872Z"
+      },
+      "transactionId": "pay_wh_cap_1",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_dc0b26984113",
+      "timestamp": "2026-12-02T01:10:21.872Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823519,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.872Z",
+    "updatedAt": "2026-12-02T01:10:23.961Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823818_b4b09b4134",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823818_da453baa98",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823818_96a4e7fc7d",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821877_ea5129f330": {
+    "jobId": "obx_1796173821877_ea5129f330",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173821877-F251",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173821877-F251",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821877-F251",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.877Z",
+        "updatedAt": "2026-12-02T01:10:21.877Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173821877": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.877Z",
+            "createdAt": 1796173821877
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:10:21.877Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823521,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.877Z",
+    "updatedAt": "2026-12-02T01:10:23.962Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823886_2916b7fce9",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823887_b195efa1af",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823887_9429939957",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173821881_7992ba6ba7": {
+    "jobId": "obx_1796173821881_7992ba6ba7",
+    "idempotencyKey": "app_payment:ICC-APP-1796173821877-F251:pay_recovered_001",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173821877-F251",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173821877-F251",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:10:21.877Z",
+        "updatedAt": "2026-12-02T01:10:21.881Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173821877": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:10:21.877Z",
+            "createdAt": 1796173821877
+          },
+          "pay_1796173821881_d86f": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment recovered and verified via Razorpay (pay_recovered_001).",
+            "time": "2026-12-02T01:10:21.881Z",
+            "createdAt": 1796173821881
+          }
+        },
+        "razorpayOrderId": "order_test_post_4165313c4b6b",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:10:21.879Z",
+        "razorpayPaymentId": "pay_recovered_001",
+        "transactionRef": "pay_recovered_001",
+        "paidAt": "2026-12-02T01:10:21.881Z"
+      },
+      "transactionId": "pay_recovered_001",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_4165313c4b6b",
+      "timestamp": "2026-12-02T01:10:21.881Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173823588,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:10:21.881Z",
+    "updatedAt": "2026-12-02T01:10:24.032Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173823965_a42c410423",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823965_97ae25334d",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173823965_dd630e73b3",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882743_076c3d56ed": {
+    "jobId": "obx_1796173882743_076c3d56ed",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173882739-3502",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173882739-3502",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882739-3502",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.738Z",
+        "updatedAt": "2026-12-02T01:11:22.738Z",
+        "clientRequestId": "req-paw-001",
+        "notes": {
+          "init_1796173882739": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.738Z",
+            "createdAt": 1796173882739
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:11:22.738Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885226,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.743Z",
+    "updatedAt": "2026-12-02T01:11:25.861Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885281_d95061ffe5",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885281_bc0a668207",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885281_acab88a468",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882751_ab633fe496": {
+    "jobId": "obx_1796173882751_ab633fe496",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173882750-03C1",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173882750-03C1",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882750-03C1",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.750Z",
+        "updatedAt": "2026-12-02T01:11:22.750Z",
+        "clientRequestId": "req-app-1",
+        "notes": {
+          "init_1796173882750": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.750Z",
+            "createdAt": 1796173882750
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:11:22.750Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885228,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.751Z",
+    "updatedAt": "2026-12-02T01:11:25.864Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885371_53b0c27759",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885371_30f658acc1",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885371_fc17d32fa0",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882754_053d9bd2f8": {
+    "jobId": "obx_1796173882754_053d9bd2f8",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173882753-EF8E",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173882753-EF8E",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882753-EF8E",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.753Z",
+        "updatedAt": "2026-12-02T01:11:22.753Z",
+        "clientRequestId": "req-app-2",
+        "notes": {
+          "init_1796173882754": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.753Z",
+            "createdAt": 1796173882754
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:11:22.753Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885230,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.754Z",
+    "updatedAt": "2026-12-02T01:11:25.865Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885466_d92d36ea4c",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885466_33fe7ffa37",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885466_90855ef900",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882763_3dd4c59a58": {
+    "jobId": "obx_1796173882763_3dd4c59a58",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173882763-55F6",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173882763-55F6",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882763-55F6",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.763Z",
+        "updatedAt": "2026-12-02T01:11:22.763Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173882763": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.763Z",
+            "createdAt": 1796173882763
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:11:22.763Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885233,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.763Z",
+    "updatedAt": "2026-12-02T01:11:25.868Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885558_19a6736301",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885558_03e715f94d",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885558_1c5f21f8f4",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882771_eeba5fc875": {
+    "jobId": "obx_1796173882771_eeba5fc875",
+    "idempotencyKey": "app_payment:ICC-APP-1796173882763-55F6:pay_wh_cap_1",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173882763-55F6",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882763-55F6",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.763Z",
+        "updatedAt": "2026-12-02T01:11:22.770Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173882763": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.763Z",
+            "createdAt": 1796173882763
+          },
+          "payfail_1796173882768_154c": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Online payment attempt failed (pay_wh_failed_1): Bank declined transaction",
+            "time": "2026-12-02T01:11:22.768Z",
+            "createdAt": 1796173882768
+          },
+          "pay_1796173882770_2328": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment verified automatically via Razorpay webhook (pay_wh_cap_1).",
+            "time": "2026-12-02T01:11:22.770Z",
+            "createdAt": 1796173882770
+          }
+        },
+        "razorpayOrderId": "order_test_post_4d577f0512cf",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:11:22.765Z",
+        "razorpayPaymentId": "pay_wh_cap_1",
+        "transactionRef": "pay_wh_cap_1",
+        "paidAt": "2026-12-02T01:11:22.770Z"
+      },
+      "transactionId": "pay_wh_cap_1",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_4d577f0512cf",
+      "timestamp": "2026-12-02T01:11:22.770Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885234,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.771Z",
+    "updatedAt": "2026-12-02T01:11:25.869Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885653_7842cb5b55",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885653_fde2a9ec4e",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885653_84217c6945",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882776_9a83025c71": {
+    "jobId": "obx_1796173882776_9a83025c71",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173882776-1BB8",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173882776-1BB8",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882776-1BB8",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.776Z",
+        "updatedAt": "2026-12-02T01:11:22.776Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173882776": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.776Z",
+            "createdAt": 1796173882776
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:11:22.776Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885236,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.776Z",
+    "updatedAt": "2026-12-02T01:11:25.871Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885759_b3ab919e15",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885759_1eea6fa6af",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885759_27cceb3ffb",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173882780_d683469bd2": {
+    "jobId": "obx_1796173882780_d683469bd2",
+    "idempotencyKey": "app_payment:ICC-APP-1796173882776-1BB8:pay_recovered_001",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173882776-1BB8",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173882776-1BB8",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:11:22.776Z",
+        "updatedAt": "2026-12-02T01:11:22.780Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173882776": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:11:22.776Z",
+            "createdAt": 1796173882776
+          },
+          "pay_1796173882780_55e5": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment recovered and verified via Razorpay (pay_recovered_001).",
+            "time": "2026-12-02T01:11:22.780Z",
+            "createdAt": 1796173882780
+          }
+        },
+        "razorpayOrderId": "order_test_post_31fcbc0d3dfc",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:11:22.778Z",
+        "razorpayPaymentId": "pay_recovered_001",
+        "transactionRef": "pay_recovered_001",
+        "paidAt": "2026-12-02T01:11:22.780Z"
+      },
+      "transactionId": "pay_recovered_001",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_31fcbc0d3dfc",
+      "timestamp": "2026-12-02T01:11:22.780Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173885337,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:11:22.780Z",
+    "updatedAt": "2026-12-02T01:11:25.967Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173885874_ae141fa151",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885874_c05d735895",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173885874_bb2da72318",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946536_1e1d7b27ac": {
+    "jobId": "obx_1796173946536_1e1d7b27ac",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173946532-1E0B",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173946532-1E0B",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946532-1E0B",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.531Z",
+        "updatedAt": "2026-12-02T01:12:26.531Z",
+        "clientRequestId": "req-paw-001",
+        "notes": {
+          "init_1796173946532": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.531Z",
+            "createdAt": 1796173946532
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:12:26.531Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950094,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.536Z",
+    "updatedAt": "2026-12-02T01:12:31.128Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950306_e27814731a",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950306_35610468cf",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950306_929f435c8a",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946544_75d7a28550": {
+    "jobId": "obx_1796173946544_75d7a28550",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173946544-1B79",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173946544-1B79",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946544-1B79",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.544Z",
+        "updatedAt": "2026-12-02T01:12:26.544Z",
+        "clientRequestId": "req-app-1",
+        "notes": {
+          "init_1796173946544": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.544Z",
+            "createdAt": 1796173946544
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:12:26.544Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950098,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.544Z",
+    "updatedAt": "2026-12-02T01:12:31.130Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950436_b1a2c6e766",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950436_801e703360",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950436_0f651b1c81",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946548_3b195c7b83": {
+    "jobId": "obx_1796173946548_3b195c7b83",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173946547-1289",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173946547-1289",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946547-1289",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.547Z",
+        "updatedAt": "2026-12-02T01:12:26.547Z",
+        "clientRequestId": "req-app-2",
+        "notes": {
+          "init_1796173946547": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.547Z",
+            "createdAt": 1796173946547
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:12:26.547Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950100,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.548Z",
+    "updatedAt": "2026-12-02T01:12:31.132Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950564_ae6e425a93",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950564_26bf396c56",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950564_ed6a832620",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946560_2ef45e56d5": {
+    "jobId": "obx_1796173946560_2ef45e56d5",
+    "idempotencyKey": "app_payment:ICC-APP-1796173946544-1B79:pay_test_valid_0001",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173946544-1B79",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946544-1B79",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.544Z",
+        "updatedAt": "2026-12-02T01:12:26.559Z",
+        "clientRequestId": "req-app-1",
+        "notes": {
+          "init_1796173946544": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.544Z",
+            "createdAt": 1796173946544
+          },
+          "pay_1796173946559_9cea": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Online payment completed via Razorpay (pay_test_valid_0001).",
+            "time": "2026-12-02T01:12:26.559Z",
+            "createdAt": 1796173946559
+          }
+        },
+        "razorpayOrderId": "order_test_post_e257518a113c",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:12:26.553Z",
+        "razorpayPaymentId": "pay_test_valid_0001",
+        "transactionRef": "pay_test_valid_0001",
+        "paidAt": "2026-12-02T01:12:26.559Z"
+      },
+      "transactionId": "pay_test_valid_0001",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_e257518a113c",
+      "timestamp": "2026-12-02T01:12:26.559Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950102,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.560Z",
+    "updatedAt": "2026-12-02T01:12:31.134Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950693_2d85fb7403",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950693_bb7bff3de6",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950693_995248c59f",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946568_db266d2f1e": {
+    "jobId": "obx_1796173946568_db266d2f1e",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173946568-ADAE",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173946568-ADAE",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946568-ADAE",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.568Z",
+        "updatedAt": "2026-12-02T01:12:26.568Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173946568": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.568Z",
+            "createdAt": 1796173946568
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:12:26.568Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950103,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.568Z",
+    "updatedAt": "2026-12-02T01:12:31.137Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950833_dceef35279",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950834_b94246fde2",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950834_c0c260c8e0",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946575_eb215a1e14": {
+    "jobId": "obx_1796173946575_eb215a1e14",
+    "idempotencyKey": "app_payment:ICC-APP-1796173946568-ADAE:pay_wh_cap_1",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173946568-ADAE",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946568-ADAE",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.568Z",
+        "updatedAt": "2026-12-02T01:12:26.575Z",
+        "clientRequestId": "req-webhook-1",
+        "notes": {
+          "init_1796173946568": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.568Z",
+            "createdAt": 1796173946568
+          },
+          "payfail_1796173946573_dd26": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Online payment attempt failed (pay_wh_failed_1): Bank declined transaction",
+            "time": "2026-12-02T01:12:26.573Z",
+            "createdAt": 1796173946573
+          },
+          "pay_1796173946575_99b2": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment verified automatically via Razorpay webhook (pay_wh_cap_1).",
+            "time": "2026-12-02T01:12:26.575Z",
+            "createdAt": 1796173946575
+          }
+        },
+        "razorpayOrderId": "order_test_post_f195e08623dc",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:12:26.571Z",
+        "razorpayPaymentId": "pay_wh_cap_1",
+        "transactionRef": "pay_wh_cap_1",
+        "paidAt": "2026-12-02T01:12:26.575Z"
+      },
+      "transactionId": "pay_wh_cap_1",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_f195e08623dc",
+      "timestamp": "2026-12-02T01:12:26.575Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950106,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.575Z",
+    "updatedAt": "2026-12-02T01:12:31.138Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173950983_54ca547463",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950984_f15caee102",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173950984_1d7923585b",
+          "templateId": "adminPaymentReceived",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946581_311d77607b": {
+    "jobId": "obx_1796173946581_311d77607b",
+    "idempotencyKey": "app_submitted:ICC-APP-1796173946581-4348",
+    "kind": "application_submitted",
+    "appId": "ICC-APP-1796173946581-4348",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946581-4348",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "pending",
+        "paymentMethod": "pay_after_work",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.581Z",
+        "updatedAt": "2026-12-02T01:12:26.581Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173946581": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.581Z",
+            "createdAt": 1796173946581
+          }
+        }
+      },
+      "timestamp": "2026-12-02T01:12:26.581Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950359,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.581Z",
+    "updatedAt": "2026-12-02T01:12:31.404Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173951143_d0e86d6fe1",
+          "templateId": "customerApplicationSubmitted",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173951143_99ddffcd70",
+          "templateId": "adminNewApplication",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173951143_5bb965b26e",
+          "templateId": "adminNewApplication",
+          "recipient": "indiacybercafe.com@gmail.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        }
+      ]
+    },
+    "lastError": "customer:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured; admin:SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+  },
+  "obx_1796173946586_ec26c4eedb": {
+    "jobId": "obx_1796173946586_ec26c4eedb",
+    "idempotencyKey": "app_payment:ICC-APP-1796173946581-4348:pay_recovered_001",
+    "kind": "application_payment",
+    "appId": "ICC-APP-1796173946581-4348",
+    "payload": {
+      "app": {
+        "id": "ICC-APP-1796173946581-4348",
+        "uid": "user-1",
+        "userId": "user-1",
+        "name": "Aarav Sharma",
+        "email": "aarav@example.com",
+        "serviceId": "svc-pan",
+        "serviceName": "PAN Card Services",
+        "subserviceName": "New PAN (Both Online & PAW)",
+        "charge": 250,
+        "status": "processing",
+        "paymentStatus": "completed",
+        "paymentMethod": "razorpay",
+        "originalPaymentMethod": "pay_after_work",
+        "details": {
+          "Applicant Name": "Aarav Sharma"
+        },
+        "date": "2026-12-02T01:12:26.581Z",
+        "updatedAt": "2026-12-02T01:12:26.586Z",
+        "clientRequestId": "req-recover-1",
+        "notes": {
+          "init_1796173946581": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "text": "Application submitted with Pay After Work.",
+            "time": "2026-12-02T01:12:26.581Z",
+            "createdAt": 1796173946581
+          },
+          "pay_1796173946586_aeb2": {
+            "type": "status",
+            "by": "System",
+            "email": "system@indiacybercafe.com",
+            "authorRole": "system",
+            "text": "Payment recovered and verified via Razorpay (pay_recovered_001).",
+            "time": "2026-12-02T01:12:26.586Z",
+            "createdAt": 1796173946586
+          }
+        },
+        "razorpayOrderId": "order_test_post_66e1a039a48f",
+        "razorpayOrderAmountPaise": 25000,
+        "razorpayOrderCreatedAt": "2026-12-02T01:12:26.584Z",
+        "razorpayPaymentId": "pay_recovered_001",
+        "transactionRef": "pay_recovered_001",
+        "paidAt": "2026-12-02T01:12:26.586Z"
+      },
+      "transactionId": "pay_recovered_001",
+      "paymentMethod": "razorpay",
+      "razorpayOrderId": "order_test_post_66e1a039a48f",
+      "timestamp": "2026-12-02T01:12:26.586Z"
+    },
+    "state": "failed",
+    "attempts": 5,
+    "maxAttempts": 5,
+    "nextAttemptAt": 1796173950362,
+    "leaseOwner": null,
+    "leaseExpiresAt": null,
+    "createdAt": "2026-12-02T01:12:26.586Z",
+    "updatedAt": "2026-12-02T01:12:31.407Z",
+    "report": {
+      "success": false,
+      "hasFailures": true,
+      "totalCount": 3,
+      "sentCount": 0,
+      "failedCount": 3,
+      "skippedDuplicateCount": 0,
+      "events": [
+        {
+          "eventId": "ntf_1796173951274_adfc0f47e6",
+          "templateId": "customerPaymentConfirmed",
+          "recipient": "aarav@example.com",
+          "recipientRole": "customer",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173951274_a9ee5f7bbf",
+          "templateId": "adminPaymentReceived",
+          "recipient": "icc@indiacybercafe.com",
+          "recipientRole": "admin",
+          "state": "failed",
+          "wasRetried": false,
+          "attempts": 0,
+          "smtpAccepted": false,
+          "error": "SMTP credentials (SMTP_USER / SMTP_PASS) are not configured"
+        },
+        {
+          "eventId": "ntf_1796173951274_20518607d7",
+          "templateId": "adminPaymentReceived",
           "recipient": "indiacybercafe.com@gmail.com",
           "recipientRole": "admin",
           "state": "failed",
