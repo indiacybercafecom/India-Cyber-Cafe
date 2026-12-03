@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { initializeApp, getApps, cert, ServiceAccount } from 'firebase-admin/app';
 import { getDatabase, Database } from 'firebase-admin/database';
 import { getAuth, Auth } from 'firebase-admin/auth';
+import { getStorage, getDownloadURL, Storage } from 'firebase-admin/storage';
 import {
   getNotificationEvents,
   retryNotificationEvent,
@@ -108,12 +109,21 @@ const TEST_STORE_PATH = path.join(APP_ROOT, 'data/operator_test_store.json');
 
 const DEFAULT_PROJECT_ID = 'india-cyber-cafe';
 const DEFAULT_RTDB_URL = 'https://india-cyber-cafe-default-rtdb.firebaseio.com';
+const DEFAULT_STORAGE_BUCKET = 'india-cyber-cafe-free';
 const normalizeEnvSecret = (raw?: string): string =>
   String(raw || '').trim().replace(/^['"]|['"]$/g, '').trim();
 const getRtdbUrl = () => {
   const cleaned = normalizeEnvSecret(process.env.FIREBASE_DATABASE_URL).replace(/\/+$/, '');
   if (!cleaned) return DEFAULT_RTDB_URL;
   return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+};
+const getStorageBucketName = () => {
+  const cleaned = normalizeEnvSecret(
+    process.env.FIREBASE_STORAGE_BUCKET || process.env.VITE_FIREBASE_STORAGE_BUCKET
+  )
+    .replace(/^gs:\/\//i, '')
+    .replace(/\/+$/, '');
+  return cleaned || DEFAULT_STORAGE_BUCKET;
 };
 
 function stripUndefinedDeep<T>(value: T): T {
@@ -183,11 +193,12 @@ function parseServiceAccountRaw(raw: string): (ServiceAccount & { type?: string;
 
 let rtdbAdmin: Database | null = null;
 let authAdmin: Auth | null = null;
+let storageAdmin: Storage | null = null;
 let hasAdminCredential = false;
 let hasExplicitServiceAccountCred = false;
 
 function ensureAdminInit(): boolean {
-  if (hasAdminCredential && rtdbAdmin && authAdmin) return true;
+  if (hasAdminCredential && rtdbAdmin && authAdmin && storageAdmin) return true;
   loadEnv();
   try {
     const inlineEnv = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
@@ -235,10 +246,12 @@ function ensureAdminInit(): boolean {
       const projectId = parsed?.project_id || process.env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID;
       const apps = getApps();
       const defaultApp = apps.find(a => a.name === '[DEFAULT]') || apps[0];
+      const storageBucket = getStorageBucketName();
       const appConfig = {
         ...(cred ? { credential: cred } : {}),
         projectId,
         databaseURL: rtdbUrl,
+        storageBucket,
       };
       const authApp = defaultApp || initializeApp(appConfig);
       let dbApp = authApp;
@@ -247,6 +260,7 @@ function ensureAdminInit(): boolean {
       }
       rtdbAdmin = getDatabase(dbApp);
       authAdmin = getAuth(authApp);
+      storageAdmin = getStorage(dbApp);
       hasAdminCredential = true;
       hasExplicitServiceAccountCred = Boolean(cred);
       return true;
@@ -515,16 +529,46 @@ async function loadServiceCatalog(): Promise<any[]> {
 }
 
 // Local test store helper (used ONLY when STORE_ORDER_TEST_MODE=1 or OPERATOR_TEST_MODE=1)
-function readTestStore(): { users: Record<string, any>; applications: Record<string, any>; pendingApplications?: Record<string, any>; payments: Record<string, any>; callbacks?: Record<string, any> } {
+function readTestStore(): {
+  users: Record<string, any>;
+  applications: Record<string, any>;
+  pendingApplications?: Record<string, any>;
+  payments: Record<string, any>;
+  callbacks?: Record<string, any>;
+  applicationAttachments?: Record<string, Record<string, any>>;
+  applicationAttachmentIndex?: Record<string, any>;
+  applicationFormAttachments?: Record<string, any>;
+  storageObjects?: Record<string, { contentBase64: string; contentType: string; originalName?: string }>;
+} {
   try {
     if (fs.existsSync(TEST_STORE_PATH)) {
       return JSON.parse(fs.readFileSync(TEST_STORE_PATH, 'utf-8'));
     }
   } catch {}
-  return { users: {}, applications: {}, pendingApplications: {}, payments: {}, callbacks: {} };
+  return {
+    users: {},
+    applications: {},
+    pendingApplications: {},
+    payments: {},
+    callbacks: {},
+    applicationAttachments: {},
+    applicationAttachmentIndex: {},
+    applicationFormAttachments: {},
+    storageObjects: {},
+  };
 }
 
-function writeTestStore(store: { users: Record<string, any>; applications: Record<string, any>; pendingApplications?: Record<string, any>; payments: Record<string, any>; callbacks?: Record<string, any> }) {
+function writeTestStore(store: {
+  users: Record<string, any>;
+  applications: Record<string, any>;
+  pendingApplications?: Record<string, any>;
+  payments: Record<string, any>;
+  callbacks?: Record<string, any>;
+  applicationAttachments?: Record<string, Record<string, any>>;
+  applicationAttachmentIndex?: Record<string, any>;
+  applicationFormAttachments?: Record<string, any>;
+  storageObjects?: Record<string, { contentBase64: string; contentType: string; originalName?: string }>;
+}) {
   fs.mkdirSync(path.dirname(TEST_STORE_PATH), { recursive: true });
   const tmpPath = `${TEST_STORE_PATH}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
@@ -843,10 +887,433 @@ function parseInternalAttachmentUrl(rawUrl: string): {
   };
 }
 
-function findStoredAttachment(appId: string, attachmentId: string): {
+const ATTACHMENT_STORAGE_PREFIX = 'application-attachments/';
+
+interface StoredAttachmentMetadata {
+  attachmentId: string;
+  appId?: string;
+  storagePath: string;
+  bucket?: string;
+  filename: string;
+  originalName: string;
+  contentType: string;
+  size: number;
+  uploadedByUid: string;
+  uploadedByRole?: string;
+  createdAt: string;
+  storageProvider: 'firebase_storage';
+}
+
+type ResolvedAttachmentRecord =
+  | {
+      source: 'firebase_storage';
+      storagePath: string;
+      bucket: string;
+      meta: Partial<StoredAttachmentMetadata> | null;
+      resolvedAttachmentId: string;
+    }
+  | {
+      source: 'legacy_local';
+      filePath: string;
+      metaPath: string;
+      appDir: string;
+      meta: Record<string, any> | null;
+      resolvedAttachmentId: string;
+    };
+
+function encodeAttachmentRtdbKey(attachmentId: string): string {
+  return String(attachmentId || '')
+    .trim()
+    .replace(/[^A-Za-z0-9_-]/g, (ch) => `_x${ch.charCodeAt(0).toString(16)}_`);
+}
+
+function isSafeStoragePath(storagePath: string): boolean {
+  if (!storagePath || typeof storagePath !== 'string') return false;
+  if (!storagePath.startsWith(ATTACHMENT_STORAGE_PREFIX)) return false;
+  if (storagePath.includes('..') || storagePath.includes('\\') || /[\x00-\x1f\x7f]/.test(storagePath)) {
+    return false;
+  }
+  return storagePath.length <= 512;
+}
+
+function buildApplicationAttachmentStoragePath(appId: string, attachmentId: string): string {
+  if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId)) {
+    throw Object.assign(new Error('Invalid attachment path parameters'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+  }
+  const storagePath = `${ATTACHMENT_STORAGE_PREFIX}${appId}/${attachmentId}`;
+  if (!isSafeStoragePath(storagePath)) {
+    throw Object.assign(new Error('Unsafe attachment storage path'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+  }
+  return storagePath;
+}
+
+function getAttachmentStorageBucket(bucketName?: string) {
+  if (!ensureAdminInit() || !storageAdmin) {
+    throw Object.assign(new Error('Firebase Admin Storage is not configured on the server.'), {
+      code: 'FIREBASE_ADMIN_UNCONFIGURED',
+      statusCode: 503,
+    });
+  }
+  const resolvedBucket = (bucketName || getStorageBucketName()).trim() || DEFAULT_STORAGE_BUCKET;
+  return storageAdmin.bucket(resolvedBucket);
+}
+
+function classifyStorageError(err: any): { status: number; code: string; message: string } {
+  const errCode = String(err?.code || err?.statusCode || '').toLowerCase();
+  const msg = String(err?.message || '');
+  if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED' || err?.statusCode === 503) {
+    return {
+      status: 503,
+      code: 'FIREBASE_ADMIN_UNCONFIGURED',
+      message: err?.message || 'Firebase Admin Storage is not configured on the server.',
+    };
+  }
+  if (err?.name === 'TimeoutError' || /timed out/i.test(msg)) {
+    return {
+      status: 504,
+      code: 'STORAGE_TIMEOUT',
+      message: 'Attachment storage timed out. Please try again.',
+    };
+  }
+  if (
+    errCode === '404' ||
+    errCode === 'storage/object-not-found' ||
+    errCode === 'storage/bucket-not-found' ||
+    /no such object|not found|does not exist/i.test(msg)
+  ) {
+    return {
+      status: 404,
+      code: 'ATTACHMENT_NOT_FOUND',
+      message: 'Attachment file not found',
+    };
+  }
+  if (
+    errCode === '403' ||
+    errCode === '401' ||
+    errCode === 'permission_denied' ||
+    errCode === 'storage/unauthorized' ||
+    /permission[_\s-]?denied|forbidden|does not have storage\.objects|unauthorized/i.test(msg)
+  ) {
+    return {
+      status: 403,
+      code: 'STORAGE_PERMISSION_DENIED',
+      message: 'Storage permission error while accessing attachment.',
+    };
+  }
+  return {
+    status: 500,
+    code: 'STORAGE_ERROR',
+    message: 'Failed to process attachment in Firebase Storage.',
+  };
+}
+
+function isTrustedFirebaseStorageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'storage.googleapis.com' || host === 'firebasestorage.googleapis.com';
+  } catch {
+    return false;
+  }
+}
+
+async function uploadAttachmentToFirebaseStorage(params: {
+  storagePath: string;
+  attachmentId: string;
+  appId?: string;
+  buf: Buffer;
+  originalName: string;
+  contentType: string;
+  uploadedByUid: string;
+  uploadedByRole?: string;
+  rtdbMetaPath: string;
+  rtdbIndexPath?: string;
+}): Promise<StoredAttachmentMetadata> {
+  if (!isSafeStoragePath(params.storagePath)) {
+    throw Object.assign(new Error('Invalid Firebase Storage path'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+  }
+
+  const nowIso = new Date().toISOString();
+  const bucketName = getStorageBucketName();
+  const metadata: StoredAttachmentMetadata = stripUndefinedDeep({
+    attachmentId: params.attachmentId,
+    ...(params.appId ? { appId: params.appId } : {}),
+    storagePath: params.storagePath,
+    bucket: bucketName,
+    filename: params.originalName,
+    originalName: params.originalName,
+    contentType: params.contentType,
+    size: params.buf.length,
+    uploadedByUid: params.uploadedByUid,
+    ...(params.uploadedByRole ? { uploadedByRole: params.uploadedByRole } : {}),
+    createdAt: nowIso,
+    storageProvider: 'firebase_storage' as const,
+  });
+
+  if (isTestMode()) {
+    await runWithTestDbTiming(() => {
+      const store = readTestStore();
+      if (!store.storageObjects) store.storageObjects = {};
+      store.storageObjects[params.storagePath] = {
+        contentBase64: params.buf.toString('base64'),
+        contentType: params.contentType,
+        originalName: params.originalName,
+      };
+      if (params.appId) {
+        if (!store.applicationAttachments) store.applicationAttachments = {};
+        if (!store.applicationAttachments[params.appId]) store.applicationAttachments[params.appId] = {};
+        store.applicationAttachments[params.appId][encodeAttachmentRtdbKey(params.attachmentId)] = metadata;
+        if (!store.applicationAttachmentIndex) store.applicationAttachmentIndex = {};
+        store.applicationAttachmentIndex[encodeAttachmentRtdbKey(params.attachmentId)] = {
+          appId: params.appId,
+          attachmentId: params.attachmentId,
+          storagePath: params.storagePath,
+          createdAt: nowIso,
+        };
+      } else {
+        if (!store.applicationFormAttachments) store.applicationFormAttachments = {};
+        store.applicationFormAttachments[encodeAttachmentRtdbKey(params.attachmentId)] = metadata;
+      }
+      writeTestStore(store);
+    }, 'Save test attachment');
+    return metadata;
+  }
+
+  if (!ensureAdminInit() || !rtdbAdmin || !storageAdmin) {
+    throw Object.assign(new Error('Firebase Admin Storage and Database credentials are not configured on the server.'), {
+      code: 'FIREBASE_ADMIN_UNCONFIGURED',
+      statusCode: 503,
+    });
+  }
+
+  const bucket = getAttachmentStorageBucket(bucketName);
+  const fileRef = bucket.file(params.storagePath);
+  const downloadToken = crypto.randomUUID();
+
+  // Permanent storage write — no expiry, no lifecycle deletion.
+  await withTimeout(
+    fileRef.save(params.buf, {
+      resumable: false,
+      validation: 'md5',
+      metadata: {
+        contentType: params.contentType,
+        cacheControl: 'private, max-age=0, no-transform',
+        metadata: {
+          firebaseStorageDownloadTokens: downloadToken,
+          attachmentId: params.attachmentId,
+          ...(params.appId ? { appId: params.appId } : {}),
+          originalName: params.originalName,
+          filename: params.originalName,
+          uploadedByUid: params.uploadedByUid,
+          ...(params.uploadedByRole ? { uploadedByRole: params.uploadedByRole } : {}),
+          createdAt: nowIso,
+        },
+      },
+    }),
+    20000,
+    'Upload attachment to Firebase Storage'
+  );
+
+  const rtdbUpdates: Record<string, any> = {
+    [params.rtdbMetaPath]: metadata,
+  };
+  if (params.rtdbIndexPath && params.appId) {
+    rtdbUpdates[params.rtdbIndexPath] = {
+      appId: params.appId,
+      attachmentId: params.attachmentId,
+      storagePath: params.storagePath,
+      bucket: bucketName,
+      createdAt: nowIso,
+    };
+  }
+
+  await withTimeout(
+    rtdbAdmin.ref().update(rtdbUpdates),
+    8000,
+    'Save attachment metadata in Firebase Realtime Database'
+  );
+
+  return metadata;
+}
+
+async function generateFreshAttachmentDownloadUrl(fileRef: ReturnType<ReturnType<Storage['bucket']>['file']>): Promise<string> {
+  // Always generate a fresh URL on demand from Firebase Storage — never rely on expired or cached URLs.
+  try {
+    const [signedUrl] = await withTimeout<[string]>(
+      fileRef.getSignedUrl({
+        version: 'v4',
+        action: 'read',
+        expires: Date.now() + 15 * 60 * 1000,
+      }),
+      10000,
+      'Generate fresh Firebase Storage signed URL'
+    );
+    if (typeof signedUrl === 'string' && isTrustedFirebaseStorageUrl(signedUrl)) {
+      return signedUrl;
+    }
+  } catch (signErr: any) {
+    const msg = String(signErr?.message || '');
+    if (!/sign|iam|credential|private key|client_email|permission/i.test(msg)) {
+      console.warn('[operatorService] Signed URL fallback notice:', msg);
+    }
+  }
+
+  try {
+    const freshUrl = await withTimeout(
+      getDownloadURL(fileRef),
+      10000,
+      'Generate Firebase Storage download URL'
+    );
+    if (typeof freshUrl === 'string' && isTrustedFirebaseStorageUrl(freshUrl)) {
+      return freshUrl;
+    }
+  } catch (dlErr: any) {
+    const msg = String(dlErr?.message || dlErr?.code || '');
+    if (/token|download/i.test(msg)) {
+      const freshToken = crypto.randomUUID();
+      await withTimeout(
+        fileRef.setMetadata({
+          metadata: { firebaseStorageDownloadTokens: freshToken },
+        }),
+        8000,
+        'Initialize Firebase Storage download token'
+      );
+      const freshUrl = await withTimeout(
+        getDownloadURL(fileRef),
+        10000,
+        'Generate Firebase Storage download URL after token init'
+      );
+      if (typeof freshUrl === 'string' && isTrustedFirebaseStorageUrl(freshUrl)) {
+        return freshUrl;
+      }
+    }
+    throw dlErr;
+  }
+
+  throw new Error('Unable to generate a fresh Firebase Storage download URL');
+}
+
+async function fetchAttachmentFromFirebaseStorage(
+  storagePath: string,
+  bucketName?: string
+): Promise<{
+  exists: boolean;
+  buf?: Buffer;
+  downloadUrl?: string;
+  contentType?: string;
+  originalName?: string;
+  size?: number;
+}> {
+  if (!isSafeStoragePath(storagePath)) {
+    return { exists: false };
+  }
+
+  if (isTestMode()) {
+    const obj = readTestStore().storageObjects?.[storagePath];
+    if (!obj) return { exists: false };
+    const buf = Buffer.from(obj.contentBase64, 'base64');
+    return {
+      exists: true,
+      buf,
+      downloadUrl: `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName || getStorageBucketName())}/o/${encodeURIComponent(storagePath)}?alt=media&fresh=${Date.now()}`,
+      contentType: obj.contentType,
+      originalName: obj.originalName,
+      size: buf.length,
+    };
+  }
+
+  const bucket = getAttachmentStorageBucket(bucketName);
+  const fileRef = bucket.file(storagePath);
+
+  const [exists] = await withTimeout(
+    fileRef.exists(),
+    8000,
+    'Check attachment existence in Firebase Storage'
+  );
+  if (!exists) {
+    return { exists: false };
+  }
+
+  let storageContentType: string | undefined;
+  let storageOriginalName: string | undefined;
+  let storageSize: number | undefined;
+  try {
+    const [rawMeta] = await withTimeout(fileRef.getMetadata(), 8000, 'Read Firebase Storage attachment metadata');
+    if (rawMeta?.contentType) storageContentType = String(rawMeta.contentType);
+    if (rawMeta?.size !== undefined) storageSize = Number(rawMeta.size);
+    const customMeta = (rawMeta?.metadata || {}) as Record<string, any>;
+    if (customMeta.originalName || customMeta.filename) {
+      storageOriginalName = String(customMeta.originalName || customMeta.filename);
+    }
+  } catch {}
+
+  const freshDownloadUrl = await generateFreshAttachmentDownloadUrl(fileRef);
+
+  let buf: Buffer | undefined;
+  if (isTrustedFirebaseStorageUrl(freshDownloadUrl)) {
+    try {
+      const resp = await fetch(freshDownloadUrl, {
+        signal: AbortSignal.timeout(20000),
+      });
+      if (resp.ok) {
+        buf = Buffer.from(await resp.arrayBuffer());
+      } else if (resp.status === 404) {
+        return { exists: false };
+      }
+    } catch {}
+  }
+
+  if (!buf) {
+    const [downloaded] = await withTimeout(
+      fileRef.download(),
+      20000,
+      'Download attachment bytes from Firebase Storage'
+    );
+    buf = downloaded;
+  }
+
+  return {
+    exists: true,
+    buf,
+    downloadUrl: freshDownloadUrl,
+    contentType: storageContentType,
+    originalName: storageOriginalName,
+    size: storageSize ?? buf.length,
+  };
+}
+
+async function readAttachmentMetaFromRtdb(
+  appId: string,
+  attachmentId: string
+): Promise<Partial<StoredAttachmentMetadata> | null> {
+  if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId)) return null;
+  const key = encodeAttachmentRtdbKey(attachmentId);
+  if (isTestMode()) {
+    return readTestStore().applicationAttachments?.[appId]?.[key] || null;
+  }
+  if (!ensureAdminInit() || !rtdbAdmin) return null;
+  try {
+    const snap = await withTimeout(
+      rtdbAdmin.ref(`applicationAttachments/${appId}/${key}`).once('value'),
+      6000,
+      'Read attachment metadata from RTDB'
+    );
+    if (!snap.exists()) return null;
+    const val = snap.val();
+    return val && typeof val === 'object' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+// Read-only backward-compatible lookup for legacy pre-migration attachments stored on disk.
+// Never writes to or deletes existing files.
+function findLegacyLocalAttachment(appId: string, attachmentId: string): {
   filePath: string;
   metaPath: string;
   appDir: string;
+  meta: Record<string, any> | null;
   resolvedAttachmentId: string;
 } | null {
   if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId)) return null;
@@ -857,6 +1324,7 @@ function findStoredAttachment(appId: string, attachmentId: string): {
 
   for (const rootDir of getCandidateAttachmentsDirs()) {
     const appDir = path.resolve(rootDir, appId);
+    if (!appDir.startsWith(rootDir + path.sep)) continue;
     for (const candidateName of candidateNames) {
       if (!isSafeAttachmentId(candidateName)) continue;
       const filePath = path.resolve(appDir, candidateName);
@@ -864,14 +1332,20 @@ function findStoredAttachment(appId: string, attachmentId: string): {
       try {
         if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
           const metaPath = `${filePath}.meta.json`;
-          if (candidateName !== attachmentId && fs.existsSync(metaPath)) {
-            const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
-            if (meta.appId && meta.appId !== appId) continue;
+          let meta: Record<string, any> | null = null;
+          if (fs.existsSync(metaPath)) {
+            try {
+              meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+            } catch {}
+          }
+          if (candidateName !== attachmentId && meta?.appId && meta.appId !== appId) {
+            continue;
           }
           return {
             filePath,
             metaPath,
             appDir,
+            meta,
             resolvedAttachmentId: candidateName,
           };
         }
@@ -881,7 +1355,7 @@ function findStoredAttachment(appId: string, attachmentId: string): {
   return null;
 }
 
-function resolveAppIdForAttachment(attachmentId: string): string | null {
+function resolveLegacyLocalAppIdForAttachment(attachmentId: string): string | null {
   if (!isSafeAttachmentId(attachmentId)) return null;
   const matchedAppIds = new Set<string>();
   const sanitizedFallback = sanitizeFilename(attachmentId);
@@ -898,6 +1372,7 @@ function resolveAppIdForAttachment(attachmentId: string): string | null {
         const dirAppId = entry.name;
         if (!isValidAppId(dirAppId)) continue;
         const appDir = path.resolve(rootDir, dirAppId);
+        if (!appDir.startsWith(rootDir + path.sep)) continue;
         for (const candidateName of candidateNames) {
           if (!isSafeAttachmentId(candidateName)) continue;
           const filePath = path.resolve(appDir, candidateName);
@@ -926,40 +1401,137 @@ function resolveAppIdForAttachment(attachmentId: string): string | null {
   return null;
 }
 
-function writeAttachmentAtomically(
-  appDir: string,
-  attachmentId: string,
-  buf: Buffer,
-  meta: Record<string, any>
-): { filePath: string; metaPath: string } {
-  fs.mkdirSync(appDir, { recursive: true });
-  const filePath = path.join(appDir, attachmentId);
-  const metaPath = path.join(appDir, `${attachmentId}.meta.json`);
-  const nonce = crypto.randomBytes(4).toString('hex');
-  const tmpFilePath = `${filePath}.tmp-${nonce}`;
-  const tmpMetaPath = `${metaPath}.tmp-${nonce}`;
-  try {
-    fs.writeFileSync(tmpFilePath, buf);
-    fs.renameSync(tmpFilePath, filePath);
-    fs.writeFileSync(tmpMetaPath, JSON.stringify(meta), 'utf-8');
-    fs.renameSync(tmpMetaPath, metaPath);
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).size !== buf.length || !fs.existsSync(metaPath)) {
-      throw new Error('Failed to verify persisted attachment files on disk');
+async function resolveStoredAttachment(
+  appId: string,
+  attachmentId: string
+): Promise<ResolvedAttachmentRecord | null> {
+  if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId)) return null;
+
+  const sanitizedFallback = sanitizeFilename(attachmentId);
+  const candidateNames = sanitizedFallback && sanitizedFallback !== attachmentId
+    ? [attachmentId, sanitizedFallback]
+    : [attachmentId];
+
+  // 1. Check Firebase Realtime Database metadata + Firebase Storage first
+  for (const candidateName of candidateNames) {
+    if (!isSafeAttachmentId(candidateName)) continue;
+    const rtdbMeta = await readAttachmentMetaFromRtdb(appId, candidateName);
+    if (rtdbMeta && typeof rtdbMeta.storagePath === 'string' && isSafeStoragePath(rtdbMeta.storagePath)) {
+      if (rtdbMeta.appId && rtdbMeta.appId !== appId) continue;
+      return {
+        source: 'firebase_storage',
+        storagePath: rtdbMeta.storagePath,
+        bucket: String(rtdbMeta.bucket || getStorageBucketName()),
+        meta: rtdbMeta,
+        resolvedAttachmentId: candidateName,
+      };
     }
-    return { filePath, metaPath };
-  } catch (err) {
-    for (const p of [tmpFilePath, tmpMetaPath]) {
-      try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
-    }
-    throw err;
   }
+
+  // 2. Check Firebase Storage directly at canonical path (handles objects whose RTDB metadata was not indexed)
+  if (isTestMode()) {
+    const store = readTestStore();
+    for (const candidateName of candidateNames) {
+      if (!isSafeAttachmentId(candidateName)) continue;
+      const directPath = buildApplicationAttachmentStoragePath(appId, candidateName);
+      if (store.storageObjects?.[directPath]) {
+        return {
+          source: 'firebase_storage',
+          storagePath: directPath,
+          bucket: getStorageBucketName(),
+          meta: {
+            attachmentId: candidateName,
+            appId,
+            storagePath: directPath,
+            originalName: store.storageObjects[directPath].originalName || candidateName,
+            filename: store.storageObjects[directPath].originalName || candidateName,
+            contentType: store.storageObjects[directPath].contentType,
+          },
+          resolvedAttachmentId: candidateName,
+        };
+      }
+    }
+  } else if (ensureAdminInit() && storageAdmin) {
+    const bucketName = getStorageBucketName();
+    const bucket = getAttachmentStorageBucket(bucketName);
+    for (const candidateName of candidateNames) {
+      if (!isSafeAttachmentId(candidateName)) continue;
+      const directPath = buildApplicationAttachmentStoragePath(appId, candidateName);
+      try {
+        const [exists] = await withTimeout(bucket.file(directPath).exists(), 6000, 'Check direct Firebase Storage attachment');
+        if (exists) {
+          return {
+            source: 'firebase_storage',
+            storagePath: directPath,
+            bucket: bucketName,
+            meta: {
+              attachmentId: candidateName,
+              appId,
+              storagePath: directPath,
+            },
+            resolvedAttachmentId: candidateName,
+          };
+        }
+      } catch (err: any) {
+        const classified = classifyStorageError(err);
+        if (classified.status === 403) {
+          throw Object.assign(new Error(classified.message), { statusCode: 403, code: classified.code });
+        }
+      }
+    }
+  }
+
+  // 3. Backward-compatible read-only fallback for legacy pre-migration local attachments
+  const legacyLocal = findLegacyLocalAttachment(appId, attachmentId);
+  if (legacyLocal) {
+    return {
+      source: 'legacy_local',
+      ...legacyLocal,
+    };
+  }
+
+  return null;
 }
 
-function validateInternalAttachmentReference(
+async function resolveAppIdForAttachment(attachmentId: string): Promise<string | null> {
+  if (!isSafeAttachmentId(attachmentId)) return null;
+  const sanitizedFallback = sanitizeFilename(attachmentId);
+  const candidateNames = sanitizedFallback && sanitizedFallback !== attachmentId
+    ? [attachmentId, sanitizedFallback]
+    : [attachmentId];
+
+  // 1. Check RTDB attachment index first
+  for (const candidateName of candidateNames) {
+    const key = encodeAttachmentRtdbKey(candidateName);
+    if (isTestMode()) {
+      const idx = readTestStore().applicationAttachmentIndex?.[key];
+      if (idx?.appId && isValidAppId(String(idx.appId))) {
+        return String(idx.appId);
+      }
+    } else if (ensureAdminInit() && rtdbAdmin) {
+      try {
+        const snap = await withTimeout(
+          rtdbAdmin.ref(`applicationAttachmentIndex/${key}`).once('value'),
+          5000,
+          'Lookup attachment index in RTDB'
+        );
+        const val = snap.exists() ? snap.val() : null;
+        if (val?.appId && isValidAppId(String(val.appId))) {
+          return String(val.appId);
+        }
+      } catch {}
+    }
+  }
+
+  // 2. Fallback to legacy local disk lookup for old pre-migration links without ?appId=
+  return resolveLegacyLocalAppIdForAttachment(attachmentId);
+}
+
+async function validateInternalAttachmentReference(
   attachmentUrl: string,
   expectedAppId: string,
   expectedUploaderUid?: string
-): { ok: boolean; normalizedUrl?: string; error?: string } {
+): Promise<{ ok: boolean; normalizedUrl?: string; error?: string }> {
   const parsed = parseInternalAttachmentUrl(attachmentUrl);
   if (!parsed.isInternal) {
     return { ok: true, normalizedUrl: attachmentUrl };
@@ -972,14 +1544,24 @@ function validateInternalAttachmentReference(
     if (!isValidAppId(expectedAppId) || !parsed.appId || parsed.appId !== expectedAppId) {
       return { ok: false, error: 'Attachment URL does not match target application' };
     }
-    const found = findStoredAttachment(expectedAppId, rawAttId);
-    if (!found || !fs.existsSync(found.metaPath)) {
-      return { ok: false, error: 'Referenced attachment file was not found on server' };
+    const found = await resolveStoredAttachment(expectedAppId, rawAttId);
+    if (!found) {
+      return { ok: false, error: 'Referenced attachment file was not found in storage' };
     }
-    const meta = JSON.parse(fs.readFileSync(found.metaPath, 'utf-8'));
+    const meta = found.meta;
+    if (!meta) {
+      return { ok: false, error: 'Referenced attachment metadata was not found' };
+    }
     if (
-      meta.appId !== expectedAppId ||
-      (meta.attachmentId !== found.resolvedAttachmentId && meta.attachmentId !== rawAttId)
+      meta.appId &&
+      meta.appId !== expectedAppId
+    ) {
+      return { ok: false, error: 'Attachment metadata mismatch for target application' };
+    }
+    if (
+      meta.attachmentId &&
+      meta.attachmentId !== found.resolvedAttachmentId &&
+      meta.attachmentId !== rawAttId
     ) {
       return { ok: false, error: 'Attachment metadata mismatch for target application' };
     }
@@ -987,7 +1569,10 @@ function validateInternalAttachmentReference(
       return { ok: false, error: 'Attachment was not uploaded by the authenticated reply author' };
     }
     return { ok: true, normalizedUrl: parsed.normalizedUrl };
-  } catch {
+  } catch (err: any) {
+    if (err?.code === 'STORAGE_PERMISSION_DENIED' || err?.statusCode === 403) {
+      return { ok: false, error: 'Storage permission error while validating attachment' };
+    }
     return { ok: false, error: 'Invalid attachment URL' };
   }
 }
@@ -1014,11 +1599,11 @@ function inferMimeTypeFromExtension(filename: string): string | null {
   return null;
 }
 
-function normalizeValidatedAttachmentsList(
+async function normalizeValidatedAttachmentsList(
   rawAttachments: unknown,
   appId: string,
   expectedUploaderUid?: string
-): { ok: boolean; attachments: Array<{ url: string; name: string }>; error?: string } {
+): Promise<{ ok: boolean; attachments: Array<{ url: string; name: string }>; error?: string }> {
   if (rawAttachments === undefined || rawAttachments === null) {
     return { ok: true, attachments: [] };
   }
@@ -1056,7 +1641,7 @@ function normalizeValidatedAttachmentsList(
       return { ok: false, attachments: [], error: 'Invalid attachment URL.' };
     }
     if (parsedInternal.isInternal) {
-      const refCheck = validateInternalAttachmentReference(url, appId, expectedUploaderUid);
+      const refCheck = await validateInternalAttachmentReference(url, appId, expectedUploaderUid);
       if (!refCheck.ok) {
         return { ok: false, attachments: [], error: refCheck.error || 'Invalid attachment reference.' };
       }
@@ -1269,7 +1854,7 @@ export async function handleOperatorUpdateApplication(req: Request, res: Respons
       attachmentUrl = `/${attachmentUrl}`;
     }
     const attachmentName = cleanText(body.attachmentName, 150);
-    const attachmentsCheck = normalizeValidatedAttachmentsList(body.attachments, appId);
+    const attachmentsCheck = await normalizeValidatedAttachmentsList(body.attachments, appId);
 
     let clientRequestId = '';
     if (body.clientRequestId !== undefined && body.clientRequestId !== null) {
@@ -1296,7 +1881,7 @@ export async function handleOperatorUpdateApplication(req: Request, res: Respons
       return res.status(400).json({ success: false, error: 'Invalid attachment URL' });
     }
     if (parsedSingleAtt?.isInternal) {
-      const attCheck = validateInternalAttachmentReference(attachmentUrl, appId);
+      const attCheck = await validateInternalAttachmentReference(attachmentUrl, appId);
       if (!attCheck.ok) {
         return res.status(400).json({ success: false, error: attCheck.error || 'Invalid attachment reference' });
       }
@@ -1578,16 +2163,20 @@ export async function handleOperatorUploadAttachment(req: Request, res: Response
     const contentType = isPdf ? 'application/pdf' : isJpeg ? 'image/jpeg' : isPng ? 'image/png' : 'image/webp';
     const safeOriginal = sanitizeFilename(file.originalname || `attachment.${ext}`);
     const attachmentId = `att_${Date.now()}_${crypto.randomBytes(8).toString('hex')}.${ext}`;
-    const appDir = path.join(getAttachmentsDir(), appId);
-    writeAttachmentAtomically(appDir, attachmentId, buf, {
+    const storagePath = buildApplicationAttachmentStoragePath(appId, attachmentId);
+    const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+
+    const savedMeta = await uploadAttachmentToFirebaseStorage({
+      storagePath,
       attachmentId,
       appId,
-      uploadedByUid: caller.uid,
-      uploadedByRole: caller.role,
+      buf,
       originalName: safeOriginal,
       contentType,
-      size: buf.length,
-      createdAt: new Date().toISOString(),
+      uploadedByUid: caller.uid,
+      uploadedByRole: caller.role,
+      rtdbMetaPath: `applicationAttachments/${appId}/${rtdbKey}`,
+      rtdbIndexPath: `applicationAttachmentIndex/${rtdbKey}`,
     });
 
     const downloadUrl = `/api/operator/attachments/${encodeURIComponent(attachmentId)}?appId=${encodeURIComponent(appId)}`;
@@ -1596,10 +2185,12 @@ export async function handleOperatorUploadAttachment(req: Request, res: Response
       url: downloadUrl,
       attachmentUrl: downloadUrl,
       attachmentName: safeOriginal,
+      storagePath: savedMeta.storagePath,
     });
   } catch (err: any) {
-    if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-      return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+    const classified = classifyStorageError(err);
+    if (classified.status !== 500) {
+      return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
     }
     console.error('[operatorService] handleOperatorUploadAttachment error:', err);
     return res.status(500).json({ success: false, error: 'Failed to upload attachment' });
@@ -1611,7 +2202,6 @@ export async function handleOperatorUploadAttachment(req: Request, res: Response
  * Authenticated owner-only multiple attachment upload for clarification replies
  */
 export async function handleUserReplyAttachmentUpload(req: Request, res: Response) {
-  const writtenPaths: string[] = [];
   try {
     const caller = await requireAuthenticatedCaller(req, res);
     if (!caller) return;
@@ -1671,27 +2261,29 @@ export async function handleUserReplyAttachmentUpload(req: Request, res: Respons
       });
     }
 
-    const appDir = path.join(getAttachmentsDir(), appId);
-    fs.mkdirSync(appDir, { recursive: true });
-    const uploadedAttachments: Array<{ url: string; name: string }> = [];
+    const uploadedAttachments: Array<{ url: string; name: string; storagePath: string }> = [];
 
     for (let i = 0; i < validatedFiles.length; i++) {
       const item = validatedFiles[i];
       const attachmentId = `reply_att_${Date.now()}_${i}_${crypto.randomBytes(8).toString('hex')}.${item.ext}`;
-      const { filePath, metaPath } = writeAttachmentAtomically(appDir, attachmentId, item.buf, {
+      const storagePath = buildApplicationAttachmentStoragePath(appId, attachmentId);
+      const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+      const savedMeta = await uploadAttachmentToFirebaseStorage({
+        storagePath,
         attachmentId,
         appId,
-        uploadedByUid: caller.uid,
-        uploadedByRole: 'user',
+        buf: item.buf,
         originalName: item.safeOriginal,
         contentType: item.contentType,
-        size: item.buf.length,
-        createdAt: new Date().toISOString(),
+        uploadedByUid: caller.uid,
+        uploadedByRole: 'user',
+        rtdbMetaPath: `applicationAttachments/${appId}/${rtdbKey}`,
+        rtdbIndexPath: `applicationAttachmentIndex/${rtdbKey}`,
       });
-      writtenPaths.push(filePath, metaPath);
       uploadedAttachments.push({
         url: `/api/operator/attachments/${encodeURIComponent(attachmentId)}?appId=${encodeURIComponent(appId)}`,
         name: item.safeOriginal,
+        storagePath: savedMeta.storagePath,
       });
     }
 
@@ -1700,11 +2292,9 @@ export async function handleUserReplyAttachmentUpload(req: Request, res: Respons
       attachments: uploadedAttachments,
     });
   } catch (err: any) {
-    for (const p of writtenPaths) {
-      try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
-    }
-    if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-      return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+    const classified = classifyStorageError(err);
+    if (classified.status !== 500) {
+      return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
     }
     console.error('[operatorService] handleUserReplyAttachmentUpload error:', err);
     return res.status(500).json({ success: false, error: 'Failed to upload reply attachments' });
@@ -1760,7 +2350,7 @@ export async function handleUserReplyApplication(req: Request, res: Response) {
       clientReplyId = trimmedId;
     }
 
-    const attachmentsCheck = normalizeValidatedAttachmentsList(body.attachments, appId, caller.uid);
+    const attachmentsCheck = await normalizeValidatedAttachmentsList(body.attachments, appId, caller.uid);
     if (!attachmentsCheck.ok) {
       return res.status(400).json({ success: false, error: attachmentsCheck.error || 'Invalid attachments payload' });
     }
@@ -1996,7 +2586,7 @@ export async function handleGetOperatorAttachment(req: Request, res: Response) {
 
     let appId = explicitQueryAppId || embeddedAppId;
     if (!appId) {
-      const inferredAppId = resolveAppIdForAttachment(attachmentId);
+      const inferredAppId = await resolveAppIdForAttachment(attachmentId);
       if (inferredAppId) {
         appId = inferredAppId;
       }
@@ -2006,7 +2596,7 @@ export async function handleGetOperatorAttachment(req: Request, res: Response) {
       return res.status(400).json({ success: false, error: 'Invalid attachment reference' });
     }
 
-    const app = await readApplication(appId);
+    const app = await readApplication(appId, caller.idToken);
     if (!app) {
       return res.status(404).json({ success: false, error: 'Application not found' });
     }
@@ -2020,29 +2610,64 @@ export async function handleGetOperatorAttachment(req: Request, res: Response) {
       return res.status(403).json({ success: false, error: 'Access denied to this attachment' });
     }
 
-    const found = findStoredAttachment(appId, attachmentId);
+    const found = await resolveStoredAttachment(appId, attachmentId);
     if (!found) {
-      return res.status(404).json({ success: false, error: 'Attachment file not found' });
+      return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
     }
 
-    let contentType = '';
-    let originalName = attachmentId;
-    if (fs.existsSync(found.metaPath)) {
-      try {
-        const meta = JSON.parse(fs.readFileSync(found.metaPath, 'utf-8'));
-        if (meta.appId && meta.appId !== appId) {
-          return res.status(403).json({ success: false, error: 'Attachment application mismatch' });
-        }
-        if (meta.contentType && meta.contentType !== 'application/octet-stream') {
-          contentType = String(meta.contentType);
-        }
-        if (meta.originalName) {
-          originalName = String(meta.originalName);
-        }
-      } catch {}
+    if (found.meta?.appId && found.meta.appId !== appId) {
+      return res.status(403).json({ success: false, error: 'Attachment application mismatch' });
     }
 
-    const fileBuf = fs.readFileSync(found.filePath);
+    let contentType =
+      found.meta?.contentType && found.meta.contentType !== 'application/octet-stream'
+        ? String(found.meta.contentType)
+        : '';
+    let originalName = String(found.meta?.originalName || found.meta?.filename || attachmentId);
+    let fileBuf: Buffer;
+
+    if (found.source === 'firebase_storage') {
+      const fetched = await fetchAttachmentFromFirebaseStorage(found.storagePath, found.bucket);
+      if (!fetched.exists || !fetched.buf) {
+        // Fallback to legacy local disk if an older file still exists there
+        const legacyFallback = findLegacyLocalAttachment(appId, attachmentId);
+        if (!legacyFallback) {
+          return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
+        }
+        fileBuf = fs.readFileSync(legacyFallback.filePath);
+        if (!contentType && legacyFallback.meta?.contentType) {
+          contentType = String(legacyFallback.meta.contentType);
+        }
+        if (legacyFallback.meta?.originalName) {
+          originalName = String(legacyFallback.meta.originalName);
+        }
+      } else {
+        if (!contentType && fetched.contentType && fetched.contentType !== 'application/octet-stream') {
+          contentType = fetched.contentType;
+        }
+        if (fetched.originalName && originalName === attachmentId) {
+          originalName = fetched.originalName;
+        }
+        if (String(req.query.format || '').trim().toLowerCase() === 'url' && fetched.downloadUrl) {
+          return res.json({
+            success: true,
+            url: fetched.downloadUrl,
+            storagePath: found.storagePath,
+            filename: originalName,
+            contentType: contentType || inferMimeTypeFromExtension(originalName) || 'application/octet-stream',
+            size: fetched.size ?? fetched.buf.length,
+          });
+        }
+        fileBuf = fetched.buf;
+      }
+    } else {
+      // Read-only backward-compatible retrieval for legacy pre-migration local files
+      if (!fs.existsSync(found.filePath)) {
+        return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
+      }
+      fileBuf = fs.readFileSync(found.filePath);
+    }
+
     if (!contentType) {
       const detected = detectAttachmentFileType(fileBuf);
       contentType =
@@ -2066,8 +2691,12 @@ export async function handleGetOperatorAttachment(req: Request, res: Response) {
     );
     return res.send(fileBuf);
   } catch (err: any) {
-    if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-      return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+    if (err?.code === 'PERMISSION_DENIED' || err?.statusCode === 403) {
+      return res.status(403).json({ success: false, code: err.code || 'ACCESS_DENIED', error: err.message || 'Access denied to this attachment' });
+    }
+    const classified = classifyStorageError(err);
+    if (classified.status !== 500) {
+      return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
     }
     console.error('[operatorService] handleGetOperatorAttachment error:', err);
     return res.status(500).json({ success: false, error: 'Failed to retrieve attachment' });
@@ -3322,14 +3951,19 @@ export async function handleUploadApplicationAttachment(req: Request, res: Respo
 
     const safeOriginal = sanitizeFilename(file.originalname || `document.${detected.ext}`);
     const attachmentId = `appatt_${Date.now()}_${crypto.randomBytes(8).toString('hex')}.${detected.ext}`;
-    const userDir = path.join(getApplicationAttachmentsDir(), sanitizeFilename(caller.uid));
-    writeAttachmentAtomically(userDir, attachmentId, buf, {
+    const safeUidSegment = sanitizeFilename(caller.uid) || 'user';
+    const storagePath = `${ATTACHMENT_STORAGE_PREFIX}uploads/${safeUidSegment}/${attachmentId}`;
+    const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+
+    const savedMeta = await uploadAttachmentToFirebaseStorage({
+      storagePath,
       attachmentId,
-      uploadedByUid: caller.uid,
+      buf,
       originalName: safeOriginal,
       contentType: detected.contentType,
-      size: buf.length,
-      createdAt: new Date().toISOString(),
+      uploadedByUid: caller.uid,
+      uploadedByRole: caller.role,
+      rtdbMetaPath: `applicationFormAttachments/${rtdbKey}`,
     });
 
     const downloadUrl = `/api/applications/attachments/${encodeURIComponent(attachmentId)}`;
@@ -3337,15 +3971,24 @@ export async function handleUploadApplicationAttachment(req: Request, res: Respo
       success: true,
       url: downloadUrl,
       attachmentName: safeOriginal,
+      storagePath: savedMeta.storagePath,
       requestId,
     });
   } catch (err: any) {
-    logStructuredAppError({ req, stage: 'upload_attachment', status: 500, code: 'UPLOAD_FAILED', err });
-    return res.status(500).json({ success: false, code: 'UPLOAD_FAILED', stage: 'upload_attachment', requestId, error: 'Failed to upload document. Please try again.' });
+    const classified = classifyStorageError(err);
+    logStructuredAppError({ req, stage: 'upload_attachment', status: classified.status, code: classified.code, err });
+    return res.status(classified.status).json({
+      success: false,
+      code: classified.status === 500 ? 'UPLOAD_FAILED' : classified.code,
+      stage: 'upload_attachment',
+      requestId,
+      error: classified.status === 500 ? 'Failed to upload document. Please try again.' : classified.message,
+    });
   }
 }
 
-function findStoredApplicationAttachment(attachmentId: string, preferredUid?: string): {
+// Read-only backward-compatible lookup for legacy pre-migration application form attachments stored on disk.
+function findLegacyLocalApplicationAttachment(attachmentId: string, preferredUid?: string): {
   filePath: string;
   metaPath: string;
   meta: Record<string, any> | null;
@@ -3385,6 +4028,29 @@ function findStoredApplicationAttachment(attachmentId: string, preferredUid?: st
   return null;
 }
 
+async function readApplicationFormAttachmentMetaFromRtdb(
+  attachmentId: string
+): Promise<Partial<StoredAttachmentMetadata> | null> {
+  if (!isSafeAttachmentId(attachmentId)) return null;
+  const key = encodeAttachmentRtdbKey(attachmentId);
+  if (isTestMode()) {
+    return readTestStore().applicationFormAttachments?.[key] || null;
+  }
+  if (!ensureAdminInit() || !rtdbAdmin) return null;
+  try {
+    const snap = await withTimeout(
+      rtdbAdmin.ref(`applicationFormAttachments/${key}`).once('value'),
+      6000,
+      'Read application form attachment metadata from RTDB'
+    );
+    if (!snap.exists()) return null;
+    const val = snap.val();
+    return val && typeof val === 'object' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * GET /api/applications/attachments/:attachmentId
  * Authorized retrieval for initial application uploads (uploader, admin, or assigned operator with appId)
@@ -3400,13 +4066,16 @@ export async function handleGetApplicationAttachment(req: Request, res: Response
       return res.status(400).json({ success: false, code: 'INVALID_ATTACHMENT_ID', stage: 'get_attachment', requestId, error: 'Invalid attachment reference' });
     }
 
-    const found = findStoredApplicationAttachment(attachmentId, caller.uid);
-    if (!found) {
+    const rtdbMeta = await readApplicationFormAttachmentMetaFromRtdb(attachmentId);
+    const legacyLocal = !rtdbMeta ? findLegacyLocalApplicationAttachment(attachmentId, caller.uid) : null;
+
+    if (!rtdbMeta && !legacyLocal) {
       return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
     }
 
-    const ownerUid = String(found.meta?.uploadedByUid || '');
-    let allowed = caller.role === 'admin' || (ownerUid && ownerUid === caller.uid);
+    const meta = rtdbMeta || legacyLocal?.meta || null;
+    const ownerUid = String(meta?.uploadedByUid || '');
+    let allowed = caller.role === 'admin' || (Boolean(ownerUid) && ownerUid === caller.uid);
     if (!allowed && caller.role === 'operator') {
       const appId = extractQueryString(req.query.appId, 120);
       if (appId && isValidAppId(appId)) {
@@ -3421,27 +4090,73 @@ export async function handleGetApplicationAttachment(req: Request, res: Response
       return res.status(403).json({ success: false, code: 'ACCESS_DENIED', stage: 'get_attachment', requestId, error: 'Access denied to this attachment' });
     }
 
-    const fileBuf = fs.readFileSync(found.filePath);
+    let fileBuf: Buffer;
+    let contentType =
+      meta?.contentType && meta.contentType !== 'application/octet-stream' ? String(meta.contentType) : '';
+    let originalName = String(meta?.originalName || meta?.filename || attachmentId);
+
+    if (rtdbMeta?.storagePath && isSafeStoragePath(rtdbMeta.storagePath)) {
+      const fetched = await fetchAttachmentFromFirebaseStorage(rtdbMeta.storagePath, rtdbMeta.bucket);
+      if (!fetched.exists || !fetched.buf) {
+        const fallbackLocal = findLegacyLocalApplicationAttachment(attachmentId, ownerUid || caller.uid);
+        if (!fallbackLocal) {
+          return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
+        }
+        fileBuf = fs.readFileSync(fallbackLocal.filePath);
+      } else {
+        if (!contentType && fetched.contentType && fetched.contentType !== 'application/octet-stream') {
+          contentType = fetched.contentType;
+        }
+        if (fetched.originalName && originalName === attachmentId) {
+          originalName = fetched.originalName;
+        }
+        if (String(req.query.format || '').trim().toLowerCase() === 'url' && fetched.downloadUrl) {
+          return res.json({
+            success: true,
+            url: fetched.downloadUrl,
+            storagePath: rtdbMeta.storagePath,
+            filename: originalName,
+            contentType: contentType || inferMimeTypeFromExtension(originalName) || 'application/octet-stream',
+            size: fetched.size ?? fetched.buf.length,
+            requestId,
+          });
+        }
+        fileBuf = fetched.buf;
+      }
+    } else if (legacyLocal && fs.existsSync(legacyLocal.filePath)) {
+      fileBuf = fs.readFileSync(legacyLocal.filePath);
+    } else {
+      return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
+    }
+
     const detected = detectAttachmentFileType(fileBuf);
-    const contentType =
-      (found.meta?.contentType && found.meta.contentType !== 'application/octet-stream' ? String(found.meta.contentType) : '') ||
+    contentType =
+      contentType ||
       detected.contentType ||
+      inferMimeTypeFromExtension(originalName) ||
       inferMimeTypeFromExtension(attachmentId) ||
       'application/octet-stream';
-    const originalName = String(found.meta?.originalName || attachmentId).replace(/[\r\n"\\]/g, '_').trim() || 'attachment';
-    const asciiFallback = originalName.replace(/[^\x20-\x7e]/g, '_');
+    const safeOriginalName = originalName.replace(/[\r\n"\\]/g, '_').trim() || 'attachment';
+    const asciiFallback = safeOriginalName.replace(/[^\x20-\x7e]/g, '_');
 
     res.setHeader('Content-Type', contentType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(originalName)}`
+      `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(safeOriginalName)}`
     );
     return res.send(fileBuf);
   } catch (err: any) {
-    logStructuredAppError({ req, stage: 'get_attachment', status: 500, code: 'ATTACHMENT_READ_FAILED', err });
-    return res.status(500).json({ success: false, code: 'ATTACHMENT_READ_FAILED', stage: 'get_attachment', requestId, error: 'Failed to retrieve attachment' });
+    const classified = classifyStorageError(err);
+    logStructuredAppError({ req, stage: 'get_attachment', status: classified.status, code: classified.code, err });
+    return res.status(classified.status).json({
+      success: false,
+      code: classified.status === 500 ? 'ATTACHMENT_READ_FAILED' : classified.code,
+      stage: 'get_attachment',
+      requestId,
+      error: classified.status === 500 ? 'Failed to retrieve attachment' : classified.message,
+    });
   }
 }
 
