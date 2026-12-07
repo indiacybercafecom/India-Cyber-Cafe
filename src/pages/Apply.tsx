@@ -859,12 +859,19 @@ export function Apply({
           )}
 
           {draftRestored && (
-            <div className="p-3 sm:p-4 bg-green-50 border border-green-200 rounded-lg sm:rounded-xl flex flex-wrap items-center gap-2 sm:gap-3" role="status">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-green-600 shrink-0" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
-              <p className="flex-1 min-w-0 text-sm sm:text-base text-green-800 font-medium leading-snug whitespace-normal break-words">
-                Your previously filled details and files have been restored. / आपकी पहले भरी जानकारी और फ़ाइलें वापस आ गई हैं।
-              </p>
-              <button type="button" onClick={discardDraft} className="text-sm font-bold text-red-600 hover:underline shrink-0">
+            <div className="w-full p-3 sm:p-4 bg-green-50 border border-green-200 rounded-lg sm:rounded-xl flex flex-col sm:flex-row sm:items-center gap-3 text-left" role="status">
+              <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 mt-0.5 text-green-600 shrink-0" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                <p className="flex-1 min-w-0 text-sm sm:text-base text-green-800 font-medium leading-snug whitespace-normal break-words">
+                  <span className="block">Your previously filled details and files have been restored.</span>
+                  <span className="block mt-0.5 text-green-700">आपकी पहले भरी जानकारी और फ़ाइलें वापस आ गई हैं।</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={discardDraft}
+                className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center px-4 py-2 rounded-lg border border-red-200 bg-white text-sm font-bold text-red-600 hover:bg-red-50 transition-colors whitespace-nowrap"
+              >
                 Clear form / फॉर्म साफ़ करें
               </button>
             </div>
