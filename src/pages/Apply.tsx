@@ -28,6 +28,7 @@ import { getServiceShareData, getSubServiceShareData } from '../utils/shareUtils
 import { loadRazorpayScript } from '../services/razorpayService';
 import { sanitizeFormData } from '../utils/sanitizer';
 import { ApplySkeleton } from '../components/Skeleton';
+import { loadDraft, saveDraftData, saveDraftFiles, clearDraft, purgeExpiredDrafts } from '../utils/applyDraftStore';
 import { getFriendlyErrorMessage } from '../utils/errorHandler';
 import {
   type ApplicationPaymentMethod,
@@ -176,6 +177,94 @@ export function Apply({
     }
   }, [service, subserviceName]);
 
+  // ---------- Draft persistence (survives reload / tab close / minimise) ----------
+  const draftKey = serviceId ? `apply:${serviceId}` : '';
+  const currentSubName = selectedSubService?.name || '';
+  const [draftHydratedFor, setDraftHydratedFor] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const latestDraftRef = useRef({ formData, files, subName: currentSubName });
+  latestDraftRef.current = { formData, files, subName: currentSubName };
+  const hydrationTarget = draftKey && service ? `${draftKey}|${currentSubName}` : null;
+  const readyToHydrate = Boolean(
+    hydrationTarget && (service!.subservices.length === 0 || selectedSubService || (!subserviceName))
+  );
+
+  useEffect(() => {
+    void purgeExpiredDrafts();
+  }, []);
+
+  useEffect(() => {
+    if (!readyToHydrate || !hydrationTarget || draftHydratedFor === hydrationTarget) return;
+    // Wait for the URL's sub-service to resolve before restoring.
+    if (subserviceName && !selectedSubService && !subServiceNotFound) return;
+    let cancelled = false;
+    (async () => {
+      const draft = await loadDraft(draftKey);
+      if (cancelled) return;
+      if (draft && draft.subserviceName === currentSubName) {
+        const hasData = Object.keys(draft.formData).length > 0;
+        const hasFiles = Object.keys(draft.files).length > 0;
+        if (hasData) setFormData(prev => ({ ...draft.formData, ...prev }));
+        if (hasFiles) setFiles(prev => ({ ...draft.files, ...prev }));
+        if (hasData || hasFiles) setDraftRestored(true);
+      }
+      setDraftHydratedFor(hydrationTarget);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [readyToHydrate, hydrationTarget, draftHydratedFor, draftKey, currentSubName, subserviceName, selectedSubService, subServiceNotFound]);
+
+  const draftReady = hydrationTarget !== null && draftHydratedFor === hydrationTarget;
+
+  // Save typed values shortly after each change.
+  useEffect(() => {
+    if (!draftReady) return;
+    const t = setTimeout(() => void saveDraftData(draftKey, currentSubName, formData), 400);
+    return () => clearTimeout(t);
+  }, [formData, draftReady, draftKey, currentSubName]);
+
+  // Save selected files whenever the selection changes.
+  useEffect(() => {
+    if (!draftReady) return;
+    void saveDraftFiles(draftKey, currentSubName, files);
+  }, [files, draftReady, draftKey, currentSubName]);
+
+  // Flush immediately when the tab is hidden, minimised or closed.
+  useEffect(() => {
+    if (!draftReady) return;
+    const flush = () => {
+      const { formData: fd, subName } = latestDraftRef.current;
+      void saveDraftData(draftKey, subName, fd);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [draftReady, draftKey]);
+
+  const discardDraft = () => {
+    if (draftKey) void clearDraft(draftKey);
+    setFormData({});
+    setFiles({});
+    setFileStatus({});
+    setDraftRestored(false);
+    document.querySelectorAll<HTMLInputElement>('input[type="file"][id^="file-"]').forEach(input => {
+      input.value = '';
+    });
+  };
+
+  const handleApplicationSuccess = () => {
+    if (draftKey) void clearDraft(draftKey);
+    setDraftRestored(false);
+    onSuccess();
+  };
+
   if (isLoading) {
     return <ApplySkeleton />;
   }
@@ -315,7 +404,7 @@ export function Apply({
           }
           rotateIdempotencyKey();
           showToast('Application Submitted Successfully!', 'success');
-          onSuccess();
+          handleApplicationSuccess();
         },
         onCancel: (msg) => {
           showToast(msg || "Payment was cancelled. You can try again whenever you're ready.", 'info');
@@ -355,7 +444,7 @@ export function Apply({
     } else {
       showToast('Application Submitted Successfully!', 'success');
     }
-    onSuccess();
+    handleApplicationSuccess();
   };
 
   const handleConfirmSelectedPaymentMethod = async () => {
@@ -766,6 +855,18 @@ export function Apply({
                 <p className="font-bold truncate">Sub-service not found</p>
                 <p className="line-clamp-2">The requested link might be outdated. Select from below.</p>
               </div>
+            </div>
+          )}
+
+          {draftRestored && (
+            <div className="p-3 sm:p-4 bg-green-50 border border-green-200 rounded-lg sm:rounded-xl flex flex-wrap items-center gap-2 sm:gap-3" role="status">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-green-600 shrink-0" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+              <p className="flex-1 min-w-0 text-sm sm:text-base text-green-800 font-medium leading-snug whitespace-normal break-words">
+                Your previously filled details and files have been restored. / आपकी पहले भरी जानकारी और फ़ाइलें वापस आ गई हैं।
+              </p>
+              <button type="button" onClick={discardDraft} className="text-sm font-bold text-red-600 hover:underline shrink-0">
+                Clear form / फॉर्म साफ़ करें
+              </button>
             </div>
           )}
 

@@ -28,6 +28,7 @@ import { auth } from './firebase';
 import { signOut } from 'firebase/auth';
 import { showToast } from './components/Toast';
 import { ConsentBanner } from './components/ConsentBanner';
+import { clearAllDrafts } from './utils/applyDraftStore';
 import { Service, Application, UserProfile } from './types';
 import { isAdminUser, isOperatorUser, isUserDisabled } from './utils/permissions';
 
@@ -382,6 +383,8 @@ function AppContent() {
     try {
       setIsSidebarOpen(false);
       await signOut(auth);
+      // Saved form drafts may contain personal documents – never leave them for the next person on a shared device.
+      void clearAllDrafts();
       setIsLogoutConfirmOpen(false);
       setIsLogoutChoiceOpen(true);
     } catch (error: any) {
