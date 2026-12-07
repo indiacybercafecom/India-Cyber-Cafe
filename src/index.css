@@ -34,7 +34,7 @@
   }
 
   .input-field {
-    @apply w-full px-3 sm:px-5 py-2 sm:py-3.5 border border-slate-200 rounded-xl sm:rounded-2xl outline-hidden transition-all focus:border-primary focus:ring-4 focus:ring-primary/10 text-xs sm:text-sm md:text-base bg-slate-50/50 hover:bg-white;
+    @apply w-full px-3 sm:px-5 py-2 sm:py-3.5 border border-slate-200 rounded-xl sm:rounded-2xl outline-hidden transition-all focus:border-primary focus:ring-4 focus:ring-primary/10 text-sm sm:text-base bg-slate-50/50 hover:bg-white placeholder:text-slate-400;
   }
 
   .badge {

@@ -75,6 +75,8 @@ export function Apply({
   const [subServiceNotFound, setSubServiceNotFound] = useState(false);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [files, setFiles] = useState<Record<string, File[]>>({});
+  // Per-field upload status (keyed by field label) for clear visual feedback
+  const [fileStatus, setFileStatus] = useState<Record<string, { state: 'uploading' | 'uploaded' | 'error'; message?: string }>>({});
   const [declarationChecked, setDeclarationChecked] = useState(false);
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const paymentProcessingRef = useRef(false);
@@ -235,6 +237,27 @@ export function Apply({
       }
       return acceptedFiles.length > 0 ? { ...prev, [label]: acceptedFiles.slice(0, 1) } : prev;
     });
+
+    setFileStatus(prev => {
+      const next = { ...prev };
+      if (acceptedFiles.length > 0) {
+        delete next[label];
+      } else if (oversizedFiles.length > 0) {
+        next[label] = { state: 'error', message: `"${oversizedFiles[0].name}" is larger than 5 MB. Please choose a smaller file.` };
+      } else if (invalidFiles.length > 0) {
+        next[label] = { state: 'error', message: `"${invalidFiles[0].name}" is not an accepted file type.` };
+      }
+      return next;
+    });
+  };
+
+  const clearFileStatus = (label: string) => {
+    setFileStatus(prev => {
+      if (!prev[label]) return prev;
+      const next = { ...prev };
+      delete next[label];
+      return next;
+    });
   };
 
   const removeFile = (label: string, fileIndex: number, inputId: string) => {
@@ -245,6 +268,7 @@ export function Apply({
       else delete next[label];
       return next;
     });
+    clearFileStatus(label);
     const input = document.getElementById(inputId) as HTMLInputElement | null;
     if (input) input.value = '';
   };
@@ -454,6 +478,22 @@ export function Apply({
             setPhase('uploading');
             setUploadProgress({ current: 0, total: uploadTasks.length, percent: 0 });
 
+            const labelTotals: Record<string, number> = {};
+            const labelDone: Record<string, number> = {};
+            uploadTasks.forEach(task => {
+              labelTotals[task.label] = (labelTotals[task.label] || 0) + 1;
+              labelDone[task.label] = 0;
+            });
+            const markFileStatus = (label: string, state: 'uploading' | 'uploaded' | 'error', message?: string) => {
+              if (!isMountedRef.current) return;
+              setFileStatus(prev => ({ ...prev, [label]: { state, message } }));
+            };
+            const markTaskUploaded = (label: string) => {
+              labelDone[label] = (labelDone[label] || 0) + 1;
+              markFileStatus(label, labelDone[label] >= labelTotals[label] ? 'uploaded' : 'uploading');
+            };
+            Object.keys(labelTotals).forEach(label => markFileStatus(label, 'uploading'));
+
             const uploadedUrls = await uploadFilesBounded(
               uploadTasks,
               async (task, _idx, reportItemProgress) => {
@@ -461,9 +501,11 @@ export function Apply({
                 const cachedUrl = uploadedFileUrlCacheRef.current.get(cacheKey);
                 if (cachedUrl) {
                   reportItemProgress(100);
+                  markTaskUploaded(task.label);
                   return cachedUrl;
                 }
                 let url = '';
+                try {
                 try {
                   url = await uploadFileWithRetry(task.file, {
                     category: 'applications',
@@ -484,8 +526,19 @@ export function Apply({
                     onProgress: reportItemProgress,
                   });
                 }
+                } catch (uploadErr: any) {
+                  if (uploadErr?.name === 'AbortError' || signal.aborted) {
+                    if (isMountedRef.current) clearFileStatus(task.label);
+                  } else {
+                    markFileStatus(task.label, 'error', 'Upload failed. Please check your connection and submit again.');
+                  }
+                  throw uploadErr;
+                }
                 if (url) {
                   uploadedFileUrlCacheRef.current.set(cacheKey, url);
+                  markTaskUploaded(task.label);
+                } else {
+                  markFileStatus(task.label, 'error', 'Upload failed. Please try again.');
                 }
                 return url;
               },
@@ -719,7 +772,7 @@ export function Apply({
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
             {service.subservices.length > 0 && (
               <div className="space-y-1 sm:space-y-2">
-                <label className="block font-bold text-navy text-sm sm:text-base truncate">Select Sub-Service *</label>
+                <label className="block font-bold text-navy text-sm sm:text-base md:text-lg leading-snug whitespace-normal break-words">Select Sub-Service *</label>
             <SelectDropdown
               className="input-field"
               value={String(service.subservices.findIndex(ss => ss.name === selectedSubService?.name))}
@@ -729,6 +782,7 @@ export function Apply({
                 // Reset form data when sub-service changes
                 setFormData({});
                 setFiles({});
+                setFileStatus({});
                 if (sub && sub.name) {
                   navigate(`/services/${service.id}/${slugify(sub.name)}`);
                 }
@@ -782,7 +836,12 @@ export function Apply({
             ? selectedSubService.fields 
             : service.fields).map((field, i) => (
             <div key={i} className="space-y-1 sm:space-y-2 w-full">
-              <label className="block font-bold text-navy text-xs sm:text-sm md:text-base truncate">{field.label}{field.required !== false && <span className="text-red-500"> *</span>}</label>
+              <label
+                htmlFor={field.type === 'file' ? `file-${i}` : `field-${i}`}
+                className="block font-bold text-navy text-sm sm:text-base md:text-lg leading-snug whitespace-normal break-words [overflow-wrap:anywhere]"
+              >
+                {field.label}{field.required !== false && <span className="text-red-500"> *</span>}
+              </label>
               {field.type === 'file' ? (
                 <div className="relative w-full">
                   <input 
@@ -795,28 +854,89 @@ export function Apply({
                     onChange={e => handleFileChange(field.label, e.target.files, field.multiple === true, field.accept)}
                   />
                   <div className={field.multiple === true ? 'space-y-2' : ''}>
-                    <label
-                      id={`file-drop-${i}`}
-                      htmlFor={`file-${i}`}
-                      className="w-full flex flex-col items-center justify-center gap-1 p-3 sm:p-4 md:p-5 border-2 border-dashed border-slate-200 rounded-lg sm:rounded-xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-all overflow-hidden"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#ff841b" className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 shrink-0">
-                      <path d="M15.26 22.2503H8.73998C3.82998 22.2503 1.72998 20.1503 1.72998 15.2403V15.1103C1.72998 10.6703 3.47998 8.53027 7.39998 8.16027C7.79998 8.13027 8.17998 8.43027 8.21998 8.84027C8.25998 9.25027 7.95998 9.62027 7.53998 9.66027C4.39998 9.95027 3.22998 11.4303 3.22998 15.1203V15.2503C3.22998 19.3203 4.66998 20.7603 8.73998 20.7603H15.26C19.33 20.7603 20.77 19.3203 20.77 15.2503V15.1203C20.77 11.4103 19.58 9.93027 16.38 9.66027C15.97 9.62027 15.66 9.26027 15.7 8.85027C15.74 8.44027 16.09 8.13027 16.51 8.17027C20.49 8.51027 22.27 10.6603 22.27 15.1303V15.2603C22.27 20.1503 20.17 22.2503 15.26 22.2503Z" fill="#ff841b"/>
-                      <path d="M12 15.7501C11.59 15.7501 11.25 15.4101 11.25 15.0001V3.62012C11.25 3.21012 11.59 2.87012 12 2.87012C12.41 2.87012 12.75 3.21012 12.75 3.62012V15.0001C12.75 15.4101 12.41 15.7501 12 15.7501Z" fill="#ff841b"/>
-                      <path d="M15.3501 6.60043C15.1601 6.60043 14.9701 6.53043 14.8201 6.38043L12.0001 3.56043L9.18009 6.38043C8.89009 6.67043 8.41009 6.67043 8.12009 6.38043C7.83009 6.09043 7.83009 5.61043 8.12009 5.32043L11.4701 1.97043C11.7601 1.68043 12.2401 1.68043 12.5301 1.97043L15.8801 5.32043C16.1701 5.61043 16.1701 6.09043 15.8801 6.38043C15.7401 6.53043 15.5401 6.60043 15.3501 6.60043Z" fill="#ff841b"/>
-                      </svg>
-                      <span className="text-[10px] sm:text-xs md:text-sm text-slate-500 font-medium text-center line-clamp-2 px-1 max-w-full">
-                        {files[field.label]?.length
-                          ? field.multiple === true ? `${files[field.label].length} file(s) selected` : files[field.label][0].name.substring(0, 20) + (files[field.label][0].name.length > 20 ? '...' : '')
-                          : (Object.prototype.hasOwnProperty.call(field, 'placeholder') ? field.placeholder : 'Click to upload')}
-                      </span>
-                    </label>
+                    {(() => {
+                      const selectedFiles = files[field.label] || [];
+                      const hasFiles = selectedFiles.length > 0;
+                      const status = fileStatus[field.label];
+                      const state: 'empty' | 'selected' | 'uploading' | 'uploaded' | 'error' =
+                        status?.state === 'error' ? 'error'
+                        : !hasFiles ? 'empty'
+                        : status?.state === 'uploaded' ? 'uploaded'
+                        : status?.state === 'uploading' ? 'uploading'
+                        : 'selected';
+                      const boxClass =
+                        state === 'error' ? 'border-solid border-red-400 bg-red-50'
+                        : state === 'uploaded' || state === 'selected' ? 'border-solid border-green-500 bg-green-50'
+                        : state === 'uploading' ? 'border-solid border-primary bg-primary/5'
+                        : 'border-dashed border-slate-300 hover:border-primary hover:bg-primary/5';
+                      const statusText =
+                        state === 'uploaded' ? 'Uploaded Successfully / सफलतापूर्वक अपलोड हुआ'
+                        : state === 'uploading' ? 'Uploading… / अपलोड हो रहा है…'
+                        : state === 'error' ? 'Upload Failed / अपलोड विफल'
+                        : field.multiple === true ? `${selectedFiles.length} File${selectedFiles.length > 1 ? 's' : ''} Selected / फ़ाइल चुनी गई`
+                        : 'File Selected / फ़ाइल चुनी गई';
+                      return (
+                        <label
+                          id={`file-drop-${i}`}
+                          htmlFor={`file-${i}`}
+                          aria-live="polite"
+                          className={`w-full flex flex-col items-center justify-center gap-1.5 p-4 sm:p-5 md:p-6 border-2 rounded-lg sm:rounded-xl cursor-pointer transition-all min-w-0 ${boxClass}`}
+                        >
+                          {state === 'empty' ? (
+                            <>
+                              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#ff841b" className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" aria-hidden="true">
+                              <path d="M15.26 22.2503H8.73998C3.82998 22.2503 1.72998 20.1503 1.72998 15.2403V15.1103C1.72998 10.6703 3.47998 8.53027 7.39998 8.16027C7.79998 8.13027 8.17998 8.43027 8.21998 8.84027C8.25998 9.25027 7.95998 9.62027 7.53998 9.66027C4.39998 9.95027 3.22998 11.4303 3.22998 15.1203V15.2503C3.22998 19.3203 4.66998 20.7603 8.73998 20.7603H15.26C19.33 20.7603 20.77 19.3203 20.77 15.2503V15.1203C20.77 11.4103 19.58 9.93027 16.38 9.66027C15.97 9.62027 15.66 9.26027 15.7 8.85027C15.74 8.44027 16.09 8.13027 16.51 8.17027C20.49 8.51027 22.27 10.6603 22.27 15.1303V15.2603C22.27 20.1503 20.17 22.2503 15.26 22.2503Z" fill="#ff841b"/>
+                              <path d="M12 15.7501C11.59 15.7501 11.25 15.4101 11.25 15.0001V3.62012C11.25 3.21012 11.59 2.87012 12 2.87012C12.41 2.87012 12.75 3.21012 12.75 3.62012V15.0001C12.75 15.4101 12.41 15.7501 12 15.7501Z" fill="#ff841b"/>
+                              <path d="M15.3501 6.60043C15.1601 6.60043 14.9701 6.53043 14.8201 6.38043L12.0001 3.56043L9.18009 6.38043C8.89009 6.67043 8.41009 6.67043 8.12009 6.38043C7.83009 6.09043 7.83009 5.61043 8.12009 5.32043L11.4701 1.97043C11.7601 1.68043 12.2401 1.68043 12.5301 1.97043L15.8801 5.32043C16.1701 5.61043 16.1701 6.09043 15.8801 6.38043C15.7401 6.53043 15.5401 6.60043 15.3501 6.60043Z" fill="#ff841b"/>
+                              </svg>
+                              <span className="text-sm sm:text-base text-slate-600 font-medium text-center leading-snug whitespace-normal break-words max-w-full px-1">
+                                {Object.prototype.hasOwnProperty.call(field, 'placeholder') && field.placeholder ? field.placeholder : 'Click to upload / अपलोड करें'}
+                              </span>
+                              <span className="text-xs sm:text-sm text-slate-500 text-center">Max 5 MB</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className={`flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0 ${
+                                state === 'error' ? 'bg-red-500' : state === 'uploading' ? 'bg-primary' : 'bg-green-500'
+                              }`} aria-hidden="true">
+                                {state === 'error' ? (
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" className="w-5 h-5"><line x1="12" y1="7" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                                ) : state === 'uploading' ? (
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" className="w-5 h-5 animate-spin"><path d="M21 12a9 9 0 1 1-6.22-8.56" /></svg>
+                                ) : (
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><polyline points="20 6 9 17 4 12" /></svg>
+                                )}
+                              </span>
+                              <span className={`text-sm sm:text-base font-bold text-center leading-snug whitespace-normal break-words ${
+                                state === 'error' ? 'text-red-600' : state === 'uploading' ? 'text-primary' : 'text-green-700'
+                              }`}>
+                                {state !== 'error' && state !== 'uploading' ? '✓ ' : ''}{statusText}
+                              </span>
+                              {field.multiple !== true && hasFiles && (
+                                <span className="text-sm text-slate-700 text-center leading-snug break-all max-w-full px-1" title={selectedFiles[0].name}>
+                                  {selectedFiles[0].name} <span className="text-slate-500 whitespace-nowrap">({formatFileSize(selectedFiles[0].size)})</span>
+                                </span>
+                              )}
+                              {state === 'error' && status?.message && (
+                                <span className="text-xs sm:text-sm text-red-600 text-center leading-snug whitespace-normal break-words max-w-full px-1">{status.message}</span>
+                              )}
+                              {state !== 'uploading' && (
+                                <span className="text-xs sm:text-sm text-slate-500 underline underline-offset-2">
+                                  {state === 'error' && !hasFiles ? 'Tap to choose another file' : field.multiple === true ? 'Tap to add more' : 'Tap to change file'}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </label>
+                      );
+                    })()}
                     {field.multiple === true && files[field.label]?.length > 0 && (
                       <div className="space-y-1">
                         {files[field.label].map((file, fileIndex) => (
-                          <div key={`${file.name}-${file.lastModified}-${fileIndex}`} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-500 min-w-0">
-                            <span className="truncate flex-1" title={file.name}>{file.name}</span>
-                            <span className="shrink-0 text-slate-400">{formatFileSize(file.size)}</span>
+                          <div key={`${file.name}-${file.lastModified}-${fileIndex}`} className="flex items-start gap-2 p-2.5 bg-green-50 rounded-lg border border-green-200 text-sm text-slate-700 min-w-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mt-0.5 text-green-600 shrink-0" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                            <span className="flex-1 min-w-0 break-all leading-snug" title={file.name}>{file.name}</span>
+                            <span className="shrink-0 text-xs text-slate-500 mt-0.5">{formatFileSize(file.size)}</span>
                             <button
                               type="button"
                               onClick={() => removeFile(field.label, fileIndex, `file-${i}`)}
@@ -831,7 +951,7 @@ export function Apply({
                           <button
                             type="button"
                             onClick={() => document.getElementById(`file-${i}`)?.click()}
-                            className="text-primary font-bold hover:underline text-xs"
+                            className="text-primary font-bold hover:underline text-sm"
                           >
                             Add More Files
                           </button>
@@ -843,10 +963,11 @@ export function Apply({
                                 delete next[field.label];
                                 return next;
                               });
+                              clearFileStatus(field.label);
                               const input = document.getElementById(`file-${i}`) as HTMLInputElement | null;
                               if (input) input.value = '';
                             }}
-                            className="text-slate-500 font-bold hover:underline text-xs"
+                            className="text-slate-500 font-bold hover:underline text-sm"
                           >
                             Clear All
                           </button>
@@ -861,7 +982,7 @@ export function Apply({
                   required={field.required !== false}
                   value={formData[field.label] ?? ''}
                   placeholder={Object.prototype.hasOwnProperty.call(field, 'placeholder') ? field.placeholder : `Enter ${field.label.toLowerCase()}`}
-                  className="input-field min-h-[70px] sm:min-h-[80px] md:min-h-[100px] text-[11px] sm:text-xs md:text-sm resize-vertical w-full"
+                  className="input-field min-h-[90px] sm:min-h-[100px] md:min-h-[110px] text-sm sm:text-base placeholder:text-sm sm:placeholder:text-base placeholder:text-slate-400 resize-vertical w-full"
                   onChange={e => handleInputChange(field.label, e.target.value)}
                 />
               ) : field.type === 'multiselect' ? (
@@ -892,7 +1013,7 @@ export function Apply({
                           }}
                           className="h-4 w-4 shrink-0 accent-primary"
                         />
-                        <span className="text-xs sm:text-sm text-navy font-medium">{opt}</span>
+                        <span className="text-sm sm:text-base text-navy font-medium whitespace-normal break-words min-w-0">{opt}</span>
                       </label>
                     );
                   })}
@@ -900,7 +1021,7 @@ export function Apply({
               ) : field.type === 'select' ? (
                 <SelectDropdown
                   ariaLabel={field.label}
-                  className="input-field text-xs sm:text-sm w-full"
+                  className="input-field text-sm sm:text-base w-full"
                   value={formData[field.name || field.label] || ''}
                   onChange={value => handleInputChange(field.name || field.label, value)}
                   options={[
@@ -915,12 +1036,12 @@ export function Apply({
                   required={field.required !== false}
                   value={formData[field.label] ?? ''}
                   placeholder={Object.prototype.hasOwnProperty.call(field, 'placeholder') ? field.placeholder : `Enter ${field.label.toLowerCase()}`}
-                  className="input-field text-xs sm:text-sm w-full"
+                  className="input-field text-sm sm:text-base placeholder:text-sm sm:placeholder:text-base placeholder:text-slate-400 w-full"
                   onChange={e => handleInputChange(field.label, e.target.value)}
                 />
               )}
               {field.help_text !== undefined && (
-                <p className="text-xs text-slate-500">{field.help_text}</p>
+                <p className="text-sm text-slate-600 leading-relaxed whitespace-normal break-words">{field.help_text}</p>
               )}
             </div>
           ))
