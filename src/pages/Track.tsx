@@ -560,6 +560,8 @@ export function Track({
           <h2 className="text-3xl sm:text-4xl font-bold text-navy">My Applications & Orders</h2>
           <p className="text-slate-500 text-sm sm:text-base">Track the status of your submissions and product orders</p>
         </div>
+        {/* Records auto-refresh; manual Refresh / Export are admin-only tools */}
+        {isAdminUser(user) && (
         <div className="flex w-full sm:w-auto gap-2 sm:gap-3">
           {onRetryOrders && (
             <button
@@ -580,6 +582,7 @@ export function Track({
             Export Excel
           </button>
         </div>
+        )}
       </div>
 
       {/* Search and Filter Bar */}
@@ -972,8 +975,8 @@ export function Track({
         )}
       </div>
 
-      {/* Also allow authenticated user to track any guest order by ID */}
-      {guestTrackerCard}
+      {/* Guest Order-ID tracker is for logged-out/guest users; signed-in users see it only when opened via a tracking link */}
+      {Boolean(searchParams.get('orderId')) && guestTrackerCard}
 
       {/* Verification overlay while Razorpay payment is being confirmed */}
       {verifyingAppId && (
