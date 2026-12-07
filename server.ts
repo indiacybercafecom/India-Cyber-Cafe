@@ -10,6 +10,7 @@ import { syncAllPublicJson, syncDataType, initializePublicDataOnStartup } from "
 import { getMetadataForUrl, injectOpenGraphMetadata, isSocialCrawler } from "./src/server/shareMetadata.js";
 import { driveRouter } from "./src/server/driveRoutes.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
+import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
 import { getApps } from "firebase-admin/app";
@@ -812,6 +813,13 @@ async function startServer() {
   });
 
   // Sitemap and Robots.txt
+  // Optimised share-preview image (WhatsApp/Facebook thumbnails) - see src/server/ogImageService.ts
+  app.get(OG_IMAGE_PATH, (req, res) => {
+    handleOgImageRequest(req, res).catch(() => {
+      if (!res.headersSent) res.status(500).end();
+    });
+  });
+
   app.get("/robots.txt", (req, res) => {
     let baseUrl = process.env.APP_URL ? process.env.APP_URL.replace(/\/$/, "") : "";
     if (!baseUrl) {

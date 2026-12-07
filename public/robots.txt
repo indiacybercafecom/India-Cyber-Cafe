@@ -9,6 +9,7 @@ Allow: /data/
 Allow: /api/documents
 Allow: /api/document-categories
 Allow: /api/share-meta
+Allow: /api/og-image
 
 # Private user portals, admin dashboard, checkout & downloads
 Disallow: /admin

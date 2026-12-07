@@ -27,6 +27,7 @@ import {
   ICC_BUSINESS,
   buildLocalBusinessStructuredData,
 } from '../utils/seoContent.js';
+import { buildOgImageUrl, OG_IMAGE_PATH, OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT } from './ogImageService.js';
 
 export const DEFAULT_ICC_IMAGE = 'https://indiacybercafe.com/wp-content/uploads/2026/02/icc-logo-bgremoved.png';
 export const DEFAULT_ICC_TITLE = 'India Cyber Cafe - Digital Services, CSC & Online Form Portal';
@@ -45,6 +46,14 @@ export interface PageRenderResult {
     ogType: string;
     image: string;
   };
+}
+
+/** A usable share/OG image URL (absolute http(s) image, not a video), upgraded to https. */
+export function pickShareImage(raw: any): string | undefined {
+  const url = String(raw ?? '').trim();
+  if (!/^https?:\/\//i.test(url)) return undefined;
+  if (/\.(mp4|webm|mov|m3u8)(\?|$)/i.test(url)) return undefined;
+  return url.replace(/^http:\/\//i, 'https://');
 }
 
 export function escapeHtml(str: any): string {
@@ -245,7 +254,8 @@ export function renderUniversalPage(
         : cleanText(description)
     );
     const canonicalUrl = canonicalPath === '/' ? `${rootUrl}/` : `${rootUrl}${canonicalPath}`;
-    const safeImage = escapeHtml(options.image || DEFAULT_ICC_IMAGE);
+    // Page-specific share image goes through the optimiser (1200x630 JPEG) so WhatsApp shows it.
+    const safeImage = escapeHtml(options.image ? buildOgImageUrl(rootUrl, options.image) : DEFAULT_ICC_IMAGE);
     const robots = options.robots || (status === 200 ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, nofollow');
     const ogType = options.ogType || 'website';
 
@@ -733,6 +743,7 @@ export function renderUniversalPage(
           </div>
         `;
 
+        const subserviceImage = pickShareImage(subservice.image) || pickShareImage(service.icon);
         return buildResult(
           200,
           `${subservice.name} - ${service.name}`,
@@ -741,11 +752,13 @@ export function renderUniversalPage(
           bodyHtml,
           {
             ogType: 'article',
+            image: subserviceImage,
             structuredData: [{
               '@context': 'https://schema.org',
               '@type': 'Service',
               name: `${subservice.name} (${service.name})`,
               description: subserviceDescription,
+              ...(subserviceImage ? { image: subserviceImage } : {}),
               provider: {
                 '@type': 'LocalBusiness',
                 name: 'India Cyber Cafe',
@@ -845,6 +858,7 @@ export function renderUniversalPage(
         </div>
       `;
 
+      const serviceImage = pickShareImage(service.icon);
       return buildResult(
         200,
         `${service.name} Apply Online - Charges & Documents`,
@@ -853,11 +867,13 @@ export function renderUniversalPage(
         bodyHtml,
         {
           ogType: 'article',
+          image: serviceImage,
           structuredData: {
             '@context': 'https://schema.org',
             '@type': 'Service',
             name: service.name,
             description: service.description,
+            ...(serviceImage ? { image: serviceImage } : {}),
             provider: {
               '@type': 'LocalBusiness',
               name: 'India Cyber Cafe',
@@ -1128,6 +1144,7 @@ export function renderUniversalPage(
       bodyHtml,
       {
         robots: isCategoryFilter && filteredProducts.length === 0 ? 'noindex, follow' : undefined,
+        image: isCategoryFilter ? pickShareImage(filteredProducts[0]?.images?.[0]) : undefined,
         ogType: 'website',
         structuredData: {
           '@context': 'https://schema.org',
@@ -1162,7 +1179,7 @@ export function renderUniversalPage(
 
       const price = product.discountedPrice || product.price;
       const mrp = product.price;
-      const image = product.images && product.images[0] ? product.images[0] : DEFAULT_ICC_IMAGE;
+      const image = pickShareImage(product.images?.[0]) || DEFAULT_ICC_IMAGE;
 
       const bodyHtml = `
         <div class="space-y-8 max-w-5xl mx-auto">
@@ -2121,6 +2138,31 @@ export function injectSsrIntoTemplate(
   if (/<meta\s+property=["']og:type["'][^>]*>/i.test(modified)) {
     modified = modified.replace(/<meta\s+property=["']og:type["'][^>]*>/i, `<meta property="og:type" content="${metadata.ogType}" />`);
   }
+
+  // 5b. Share image (WhatsApp / Facebook / Telegram / X thumbnails) - page-specific image
+  const imageTags = [
+    `<meta property="og:image" content="${metadata.image}" />`,
+    `<meta property="og:image:secure_url" content="${metadata.image}" />`,
+    `<meta property="og:image:alt" content="${metadata.title}" />`,
+    `<meta name="twitter:image" content="${metadata.image}" />`,
+  ];
+  const isOptimisedImage = metadata.image.includes(`${OG_IMAGE_PATH}?`);
+  const imageType = isOptimisedImage
+    ? 'image/jpeg'
+    : /\.png(\?|$)/i.test(metadata.image)
+    ? 'image/png'
+    : /\.jpe?g(\?|$)/i.test(metadata.image)
+      ? 'image/jpeg'
+      : /\.webp(\?|$)/i.test(metadata.image)
+        ? 'image/webp'
+        : '';
+  if (imageType) imageTags.push(`<meta property="og:image:type" content="${imageType}" />`);
+  if (isOptimisedImage) {
+    imageTags.push(`<meta property="og:image:width" content="${OG_IMAGE_WIDTH}" />`);
+    imageTags.push(`<meta property="og:image:height" content="${OG_IMAGE_HEIGHT}" />`);
+  }
+  modified = modified.replace(/\s*<meta\s+(?:property|name)=["'](?:og:image(?::[a-z_]+)?|twitter:image(?::[a-z_]+)?)["'][^>]*>/gi, '');
+  modified = modified.replace('</head>', `    ${imageTags.join('\n    ')}\n  </head>`);
 
   // 6. Twitter tags
   if (/<meta\s+(?:property|name)=["']twitter:title["'][^>]*>/i.test(modified)) {
