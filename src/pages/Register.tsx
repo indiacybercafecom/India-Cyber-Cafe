@@ -144,7 +144,7 @@ export function Register({ user }: RegisterProps) {
 
   return (
     <>
-      <SEO
+      <SEO noindex
         title="Register - Create Account | India Cyber Cafe"
         description="Create your free account at India Cyber Cafe to apply for government services, track applications, and access our store. Secure registration with email or Google."
         url="https://b.indiacybercafe.com/register"

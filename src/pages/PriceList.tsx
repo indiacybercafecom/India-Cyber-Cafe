@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { SEO } from '../components/SEO';
 import { Product, ProductCategory, Service } from '../types';
+import { productUrlSlug } from '../utils/seoContent';
 
 interface PriceListProps {
   services: Service[];
@@ -52,7 +53,7 @@ export function PriceList({ services, products, categories }: PriceListProps) {
       price: product.discountedPrice || product.price,
       priceCurrency: 'INR',
       availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      url: `https://b.indiacybercafe.com/store/${product.category}/${product.id}`,
+      url: `https://b.indiacybercafe.com/store/${product.category}/${productUrlSlug(product)}`,
     })),
   ];
 
@@ -133,7 +134,7 @@ export function PriceList({ services, products, categories }: PriceListProps) {
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="hidden grid-cols-[1fr_10rem] border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 sm:grid"><span>Product</span><span className="text-right">Price</span></div>
           {visibleProducts.map(product => (
-            <button type="button" key={product.id} className="grid w-full grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 px-4 py-4 text-left transition-colors last:border-0 hover:bg-orange-50 sm:grid-cols-[1fr_10rem] sm:px-5" onClick={() => navigate(`/store/${product.category}/${product.id}`)}>
+            <button type="button" key={product.id} className="grid w-full grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 px-4 py-4 text-left transition-colors last:border-0 hover:bg-orange-50 sm:grid-cols-[1fr_10rem] sm:px-5" onClick={() => navigate(`/store/${product.category}/${productUrlSlug(product)}`)}>
               <span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy sm:text-base">{product.name}</span><span className="mt-1 block text-xs text-slate-500">{categoryName(product.category)}</span></span>
               <span className="text-right font-bold text-primary">{formatPrice(product.discountedPrice || product.price)}{product.discountedPrice && product.discountedPrice < product.price && <span className="block text-xs font-normal text-slate-400 line-through">{formatPrice(product.price)}</span>}</span>
             </button>

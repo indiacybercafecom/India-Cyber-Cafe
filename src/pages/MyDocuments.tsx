@@ -633,7 +633,7 @@ export function MyDocuments() {
   if (!authUser) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center p-4">
-        <SEO
+        <SEO noindex
           title="Sign In to Access My Documents - India Cyber Cafe"
           description="Access your personal Google Drive document manager. Sign in securely with your Google account."
         />
@@ -669,7 +669,7 @@ export function MyDocuments() {
 
     return (
       <div className="min-h-[80vh] flex items-center justify-center p-4">
-        <SEO
+        <SEO noindex
           title="Connect Google Drive - My Documents - India Cyber Cafe"
           description="Connect your personal Google Drive to securely manage your documents with India Cyber Cafe."
         />
@@ -762,7 +762,7 @@ export function MyDocuments() {
   // 4. Drive IS Connected -> Simplified Header Document Manager Dashboard
   return (
     <div className="space-y-4 pb-20" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
-      <SEO
+      <SEO noindex
         title="My Documents - India Cyber Cafe"
         description="Manage your personal documents, certificates, and ID proofs securely stored in your personal Google Drive."
       />

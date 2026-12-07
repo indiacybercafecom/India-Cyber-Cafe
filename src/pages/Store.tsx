@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { SelectDropdown } from '../components/SelectDropdown';
 import { Product, ProductCategory } from '../types';
@@ -9,6 +9,8 @@ import { ShareButton } from '../components/ShareButton';
 import { getProductShareData } from '../utils/shareUtils';
 import { useLoadingState } from '../hooks/useLoadingState';
 import { getFriendlyErrorMessage } from '../utils/errorHandler';
+import { buildStoreCategoryDescription, productUrlSlug } from '../utils/seoContent';
+import { NotFound } from './NotFound';
 
 interface StoreProps {
   products: Product[];
@@ -21,8 +23,23 @@ interface StoreProps {
 
 export function Store({ products, categories, isLoading = false, error = null, onRetry, onSelectProduct }: StoreProps) {
   const navigate = useNavigate();
+  const { categoryId: routeCategoryId } = useParams<{ categoryId?: string }>();
+  // /store/:categoryId is a real, indexable category page (e.g. /store/t-shirts)
+  const routeCategory = routeCategoryId
+    ? categories.find(cat => cat.id === routeCategoryId) ||
+      categories.find(cat => cat.id.toLowerCase() === routeCategoryId.toLowerCase())
+    : undefined;
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(routeCategory?.id || 'all');
+
+  useEffect(() => {
+    setSelectedCategory(routeCategory?.id || 'all');
+  }, [routeCategory?.id]);
+
+  const selectCategory = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    navigate(categoryId === 'all' ? '/store' : `/store/${categoryId}`);
+  };
   const [sortBy, setSortBy] = useState<'name' | 'price-low' | 'price-high' | 'newest'>('name');
   
   // Use loading state hook for smooth UX with minimum skeleton display duration
@@ -53,13 +70,22 @@ export function Store({ products, categories, isLoading = false, error = null, o
   }, [products, searchTerm, selectedCategory, sortBy]);
 
   const seoDescription = `Browse our collection of premium products. ${filteredProducts.length} products available. Fast delivery, custom printing support.`;
+  const categoryIntro = routeCategory
+    ? buildStoreCategoryDescription(routeCategory.name, routeCategory.description, filteredProducts.length)
+    : '';
+
+  // Unknown category slug: show the 404 page once data has loaded
+  if (routeCategoryId && !routeCategory && !isLoading && !displayLoading && categories.length > 0) {
+    return <NotFound />;
+  }
 
   return (
     <div className="space-y-6 sm:space-y-10">
       <SEO
-        title={`Online Store - Premium Products | India Cyber Cafe${searchTerm ? ` - Search: ${searchTerm}` : ''}`}
-        description={`${seoDescription} Shop premium products with custom printing support. ${products.length} products available with fast delivery across India.`}
-        url="https://b.indiacybercafe.com/store"
+        noindex={Boolean(routeCategory) && !displayLoading && !products.some(p => p.category === routeCategory?.id && p.inStock)}
+        title={routeCategory ? `Buy ${routeCategory.name} Online - ICC Store` : 'Online Store - PVC Smart Cards & Printing Products'}
+        description={routeCategory ? categoryIntro : 'Shop custom printed t-shirts, PVC smart cards, biometric devices, medical books and engineering notes PDFs at India Cyber Cafe Store.'}
+        url={routeCategory ? `https://b.indiacybercafe.com/store/${routeCategory.id}` : 'https://b.indiacybercafe.com/store'}
         keywords="shop online, custom products, digital products, printing services, india cyber cafe store"
         ogType="website"
         structuredData={{
@@ -76,7 +102,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
             "itemListElement": filteredProducts.slice(0, 10).map((product, index) => ({
               "@type": "ListItem",
               "position": index + 1,
-              "url": `https://b.indiacybercafe.com/store/${product.category}/${product.id}`,
+              "url": `https://b.indiacybercafe.com/store/${product.category}/${productUrlSlug(product)}`,
               "name": product.name
             }))
           }
@@ -85,8 +111,8 @@ export function Store({ products, categories, isLoading = false, error = null, o
 
       {/* Header */}
       <div className="text-center space-y-3 sm:space-y-4">
-        <h1 className="text-3xl sm:text-4xl font-bold text-navy">Our Store</h1>
-        <p className="text-sm sm:text-base text-slate-500">Quality products with fast delivery & custom printing support</p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-navy">{routeCategory ? routeCategory.name : 'Our Store'}</h1>
+        <p className="text-sm sm:text-base text-slate-500">{routeCategory ? categoryIntro : 'Quality products with fast delivery & custom printing support'}</p>
       </div>
 
       {/* Search Bar */}
@@ -107,7 +133,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
         <div className="flex-1 overflow-x-auto pb-2">
           <div className="flex gap-2 sm:gap-3 min-w-auto">
             <button
-              onClick={() => setSelectedCategory('all')}
+              onClick={() => selectCategory('all')}
               className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition-all ${
                 selectedCategory === 'all'
                   ? 'bg-primary text-white'
@@ -119,7 +145,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
             {categories.map(cat => (
               <button
                 key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => selectCategory(cat.id)}
                 className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition-all ${
                   selectedCategory === cat.id
                     ? 'bg-primary text-white'
@@ -223,7 +249,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
             <div
               key={product.id}
               className="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition-all"
-              onClick={() => navigate(`/store/${product.category}/${product.id}`)}
+              onClick={() => navigate(`/store/${product.category}/${productUrlSlug(product)}`)}
             >
               {/* Image Container */}
               <div className="relative aspect-square overflow-hidden bg-slate-100">

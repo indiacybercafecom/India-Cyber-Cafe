@@ -1001,7 +1001,7 @@ export function StoreCheckout({
         </div>
       )}
 
-      <SEO
+      <SEO noindex
         title={`Checkout - ${product.name} | Secure Payment - India Cyber Cafe`}
         description={`Secure checkout for ${product.name}. Total: ₹${total}. Fast delivery, custom printing, multiple payment options.`}
         url={`https://b.indiacybercafe.com/store/${categoryId}/${product.id}/checkout`}

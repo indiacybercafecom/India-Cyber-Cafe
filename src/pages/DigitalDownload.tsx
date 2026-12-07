@@ -89,7 +89,7 @@ export function DigitalDownload({ authUser, authLoading }: DigitalDownloadProps)
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4">
-      <SEO
+      <SEO noindex
         title="Secure Digital Download - India Cyber Cafe"
         description="Download your purchased digital product securely."
       />

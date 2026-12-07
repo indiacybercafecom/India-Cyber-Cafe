@@ -215,7 +215,7 @@ export function Pay() {
   if (isInvalidUrlParam) {
     return (
       <>
-        <SEO title="Invalid Payment Amount | India Cyber Cafe" description="Payment link error" />
+        <SEO noindex title="Invalid Payment Amount | India Cyber Cafe" description="Payment link error" />
         <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
           <div className="w-full rounded-3xl border border-red-100 bg-white p-7 sm:p-9 text-center shadow-xl shadow-red-900/5">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
@@ -247,7 +247,7 @@ export function Pay() {
   if (paymentState === 'success' && paymentResult) {
     return (
       <>
-        <SEO title="Payment Successful | India Cyber Cafe" description="Payment confirmation" />
+        <SEO noindex title="Payment Successful | India Cyber Cafe" description="Payment confirmation" />
         <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
           <div className="w-full rounded-3xl border border-emerald-100 bg-white p-7 sm:p-9 text-center shadow-xl shadow-emerald-900/5">
             <CheckCircle2 className="mx-auto mb-4 h-14 w-14 text-emerald-500" />
@@ -305,9 +305,11 @@ export function Pay() {
   // Unified Minimalist Payment View for both /pay and /pay?amount=...
   return (
     <>
-      <SEO 
-        title={activeParsedPaise !== null ? `Pay ${formattedAmount} | India Cyber Cafe` : 'Make a payment | India Cyber Cafe'} 
-        description="Make a secure payment to India Cyber Cafe" 
+      <SEO
+        noindex={activeParsedPaise !== null}
+        title={activeParsedPaise !== null ? `Pay ${formattedAmount} | India Cyber Cafe` : 'Pay Online - Secure UPI & Card Payment | India Cyber Cafe'}
+        description="Make a secure online payment to India Cyber Cafe for digital services, application fees and print orders using UPI, debit/credit cards and net banking."
+        url="https://b.indiacybercafe.com/pay"
       />
       <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
         <div className="w-full rounded-3xl border border-slate-100 bg-white p-7 sm:p-9 shadow-xl shadow-slate-200/50 text-center">

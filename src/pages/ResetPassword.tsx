@@ -123,7 +123,7 @@ export function ResetPassword() {
 
   return (
     <>
-      <SEO
+      <SEO noindex
         title="Set New Password - Account Recovery | India Cyber Cafe"
         description="Choose a secure new password for your India Cyber Cafe account."
         url="https://b.indiacybercafe.com/reset-password"

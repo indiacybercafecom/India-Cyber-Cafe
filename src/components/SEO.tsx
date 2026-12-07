@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { buildSeoTitle, buildSeoDescription } from '../utils/seoContent';
 
 const DEFAULT_IMAGE = "https://indiacybercafe.com/wp-content/uploads/2026/02/icc-logo-bgremoved.png";
 const DEFAULT_URL = "https://b.indiacybercafe.com";
@@ -12,7 +14,9 @@ interface SEOProps {
   type?: string;
   author?: string;
   ogType?: 'website' | 'article' | 'product';
-  structuredData?: Record<string, any>;
+  structuredData?: Record<string, any> | Record<string, any>[];
+  /** Set for private/utility pages (login, checkout, dashboards) that must not be indexed. */
+  noindex?: boolean;
 }
 
 export function SEO({ 
@@ -24,31 +28,79 @@ export function SEO({
   type = "website",
   author = "India Cyber Cafe",
   ogType = "website",
-  structuredData
+  structuredData,
+  noindex = false
 }: SEOProps) {
-  const siteTitle = title.includes("India Cyber Cafe") ? title : `${title} | India Cyber Cafe`;
-  
+  const siteTitle = buildSeoTitle(title);
+  const metaDescription = buildSeoDescription(
+    description,
+    'Apply online for government services, CSC forms and documents with India Cyber Cafe - fast, secure and reliable'
+  );
+  const robotsContent = noindex
+    ? 'noindex, follow'
+    : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
   // Resolve fallback and ensure HTTPS URLs
   const rawImage = (image && image.startsWith('http') && !image.toLowerCase().endsWith('.mp4')) ? image : DEFAULT_IMAGE;
   const secureImageUrl = rawImage.startsWith('http://') ? rawImage.replace('http://', 'https://') : rawImage;
 
   const currentUrl = url || (typeof window !== 'undefined' ? window.location.href : DEFAULT_URL);
-  const secureUrl = currentUrl.startsWith('http://') ? currentUrl.replace('http://', 'https://') : currentUrl;
+  const secureUrl = normalizeCanonicalUrl(currentUrl);
+
+  // The server injects static <title>/<meta>/<link rel="canonical"> tags into index.html.
+  // Helmet adds its own (data-rh) copies, so remove the static duplicates once this page's
+  // SEO tags are mounted. Otherwise the rendered DOM carries two descriptions/canonicals.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const selectors = [
+      'meta[name="description"]',
+      'meta[name="keywords"]',
+      'meta[name="robots"]',
+      'meta[name="author"]',
+      'link[rel="canonical"]',
+      'meta[property="og:type"]',
+      'meta[property="og:title"]',
+      'meta[property="og:description"]',
+      'meta[property="og:url"]',
+      'meta[property="og:image"]',
+      'meta[property="og:site_name"]',
+      'meta[property="og:image:width"]',
+      'meta[property="og:image:height"]',
+      'meta[name="twitter:card"]',
+      'meta[property="twitter:card"]',
+      'meta[name="twitter:title"]',
+      'meta[property="twitter:title"]',
+      'meta[name="twitter:description"]',
+      'meta[property="twitter:description"]',
+      'meta[name="twitter:image"]',
+      'meta[property="twitter:image"]',
+      'script[type="application/ld+json"]',
+    ];
+    selectors.forEach(selector => {
+      document.head.querySelectorAll(`${selector}:not([data-rh])`).forEach(node => node.remove());
+    });
+  }, [secureUrl, siteTitle]);
+
+  const structuredDataList = Array.isArray(structuredData)
+    ? structuredData.filter(Boolean)
+    : structuredData
+      ? [structuredData]
+      : [];
 
   return (
     <Helmet>
       {/* Standard metadata tags */}
       <title>{siteTitle}</title>
-      <meta name='description' content={description} />
+      <meta name='description' content={metaDescription} />
       <meta name='keywords' content={keywords} />
       <meta name='author' content={author} />
       <meta name='language' content='English' />
-      <meta name='robots' content='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' />
+      <meta name='robots' content={robotsContent} />
 
       {/* Open Graph / Facebook */}
       <meta property="og:type" content={ogType} />
       <meta property="og:title" content={siteTitle} />
-      <meta property="og:description" content={description} />
+      <meta property="og:description" content={metaDescription} />
       <meta property="og:image" content={secureImageUrl} />
       <meta property="og:image:secure_url" content={secureImageUrl} />
       <meta property="og:image:alt" content={siteTitle} />
@@ -60,7 +112,7 @@ export function SEO({
       {/* Twitter */}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={siteTitle} />
-      <meta name="twitter:description" content={description} />
+      <meta name="twitter:description" content={metaDescription} />
       <meta name="twitter:image" content={secureImageUrl} />
       <meta name="twitter:image:alt" content={siteTitle} />
       <meta name="twitter:creator" content="@indiacybercafe" />
@@ -77,11 +129,24 @@ export function SEO({
       <meta name="theme-color" content="#FF9933" />
 
       {/* Structured Data */}
-      {structuredData && (
-        <script type="application/ld+json">
-          {JSON.stringify(structuredData)}
+      {structuredDataList.map((item, index) => (
+        <script key={`ld-${index}`} type="application/ld+json">
+          {JSON.stringify(item)}
         </script>
-      )}
+      ))}
     </Helmet>
   );
+}
+
+/** Canonical URL: https, production host, no query string, hash or trailing slash. */
+function normalizeCanonicalUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl, DEFAULT_URL);
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(parsed.host);
+    const origin = isLocalHost ? parsed.origin : DEFAULT_URL;
+    const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
+    return `${origin}${pathname === '/' ? '/' : pathname}`;
+  } catch {
+    return DEFAULT_URL;
+  }
 }

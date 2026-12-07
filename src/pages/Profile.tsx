@@ -137,7 +137,7 @@ export function Profile({ user }: ProfileProps) {
 
   return (
     <>
-      <SEO
+      <SEO noindex
         title="My Profile - Account Settings | India Cyber Cafe"
         description="Manage your India Cyber Cafe profile, update personal information, change password, and update delivery address."
         url="https://b.indiacybercafe.com/profile"

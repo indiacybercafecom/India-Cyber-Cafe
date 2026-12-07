@@ -13,6 +13,20 @@ import {
   ServiceItem,
   ProductItem,
 } from './publicDataService.js';
+import {
+  buildSeoTitle,
+  buildSeoDescription,
+  buildSubserviceDescription,
+  buildSubserviceFaqs,
+  buildFaqStructuredData,
+  buildDocumentDescription,
+  buildFormsCategoryDescription,
+  buildStoreCategoryDescription,
+  productUrlSlug,
+  truncateAtWord,
+  ICC_BUSINESS,
+  buildLocalBusinessStructuredData,
+} from '../utils/seoContent.js';
 
 export const DEFAULT_ICC_IMAGE = 'https://indiacybercafe.com/wp-content/uploads/2026/02/icc-logo-bgremoved.png';
 export const DEFAULT_ICC_TITLE = 'India Cyber Cafe - Digital Services, CSC & Online Form Portal';
@@ -224,8 +238,12 @@ export function renderUniversalPage(
       omitInitialData?: boolean;
     } = {}
   ): PageRenderResult => {
-    const safeTitle = escapeHtml(title.includes('India Cyber Cafe') ? title : `${title} | India Cyber Cafe`);
-    const safeDesc = escapeHtml(cleanText(description));
+    const safeTitle = escapeHtml(buildSeoTitle(title));
+    const safeDesc = escapeHtml(
+      status === 200
+        ? buildSeoDescription(description, 'Apply online for government services, CSC forms and documents with India Cyber Cafe - fast, secure and reliable')
+        : cleanText(description)
+    );
     const canonicalUrl = canonicalPath === '/' ? `${rootUrl}/` : `${rootUrl}${canonicalPath}`;
     const safeImage = escapeHtml(options.image || DEFAULT_ICC_IMAGE);
     const robots = options.robots || (status === 200 ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, nofollow');
@@ -304,7 +322,7 @@ export function renderUniversalPage(
     const productsGridHtml = popularProducts
       .map(
         p => `
-        <a href="/store/${escapeHtml(p.category)}/${escapeHtml(p.id)}" class="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition-all block">
+        <a href="/store/${escapeHtml(p.category)}/${escapeHtml(productUrlSlug(p))}" class="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition-all block">
           <div class="relative aspect-square overflow-hidden bg-slate-100">
             ${
               p.images && p.images[0]
@@ -498,6 +516,10 @@ export function renderUniversalPage(
                 availableLanguage: ['en', 'hi'],
               },
             },
+            (() => {
+              const { '@context': _ctx, ...localBusiness } = buildLocalBusinessStructuredData();
+              return localBusiness;
+            })(),
           ],
         },
       }
@@ -614,7 +636,31 @@ export function renderUniversalPage(
         const chargeText = subservice.charge !== undefined ? `₹${subservice.charge}` : 'Market Rate';
         const origChargeText = subservice.originalCharge ? `₹${subservice.originalCharge}` : '';
 
-        const fieldsList = (subservice.fields || service.fields || [])
+        const sourceFields: any[] = Array.isArray(subservice.fields) && subservice.fields.length > 0
+          ? subservice.fields
+          : (Array.isArray(service.fields) ? service.fields : []);
+        const subserviceFaqs = buildSubserviceFaqs({
+          serviceName: service.name,
+          subserviceName: subservice.name,
+          charge: subservice.charge,
+          requiredFields: sourceFields.map((f: any) => f?.label || f?.name || ''),
+        });
+        const subserviceDescription = buildSubserviceDescription({
+          serviceName: service.name,
+          subserviceName: subservice.name,
+          charge: subservice.charge,
+        });
+        const faqHtml = subserviceFaqs
+          .map(
+            faq => `
+            <details class="py-3 border-b border-slate-100">
+              <summary class="cursor-pointer text-sm sm:text-base font-semibold text-navy">${escapeHtml(faq.question)}</summary>
+              <p class="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">${escapeHtml(faq.answer)}</p>
+            </details>`
+          )
+          .join('');
+
+        const fieldsList = sourceFields
           .map(f => `<li class="flex items-center gap-2"><span class="text-primary font-bold">✓</span> ${escapeHtml(f.label || f.name)} ${f.required ? '<span class="text-rose-500">*</span>' : ''}</li>`)
           .join('');
 
@@ -679,22 +725,27 @@ export function renderUniversalPage(
                 </a>
               </div>
             </article>
+            <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm" aria-labelledby="subservice-faq-heading">
+              <h2 id="subservice-faq-heading" class="text-lg sm:text-xl font-bold text-navy mb-1">${escapeHtml(subservice.name)}: FAQs</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mb-4">अक्सर पूछे जाने वाले सवाल</p>
+              ${faqHtml}
+            </section>
           </div>
         `;
 
         return buildResult(
           200,
-          `${subservice.name} - ${service.name} | India Cyber Cafe`,
-          `Apply online for ${subservice.name} under ${service.name} at India Cyber Cafe. Service charge: ${chargeText}. Fast processing and verified submission.`,
+          `${subservice.name} - ${service.name}`,
+          subserviceDescription,
           canonical,
           bodyHtml,
           {
             ogType: 'article',
-            structuredData: {
+            structuredData: [{
               '@context': 'https://schema.org',
               '@type': 'Service',
               name: `${subservice.name} (${service.name})`,
-              description: `Apply online for ${subservice.name} under ${service.name} at India Cyber Cafe.`,
+              description: subserviceDescription,
               provider: {
                 '@type': 'LocalBusiness',
                 name: 'India Cyber Cafe',
@@ -706,7 +757,7 @@ export function renderUniversalPage(
                 priceCurrency: 'INR',
                 url: `${rootUrl}${canonical}`,
               },
-            },
+            }, buildFaqStructuredData(subserviceFaqs)],
           }
         );
       }
@@ -796,7 +847,7 @@ export function renderUniversalPage(
 
       return buildResult(
         200,
-        `${service.name} - Online Application & Guidelines`,
+        `${service.name} Apply Online - Charges & Documents`,
         `Apply online for ${service.name} at India Cyber Cafe. ${cleanText(service.description, 140)} ${(service.subservices || []).length} sub-services available.`,
         canonical,
         bodyHtml,
@@ -853,7 +904,7 @@ export function renderUniversalPage(
         p => `
         <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
           <td class="py-3 px-4 text-xs sm:text-sm font-semibold text-navy">
-            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(p.id)}" class="hover:text-primary">${escapeHtml(p.name)}</a>
+            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(productUrlSlug(p))}" class="hover:text-primary">${escapeHtml(p.name)}</a>
           </td>
           <td class="py-3 px-4 text-xs sm:text-sm text-slate-500 capitalize">
             ${escapeHtml(p.category.replace(/-/g, ' '))}
@@ -865,7 +916,7 @@ export function renderUniversalPage(
             ${p.discountedPrice && p.price > p.discountedPrice ? `₹${p.price}` : '—'}
           </td>
           <td class="py-3 px-4 text-xs sm:text-sm text-right">
-            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(p.id)}" class="text-xs font-bold text-primary hover:underline">View →</a>
+            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(productUrlSlug(p))}" class="text-xs font-bold text-primary hover:underline">View →</a>
           </td>
         </tr>
       `
@@ -951,7 +1002,7 @@ export function renderUniversalPage(
               name: p.name,
               price: p.discountedPrice || p.price,
               priceCurrency: 'INR',
-              url: `${rootUrl}/store/${p.category}/${p.id}`,
+              url: `${rootUrl}/store/${p.category}/${productUrlSlug(p)}`,
             })),
           ],
         },
@@ -1019,7 +1070,7 @@ export function renderUniversalPage(
             </div>
             <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">${escapeHtml(p.category.replace(/-/g, ' '))}</span>
             <h2 class="text-sm sm:text-base font-bold text-navy mb-1 line-clamp-2">
-              <a href="/store/${escapeHtml(p.category)}/${escapeHtml(p.id)}" class="hover:text-primary transition-colors">${escapeHtml(p.name)}</a>
+              <a href="/store/${escapeHtml(p.category)}/${escapeHtml(productUrlSlug(p))}" class="hover:text-primary transition-colors">${escapeHtml(p.name)}</a>
             </h2>
             <p class="text-xs text-slate-500 line-clamp-2 mb-3">${escapeHtml(cleanText(p.shortDescription, 90))}</p>
           </div>
@@ -1028,7 +1079,7 @@ export function renderUniversalPage(
               <span class="text-base font-extrabold text-navy">₹${p.discountedPrice || p.price}</span>
               ${p.discountedPrice && p.price > p.discountedPrice ? `<span class="text-xs text-slate-400 line-through ml-1.5">₹${p.price}</span>` : ''}
             </div>
-            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(p.id)}" class="text-xs font-bold text-primary hover:underline">View Product →</a>
+            <a href="/store/${escapeHtml(p.category)}/${escapeHtml(productUrlSlug(p))}" class="text-xs font-bold text-primary hover:underline">View Product →</a>
           </div>
         </article>
       `
@@ -1048,7 +1099,7 @@ export function renderUniversalPage(
             ${isCategoryFilter ? escapeHtml(category!.name) : 'Online Store — PVC Cards &amp; Supplies'}
           </h1>
           <p class="text-xs sm:text-sm text-slate-500">
-            ${isCategoryFilter ? escapeHtml(category!.description || '') : 'Custom printed PVC cards, identity stationery, reference books, and digital guides.'}
+            ${isCategoryFilter ? escapeHtml(buildStoreCategoryDescription(category!.name, category!.description, filteredProducts.length)) : 'Custom printed PVC cards, identity stationery, reference books, and digital guides.'}
           </p>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2">
@@ -1069,13 +1120,14 @@ export function renderUniversalPage(
 
     return buildResult(
       200,
-      isCategoryFilter ? `${category!.name} - Online Store` : 'Online Store - PVC Smart Cards & Printing Products',
+      isCategoryFilter ? `Buy ${category!.name} Online - ICC Store` : 'Online Store - PVC Smart Cards & Printing Products',
       isCategoryFilter
-        ? `Shop ${category!.name} online at India Cyber Cafe. ${cleanText(category!.description, 130)}`
-        : `Shop custom printed t-shirts, PVC smart cards, medical reference books, and digital guides at India Cyber Cafe.`,
+        ? buildStoreCategoryDescription(category!.name, category!.description, filteredProducts.length)
+        : `Shop custom printed t-shirts, PVC smart cards, biometric devices, medical books and engineering notes PDFs at India Cyber Cafe Store.`,
       isCategoryFilter ? `/store/${category!.id}` : '/store',
       bodyHtml,
       {
+        robots: isCategoryFilter && filteredProducts.length === 0 ? 'noindex, follow' : undefined,
         ogType: 'website',
         structuredData: {
           '@context': 'https://schema.org',
@@ -1086,7 +1138,7 @@ export function renderUniversalPage(
             name: p.name,
             price: p.discountedPrice || p.price,
             priceCurrency: 'INR',
-            url: `${rootUrl}/store/${p.category}/${p.id}`,
+            url: `${rootUrl}/store/${p.category}/${productUrlSlug(p)}`,
           })),
         },
       }
@@ -1100,7 +1152,7 @@ export function renderUniversalPage(
     const product = findProduct(productId, appRoot) || findProduct(categoryId, appRoot);
 
     if (product) {
-      const canonical = `/store/${product.category}/${product.id}`;
+      const canonical = `/store/${product.category}/${productUrlSlug(product)}`;
       const breadcrumbs = [
         { label: 'Home', href: '/' },
         { label: 'Store', href: '/store' },
@@ -1162,8 +1214,14 @@ export function renderUniversalPage(
 
       return buildResult(
         200,
-        `${product.seoTitle || product.name} | India Cyber Cafe Store`,
-        cleanText(product.shortDescription || product.seoDescription || product.name) + ` | Price: ₹${price}`,
+        product.seoTitle && String(product.seoTitle).trim().length >= 60
+          ? truncateAtWord(product.seoTitle, 57)
+          : (product.seoTitle || product.name),
+        buildSeoDescription(
+          product.seoDescription || product.shortDescription || product.name,
+          `Price ₹${price} at India Cyber Cafe Store`,
+          'Secure UPI/card payment and fast delivery across India'
+        ),
         canonical,
         bodyHtml,
         {
@@ -1235,8 +1293,8 @@ export function renderUniversalPage(
 
       return buildResult(
         200,
-        `${doc.name} - Free PDF Download & Guidelines | India Cyber Cafe`,
-        `Download official ${doc.name} PDF format for free at India Cyber Cafe. ${cleanText(doc.description, 130)}`,
+        `${doc.name} PDF Free Download`,
+        buildDocumentDescription(doc.name, doc.category, doc.description),
         canonical,
         bodyHtml,
         {
@@ -1293,9 +1351,11 @@ export function renderUniversalPage(
       <div class="space-y-8">
         ${renderBreadcrumbs(breadcrumbs)}
         <div class="text-center max-w-2xl mx-auto space-y-2">
-          <h1 class="text-3xl sm:text-4xl font-extrabold text-navy">Government Forms &amp; PDF Downloads</h1>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-navy">${isCategoryFilter ? `${escapeHtml(category!.name)} - PDF Forms &amp; Documents` : 'Government Forms &amp; PDF Downloads'}</h1>
           <p class="text-xs sm:text-sm text-slate-500">
-            Free download official application forms, certificates, PYQ papers, and guidelines in PDF format.
+            ${isCategoryFilter
+              ? `Free download of ${filteredDocs.length} ${escapeHtml(category!.name)} PDF forms, formats and documents. Preview online or print at our centre.`
+              : 'Free download official application forms, certificates, PYQ papers, and guidelines in PDF format.'}
           </p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1306,9 +1366,9 @@ export function renderUniversalPage(
 
       return buildResult(
         200,
-        isCategoryFilter ? `${category!.name} - Forms & PDF Downloads | India Cyber Cafe` : 'Government Forms & PDF Downloads | India Cyber Cafe',
+        isCategoryFilter ? `${category!.name} PDF Forms Download` : 'Government Forms & PDF Downloads | India Cyber Cafe',
         isCategoryFilter
-          ? `Download official ${category!.name} application forms, formats and documents in PDF for free at India Cyber Cafe.`
+          ? buildFormsCategoryDescription(category!.name, filteredDocs.length)
           : 'Free download official PDF application forms for government services, caste certificates, income certificates, and guidelines at India Cyber Cafe.',
         isCategoryFilter ? `/forms-documents/${slugify(category!.name)}` : '/forms-documents',
         bodyHtml,
@@ -1378,8 +1438,8 @@ export function renderUniversalPage(
 
       return buildResult(
         200,
-        `${doc.name} - Official PDF Download & Guidelines | India Cyber Cafe`,
-        `Download official ${doc.name} PDF format for free at India Cyber Cafe. ${cleanText(doc.description, 130)}`,
+        `${doc.name} PDF Free Download`,
+        buildDocumentDescription(doc.name, doc.category, doc.description),
         canonical,
         bodyHtml,
         {
@@ -1461,7 +1521,7 @@ export function renderUniversalPage(
           <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs sm:text-sm text-slate-600">
             <section class="space-y-4">
               <h2 class="text-lg font-bold text-navy">Head Office &amp; Physical Center</h2>
-              <p>📍 <strong>Address:</strong> Main Road, Singrauli, Madhya Pradesh 486889, India</p>
+              <p>📍 <strong>Address:</strong> ${escapeHtml(ICC_BUSINESS.displayAddress)}</p>
               <p>📞 <strong>Phone / WhatsApp:</strong> +91 9203251821</p>
               <p>✉️ <strong>General Email:</strong> icc@indiacybercafe.com</p>
               <p>🕒 <strong>Working Hours:</strong> Monday – Saturday: 09:00 AM – 08:00 PM (IST)</p>
@@ -1583,7 +1643,9 @@ export function renderUniversalPage(
     return buildResult(
       200,
       `${isTrack ? 'Track Request' : 'Privacy Request'} - Grievance Redressal | India Cyber Cafe`,
-      'Submit and track data privacy requests or consumer grievances with India Cyber Cafe Grievance Officer.',
+      isTrack
+        ? 'Track the status of your data privacy request or consumer grievance with India Cyber Cafe using your request ID and registered email or mobile number.'
+        : 'Submit and track data privacy requests or consumer grievances with India Cyber Cafe Grievance Officer.',
       cleanPath,
       bodyHtml,
       {
@@ -1779,14 +1841,14 @@ export function renderUniversalPage(
               <div class="p-4 rounded-2xl border border-slate-100 hover:border-orange hover:shadow-xs transition-all flex flex-col justify-between">
                 <div>
                   <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${escapeHtml(p.category || 'General')}</span>
-                  <a href="/store/${p.category}/${p.id}" class="block text-sm font-bold text-navy hover:text-orange transition-colors mt-0.5">
+                  <a href="/store/${p.category}/${productUrlSlug(p)}" class="block text-sm font-bold text-navy hover:text-orange transition-colors mt-0.5">
                     ${escapeHtml(p.name)}
                   </a>
                   ${p.shortDescription ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(cleanText(p.shortDescription))}</p>` : ''}
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span class="font-bold text-navy">₹${p.price}</span>
-                  <a href="/store/${p.category}/${p.id}" class="text-orange font-semibold hover:underline">View Product →</a>
+                  <a href="/store/${p.category}/${productUrlSlug(p)}" class="text-orange font-semibold hover:underline">View Product →</a>
                 </div>
               </div>
             `).join('')}

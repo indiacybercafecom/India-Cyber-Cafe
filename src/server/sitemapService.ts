@@ -72,49 +72,35 @@ ${entries.join('\n')}
 
 export function generateRobotsTxt(baseUrl: string = 'https://b.indiacybercafe.com'): string {
   const root = baseUrl.replace(/\/+$/, '');
+  // NOTE: One group for every crawler. A separate "User-agent: Googlebot" group would make
+  // Googlebot ignore every rule in the "*" group (robots.txt groups do not merge).
   return `# Robots.txt for India Cyber Cafe (Production)
-# Comprehensive Crawling & Indexing Policy
+# One rule group applies to all crawlers (Googlebot, Bingbot, etc.)
 
 User-agent: *
-# Allow crawling of all public routes
 Allow: /
-Allow: /services
-Allow: /services/
-Allow: /price-list
-Allow: /store
-Allow: /store/
-Allow: /forms-documents
-Allow: /forms-documents/
-Allow: /about
-Allow: /contact
-Allow: /pay
-Allow: /legal/
 
-# Disallow private user portals, admin dashboard & payment checkouts
+# Public data & lookup APIs the pages need to render (allow before the /api/ block)
+Allow: /data/
+Allow: /api/documents
+Allow: /api/document-categories
+Allow: /api/share-meta
+
+# Private user portals, admin dashboard, checkout & downloads
 Disallow: /admin
-Disallow: /admin/
 Disallow: /operator
-Disallow: /operator/
 Disallow: /profile
-Disallow: /track
+Disallow: /track$
 Disallow: /track/
+Disallow: /track-order
 Disallow: /my-documents
-Disallow: /my-documents/
-Disallow: /store/*/*/checkout
+Disallow: /store/*/checkout
 Disallow: /store/order-confirmation
+Disallow: /store/download/
 Disallow: /api/
+Disallow: /*?embed=
+Disallow: /*&embed=
 Disallow: /*.env
-Disallow: /*.json$
-
-# Googlebot specific
-User-agent: Googlebot
-Allow: /
-Crawl-delay: 0
-
-# Bingbot specific
-User-agent: Bingbot
-Allow: /
-Crawl-delay: 1
 
 # XML Sitemap
 Sitemap: ${root}/sitemap.xml

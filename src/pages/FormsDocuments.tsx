@@ -11,6 +11,7 @@ import { generateSlug } from '../utils/slugGenerator';
 import { findDocumentBySlug, deduplicateDocuments } from '../utils/documentDeduplication';
 import { FormDocument } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorHandler';
+import { buildDocumentDescription, buildFormsCategoryDescription } from '../utils/seoContent';
 
 interface FormsDocumentsProps {
   categorySlug?: string;
@@ -144,10 +145,14 @@ export function FormsDocuments({ categorySlug }: FormsDocumentsProps) {
   return (
     <div className="space-y-8 sm:space-y-10">
       <SEO
-        title="Forms & Documents - India Cyber Cafe"
-        description="Browse, preview, and download official government forms, applications, and documents directly from India Cyber Cafe."
-        url="https://b.indiacybercafe.com/forms-documents"
-        keywords="forms, documents, government applications, pdf download, MP online forms"
+        title={selectedCategoryName ? `${selectedCategoryName} PDF Forms Download` : 'Government Forms & PDF Downloads | India Cyber Cafe'}
+        description={selectedCategoryName
+          ? buildFormsCategoryDescription(selectedCategoryName, filteredDocuments.length)
+          : 'Free download official PDF application forms for government services, caste certificates, income certificates, and guidelines at India Cyber Cafe.'}
+        url={selectedCategoryName && activeCategorySlug
+          ? `https://b.indiacybercafe.com/forms-documents/${activeCategorySlug}`
+          : 'https://b.indiacybercafe.com/forms-documents'}
+        keywords={`${selectedCategoryName ? `${selectedCategoryName}, ` : ''}forms, documents, government applications, pdf download, MP online forms`}
       />
 
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -182,7 +187,7 @@ export function FormsDocuments({ categorySlug }: FormsDocumentsProps) {
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">Browse Catalogue</p>
             <h1 className="text-2xl font-bold text-navy sm:text-3xl">
-              {selectedCategory === 'All' ? 'Forms & Documents' : selectedCategory}
+              {selectedCategory === 'All' ? 'Government Forms & PDF Downloads' : `${selectedCategory} - PDF Forms & Documents`}
             </h1>
           </div>
           <p className="text-xs font-semibold text-slate-500 sm:text-sm">
@@ -393,8 +398,8 @@ export function FormsDocumentDetail() {
   return (
     <>
       <SEO
-        title={`${documentTitle} - ${category?.name || 'Forms & Documents'} | India Cyber Cafe`}
-        description={document?.description || `Download and preview ${documentTitle} from India Cyber Cafe.`}
+        title={`${documentTitle} PDF Free Download`}
+        description={buildDocumentDescription(documentTitle, category?.name || document?.category, document?.description)}
         url={`https://b.indiacybercafe.com/forms-documents/${categorySlug || 'doc'}/${targetPdfSlug}`}
         keywords={`${documentTitle}, PDF, ${category?.name || 'forms and documents'}`}
       />

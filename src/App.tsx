@@ -540,6 +540,19 @@ function AppContent() {
               }
             />
             <Route path="/store/order-confirmation" element={<OrderConfirmation />} />
+            {/* Store category pages (SEO landing pages, e.g. /store/t-shirts) */}
+            <Route
+              path="/store/:categoryId"
+              element={
+                <Store
+                  products={products}
+                  categories={productCategories}
+                  isLoading={productsLoading}
+                  error={productsError}
+                  onRetry={retryProducts}
+                />
+              }
+            />
             <Route
               path="/store/download/:token"
               element={
@@ -862,7 +875,12 @@ function AppContent() {
 
 // Component to handle StoreProduct route with proper review loading
 function StoreProductRoute({ products, user, authLoading, isLoading, error, onRetry }: { products: any[]; user: UserProfile | null; authLoading: boolean; isLoading: boolean; error: Error | null; onRetry: () => void }) {
-  const { productId } = useParams<{ productId: string }>();
+  const { productId: routeProductId } = useParams<{ productId: string }>();
+  // Resolve SEO permalinks (e.g. /store/t-shirts/mens-t-shirts) to the real product id for reviews.
+  const productId =
+    products.find(p => p.id === routeProductId)?.id ||
+    products.find(p => Boolean(p.permalink) && p.permalink === routeProductId)?.id ||
+    routeProductId;
   const { productReviews, addProductReview } = useProductReviews(productId);
 
   return (

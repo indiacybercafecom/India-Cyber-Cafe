@@ -112,7 +112,7 @@ export function OrderConfirmation() {
 
   return (
     <div className="space-y-8">
-      <SEO
+      <SEO noindex
         title="Order Confirmation - India Cyber Cafe"
         description="Your order has been placed successfully"
       />

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { SEO } from '../components/SEO';
 import { IconRenderer } from '../components/Icons';
 import { Service, Product, ProductCategory, FormDocument } from '../types';
+import { productUrlSlug } from '../utils/seoContent';
 
 interface SitemapProps {
   services: Service[];
@@ -224,14 +225,14 @@ export function Sitemap({ services = [], products = [], categories = [], documen
             <div key={p.id} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:shadow-xs transition-all flex flex-col justify-between">
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{p.category || 'General'}</span>
-                <Link to={`/store/${p.category}/${p.id}`} className="block text-sm font-bold text-[#07166b] hover:text-primary transition-colors mt-0.5">
+                <Link to={`/store/${p.category}/${productUrlSlug(p)}`} className="block text-sm font-bold text-[#07166b] hover:text-primary transition-colors mt-0.5">
                   {p.name}
                 </Link>
                 {p.shortDescription && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{p.shortDescription}</p>}
               </div>
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="font-bold text-[#07166b]">₹{p.price}</span>
-                <Link to={`/store/${p.category}/${p.id}`} className="text-primary font-semibold hover:underline">View Product →</Link>
+                <Link to={`/store/${p.category}/${productUrlSlug(p)}`} className="text-primary font-semibold hover:underline">View Product →</Link>
               </div>
             </div>
           ))}

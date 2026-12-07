@@ -104,7 +104,7 @@ export function Login({ authUser, authLoading }: LoginProps) {
 
   return (
     <>
-      <SEO
+      <SEO noindex
         title="Login - Sign In to Your Account | India Cyber Cafe"
         description="Login to your India Cyber Cafe account to track applications, manage orders, and access digital services. Secure login with email, mobile, or Google."
         url="https://b.indiacybercafe.com/login"

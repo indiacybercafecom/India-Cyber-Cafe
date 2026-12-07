@@ -86,7 +86,7 @@ export function ForgotPassword() {
 
   return (
     <>
-      <SEO
+      <SEO noindex
         title="Forgot Password? - Account Recovery | India Cyber Cafe"
         description="Enter your registered email address or Indian mobile number (+91 or 10-digit) to recover your India Cyber Cafe account securely."
         url="https://b.indiacybercafe.com/forgot-password"

@@ -51,7 +51,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
   return (
     <div className="space-y-8 sm:space-y-12">
       <SEO 
-        title={`${service.name || 'Service'} - Government Services Apply Online`}
+        title={`${service.name || 'Service'} Apply Online - Charges & Documents`}
         description={`${service.description || 'Comprehensive service'} at India Cyber Cafe. ${service.subservices?.length || 0} sub-services available. Fastest processing, secure & reliable.`}
         keywords={`${service.name || 'Service'}, ${(service.subservices || []).map(ss => ss.name).join(', ')}, Apply Online, Digital India, Government Service`}
         url={typeof window !== 'undefined' ? window.location.href : `https://b.indiacybercafe.com/services/${service.id}`}

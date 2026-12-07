@@ -24,7 +24,7 @@ export function Services({ services }: ServicesProps) {
   return (
     <div className="space-y-6 sm:space-y-10">
       <SEO 
-        title="All Services - Digital Applications & Government Documents"
+        title="All Digital Services & CSC Online Applications"
         description={`Browse ${services.length} digital services. Apply for government documents, online forms, pan, aadhaar, passport and more at India Cyber Cafe.`}
         url="https://b.indiacybercafe.com/services"
         keywords="Digital Services, Government Documents, Online Application, Pan Card, Aadhaar, Passport, CSC Services"

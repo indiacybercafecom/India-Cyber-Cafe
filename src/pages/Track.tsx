@@ -513,7 +513,7 @@ export function Track({
   if (guestOnly || !user) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <SEO
+        <SEO noindex
           title="Track Guest Order - India Cyber Cafe"
           description="Track your India Cyber Cafe store product order using your Order ID and email, phone number, or tracking token."
           url="https://b.indiacybercafe.com/track-order"
@@ -547,7 +547,7 @@ export function Track({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <SEO
+      <SEO noindex
         title="Track Applications & Orders - India Cyber Cafe"
         description="Track the status of your government service applications and product orders in real-time. Monitor your submissions with instant updates."
         url="https://b.indiacybercafe.com/track"

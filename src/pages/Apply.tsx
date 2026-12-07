@@ -30,6 +30,7 @@ import { sanitizeFormData } from '../utils/sanitizer';
 import { ApplySkeleton } from '../components/Skeleton';
 import { loadDraft, saveDraftData, saveDraftFiles, clearDraft, purgeExpiredDrafts } from '../utils/applyDraftStore';
 import { getFriendlyErrorMessage } from '../utils/errorHandler';
+import { buildSubserviceDescription, buildSubserviceFaqs, buildFaqStructuredData } from '../utils/seoContent';
 import {
   type ApplicationPaymentMethod,
   formatRupees,
@@ -707,6 +708,18 @@ export function Apply({
     }
   };
 
+  const faqSourceFields = selectedSubService?.fields && selectedSubService.fields.length > 0
+    ? selectedSubService.fields
+    : (service.fields || []);
+  const subserviceFaqs = selectedSubService
+    ? buildSubserviceFaqs({
+        serviceName: service.name,
+        subserviceName: selectedSubService.name,
+        charge: selectedSubService.charge,
+        requiredFields: faqSourceFields.map((field: any) => field?.label || field?.name || ''),
+      })
+    : [];
+
   return (
     <div className="w-full px-2 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-12 flex flex-col">
       {paymentProcessing && (
@@ -724,10 +737,33 @@ export function Apply({
               ? `/services/${service.id}/${slugify(selectedSubService.name)}`
               : `/services/${service.id}/${subserviceName || ''}`;
             const canonicalUrl = `https://b.indiacybercafe.com${canonicalPath}`;
+            const seoDescription = selectedSubService
+              ? buildSubserviceDescription({ serviceName: service.name, subserviceName: selectedSubService.name, charge: selectedSubService.charge })
+              : `Apply online for ${service.name} at India Cyber Cafe. Fast, secure & reliable digital assistance.`;
+            const serviceSchema = {
+              '@context': 'https://schema.org',
+              '@type': 'Service',
+              name: selectedSubService ? `${selectedSubService.name} (${service.name})` : service.name,
+              description: seoDescription,
+              provider: {
+                '@type': 'Organization',
+                name: 'India Cyber Cafe',
+                url: 'https://b.indiacybercafe.com',
+              },
+              areaServed: 'IN',
+              ...(selectedSubService ? {
+                offers: {
+                  '@type': 'Offer',
+                  price: selectedSubService.charge || 0,
+                  priceCurrency: 'INR',
+                  url: canonicalUrl,
+                },
+              } : {}),
+            };
             return (
               <SEO 
-                title={selectedSubService ? `${selectedSubService.name} - ${service.name} | India Cyber Cafe` : `${service.name} - Apply Online | India Cyber Cafe`}
-                description={`Apply online for ${selectedSubService?.name || service.name} under ${service.name} at India Cyber Cafe. ${selectedSubService?.charge ? `Service charge: ₹${selectedSubService.charge}. ` : ''}Fast, secure & reliable digital assistance.`}
+                title={selectedSubService ? `${selectedSubService.name} - ${service.name}` : `${service.name} - Apply Online`}
+                description={seoDescription}
                 keywords={`${selectedSubService?.name || ''}, ${service.name}, online application, India Cyber Cafe, apply online`}
                 image={
                   selectedSubService?.imageType === 'url' && selectedSubService.image && !selectedSubService.image.toLowerCase().endsWith('.mp4')
@@ -736,26 +772,7 @@ export function Apply({
                 }
                 url={canonicalUrl}
                 ogType="article"
-                structuredData={{
-                  '@context': 'https://schema.org',
-                  '@type': 'Service',
-                  name: selectedSubService ? `${selectedSubService.name} (${service.name})` : service.name,
-                  description: `Apply online for ${selectedSubService?.name || service.name} under ${service.name} at India Cyber Cafe.`,
-                  provider: {
-                    '@type': 'Organization',
-                    name: 'India Cyber Cafe',
-                    url: 'https://b.indiacybercafe.com',
-                  },
-                  areaServed: 'IN',
-                  ...(selectedSubService ? {
-                    offers: {
-                      '@type': 'Offer',
-                      price: selectedSubService.charge || 0,
-                      priceCurrency: 'INR',
-                      url: canonicalUrl,
-                    },
-                  } : {}),
-                }}
+                structuredData={subserviceFaqs.length ? [serviceSchema, buildFaqStructuredData(subserviceFaqs)] : serviceSchema}
               />
             );
           })()}
@@ -1245,6 +1262,26 @@ export function Apply({
         </form>
         </div>
       </div>
+
+      {subserviceFaqs.length > 0 && selectedSubService && (
+        <section className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 p-4 sm:p-8 mb-8" aria-labelledby="subservice-faq-heading">
+          <h2 id="subservice-faq-heading" className="text-lg sm:text-xl font-bold text-navy mb-1">
+            {selectedSubService.name}: FAQs
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mb-4">अक्सर पूछे जाने वाले सवाल</p>
+          <div className="divide-y divide-slate-100">
+            {subserviceFaqs.map(faq => (
+              <details key={faq.question} className="group py-3">
+                <summary className="cursor-pointer list-none flex items-start justify-between gap-3 text-sm sm:text-base font-semibold text-navy">
+                  <span>{faq.question}</span>
+                  <span className="text-primary shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                </summary>
+                <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       <PaymentMethodSelector
         isOpen={isPaymentSelectorOpen}

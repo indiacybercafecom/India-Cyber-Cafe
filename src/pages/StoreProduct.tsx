@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { Product, ProductReview, UserProfile } from '../types';
 import { SEO } from '../components/SEO';
+import { buildSeoDescription, productUrlSlug, truncateAtWord } from '../utils/seoContent';
 import { ShareButton } from '../components/ShareButton';
 import { getProductShareData } from '../utils/shareUtils';
 import { ReviewSection } from '../components/ReviewSection';
@@ -24,7 +25,12 @@ interface StoreProductProps {
 }
 
 export function StoreProduct({ products, reviews: externalReviews, user, authLoading = false, isLoading = false, error = null, onRetry, onAddReview }: StoreProductProps) {
-  const { productId, categoryId } = useParams<{ productId: string; categoryId: string }>();
+  const { productId: routeProductId, categoryId } = useParams<{ productId: string; categoryId: string }>();
+  // Product URLs may use the admin-set permalink (SEO slug) or the raw product id.
+  const routeMatchedProduct =
+    products.find(p => p.id === routeProductId) ||
+    products.find(p => Boolean(p.permalink) && p.permalink === routeProductId);
+  const productId = routeMatchedProduct?.id ?? routeProductId;
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -45,7 +51,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
   // Use loading state hook for smooth UX with minimum skeleton display duration
   const displayLoading = useLoadingState(isLoading, 1000);
 
-  const product = products.find(p => p.id === productId);
+  const product = routeMatchedProduct;
 
   // Show loading skeleton
   if (displayLoading) {
@@ -106,6 +112,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
   const isBuyLocked = isVirtual && !user;
 
   const checkoutTargetWithQty = `/store/${categoryId}/${productId}/checkout?qty=${quantity}`;
+  const productCanonicalUrl = `https://b.indiacybercafe.com/store/${product.category}/${productUrlSlug(product)}`;
 
   const handleLoginToBuy = () => {
     const existing = loadCheckoutDraft(productId);
@@ -128,9 +135,13 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
   return (
     <div className="space-y-6 sm:space-y-10">
       <SEO
-        title={`${product.name} - Premium Quality, ₹${product.discountedPrice || product.price} | India Cyber Cafe`}
-        description={`${seoDescription} Check reviews, delivery info, and custom printing options. Buy now with secure payment.`}
-        url={typeof window !== 'undefined' ? window.location.href : `https://b.indiacybercafe.com/store/${categoryId}/${productId}`}
+        title={product.seoTitle && product.seoTitle.trim().length >= 60 ? truncateAtWord(product.seoTitle, 57) : (product.seoTitle || product.name)}
+        description={buildSeoDescription(
+          product.seoDescription || product.shortDescription || product.name,
+          `Price ₹${product.discountedPrice || product.price} at India Cyber Cafe Store`,
+          'Secure UPI/card payment and fast delivery across India'
+        )}
+        url={productCanonicalUrl}
         keywords={product.seoKeywords || `${product.name}, buy online, ${product.category}`}
         image={product.images?.[0] || "https://indiacybercafe.com/wp-content/uploads/2026/02/icc-logo-bgremoved.png"}
         ogType="product"
@@ -146,7 +157,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
           },
           "offers": {
             "@type": "Offer",
-            "url": `https://b.indiacybercafe.com/store/${categoryId}/${productId}`,
+            "url": productCanonicalUrl,
             "priceCurrency": "INR",
             "price": (product.discountedPrice || product.price).toString(),
             "availability": product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",

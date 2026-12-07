@@ -8,6 +8,7 @@ import { CallbackModal } from '../components/CallbackModal';
 import { DotLottieReact, setWasmUrl } from '@lottiefiles/dotlottie-react';
 import type { DotLottie } from '@lottiefiles/dotlottie-react';
 import { secureUrl } from '../utils/secureUrl';
+import { productUrlSlug, buildLocalBusinessStructuredData } from '../utils/seoContent';
 
 setWasmUrl('/lottie/dotlottie-player.wasm');
 
@@ -71,7 +72,7 @@ export function Home({ onNavigate, services, products = [], onSelectService, loa
         description={`Apply for Government Services, Jobs & Documents online with India's trusted digital partner. ${services.length} services available. Fast, secure, and reliable digital solutions.`}
         keywords="Digital Seva, CSC Services, Online Application, Government Services, Pan Card, Aadhaar, Passport, Cyber Cafe, Digital India"
         ogType="website"
-        structuredData={{
+        structuredData={[buildLocalBusinessStructuredData(), {
           "@context": "https://schema.org",
           "@type": "WebSite",
           "name": "India Cyber Cafe",
@@ -84,7 +85,7 @@ export function Home({ onNavigate, services, products = [], onSelectService, loa
             },
             "query-input": "required name=search_term_string"
           }
-        }}
+        }]}
       />
       {/* Hero Section */}
       <section className="bg-white p-6 sm:p-10 lg:p-12 rounded-3xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 md:gap-10 border border-slate-100">
@@ -247,7 +248,7 @@ export function Home({ onNavigate, services, products = [], onSelectService, loa
               {popularProducts.map(product => (
                 <Link
                   key={product.id}
-                  to={`/store/${product.category}/${product.id}`}
+                  to={`/store/${product.category}/${productUrlSlug(product)}`}
                   className="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition-all block"
                 >
                   {/* Image Container */}
