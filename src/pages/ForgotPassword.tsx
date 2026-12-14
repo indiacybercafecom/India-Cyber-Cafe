@@ -101,8 +101,8 @@ export function ForgotPassword() {
         >
           <div className="p-8 sm:p-10">
             <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-navy">Forgot Password?</h2>
-              <p className="text-slate-400 mt-2 text-sm sm:text-base">
+              <h2 className="text-3xl font-bold text-navy">Forgot password?</h2>
+              <p className="text-slate-500 mt-2 text-sm sm:text-base">
                 Enter your registered email address or mobile number to recover your account.
               </p>
             </div>
@@ -171,7 +171,7 @@ export function ForgotPassword() {
                     />
                   </div>
                 </label>
-                <p className="text-xs text-slate-400 mt-1.5 pl-2">
+                <p className="text-xs text-slate-500 mt-1.5 pl-2">
                   Accepts email or 10-digit Indian mobile (+91 / 91).
                 </p>
               </div>
@@ -179,7 +179,7 @@ export function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading || cooldown > 0}
-                className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+                className="btn-primary w-full min-h-12"
               >
                 {loading
                   ? 'Sending Reset Link...'

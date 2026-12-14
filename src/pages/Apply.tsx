@@ -730,7 +730,7 @@ export function Apply({
           </div>
         </div>
       )}
-      <div className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-2xl shadow-md mb-8">
+      <div className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-2xl border border-line mb-8">
         <div className="p-3 sm:p-6 md:p-10 space-y-4 sm:space-y-6 md:space-y-8">
           {(() => {
             const canonicalPath = selectedSubService

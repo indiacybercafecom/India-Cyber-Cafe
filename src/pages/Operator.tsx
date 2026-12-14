@@ -104,7 +104,7 @@ export function Operator({ applications, user, loading = false, error = null, on
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-          <p className="text-xs font-bold text-slate-400">Assigned to Me</p>
+          <p className="text-xs font-bold text-slate-500">Assigned to Me</p>
           <p className="text-2xl sm:text-3xl font-bold text-navy mt-1">{stats.total}</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
@@ -164,11 +164,11 @@ export function Operator({ applications, user, loading = false, error = null, on
       )}
 
       {loading ? (
-        <div className="bg-white rounded-2xl shadow-md p-10 text-center text-slate-500 font-medium">
+        <div className="bg-white rounded-2xl border border-line p-10 text-center text-slate-500 font-medium">
           Loading assigned applications...
         </div>
       ) : filteredApps.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-md p-10 text-center space-y-2 border border-slate-100">
+        <div className="bg-white rounded-2xl shadow-sm p-10 text-center space-y-2 border border-slate-100">
           <p className="text-lg font-bold text-navy">No assigned applications found</p>
           <p className="text-sm text-slate-500">
             {assignedApps.length === 0
@@ -177,40 +177,40 @@ export function Operator({ applications, user, loading = false, error = null, on
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+        <div className="bg-white rounded-2xl border border-line overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-navy text-white">
-                  <th className="p-5 font-bold">ID</th>
-                  <th className="p-5 font-bold">Applicant</th>
-                  <th className="p-5 font-bold">Service</th>
-                  <th className="p-5 font-bold">Status</th>
-                  <th className="p-5 font-bold">Updated</th>
-                  <th className="p-5 font-bold">Action</th>
+                <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                  <th className="px-4 py-3 font-semibold">ID</th>
+                  <th className="px-4 py-3 font-semibold">Applicant</th>
+                  <th className="px-4 py-3 font-semibold">Service</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Updated</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredApps.map((app) => (
                   <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="p-5 font-medium text-slate-600 text-sm">{app.id}</td>
-                    <td className="p-5">
+                    <td className="px-4 py-3 font-medium text-slate-600 text-sm">{app.id}</td>
+                    <td className="px-4 py-3">
                       <div className="font-bold text-navy">{app.name}</div>
                       <div className="text-xs text-slate-400">{app.email}</div>
                     </td>
-                    <td className="p-5">
+                    <td className="px-4 py-3">
                       <div className="font-bold text-navy">{app.serviceName}</div>
                       {app.subserviceName && (
                         <div className="text-xs text-slate-500">{app.subserviceName}</div>
                       )}
                     </td>
-                    <td className="p-5">
+                    <td className="px-4 py-3">
                       <span className={`badge ${getStatusColor(app.status)}`}>{app.status}</span>
                     </td>
-                    <td className="p-5 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500">
                       {new Date(app.updatedAt || app.date).toLocaleDateString('en-IN')}
                     </td>
-                    <td className="p-5">
+                    <td className="px-4 py-3">
                       <button
                         onClick={() => onViewApp(app)}
                         className="btn-primary py-2 px-4 text-sm"
@@ -229,7 +229,7 @@ export function Operator({ applications, user, loading = false, error = null, on
               <div key={app.id} className="p-5 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-400">{app.id}</p>
+                    <p className="text-xs font-bold text-slate-500">{app.id}</p>
                     <h3 className="font-bold text-navy truncate">{app.serviceName}</h3>
                     {app.subserviceName && (
                       <p className="text-xs text-slate-500 truncate">{app.subserviceName}</p>

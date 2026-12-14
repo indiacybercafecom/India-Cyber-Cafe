@@ -611,7 +611,7 @@ export function PdfViewerModal({
             </div>
           ) : error ? (
             <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-              <div className="max-w-md w-full rounded-2xl bg-white p-6 sm:p-8 text-center shadow-md border border-slate-100">
+              <div className="max-w-md w-full rounded-2xl bg-white p-6 sm:p-8 text-center shadow-sm border border-slate-100">
                 <FileWarning className="mx-auto h-12 w-12 text-red-500" />
                 <h3 className="mt-4 text-lg font-bold text-navy">Unable to Preview PDF</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{error}</p>

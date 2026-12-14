@@ -36,7 +36,7 @@ export function ServiceSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       {[1, 2, 3, 4, 5, 6].map(i => (
-        <div key={i} className="bg-white p-6 rounded-2xl shadow-md border border-slate-100 space-y-4">
+        <div key={i} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
           <Skeleton className="w-12 h-12 rounded-lg" />
           <Skeleton className="h-6 w-3/4" />
           <Skeleton className="h-4 w-full" />
@@ -50,7 +50,7 @@ export function ServiceSkeleton() {
 export function ServiceDetailSkeleton() {
   return (
     <div className="space-y-8 sm:space-y-12 animate-pulse">
-      <div className="flex flex-col sm:flex-row items-center gap-6 bg-white p-6 sm:p-10 rounded-2xl shadow-md border border-slate-100">
+      <div className="flex flex-col sm:flex-row items-center gap-6 bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-100">
         <Skeleton className="w-20 h-20 sm:w-24 sm:h-24 rounded-full shrink-0" />
         <div className="w-full space-y-3">
           <Skeleton className="h-10 w-2/3" />
@@ -60,7 +60,7 @@ export function ServiceDetailSkeleton() {
       <Skeleton className="h-8 w-64" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {[1, 2, 3, 4, 5, 6].map(i => (
-          <div key={i} className="bg-white rounded-2xl shadow-md border border-slate-100 p-6 space-y-4">
+          <div key={i} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-4">
             <Skeleton className="h-6 w-3/4" />
             <Skeleton className="h-5 w-1/3" />
             <Skeleton className="h-5 w-1/2" />
@@ -74,7 +74,7 @@ export function ServiceDetailSkeleton() {
 // Store Product Card Skeleton
 export function StoreProductCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl shadow-md border border-slate-100 overflow-hidden hover:shadow-lg transition-shadow duration-300 space-y-4 p-0">
+    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden  space-y-4 p-0">
       {/* Product Image */}
       <Skeleton className="h-48 w-full rounded-none" />
       
@@ -226,7 +226,7 @@ export function ApplySkeleton() {
         <Skeleton className="h-4 w-full max-w-2xl rounded-lg" />
       </div>
 
-      <div className="bg-white rounded-2xl shadow-md border border-slate-100 p-4 sm:p-8">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 sm:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
           <div className="space-y-5">
             <Skeleton className="h-5 w-24 rounded-lg" />
@@ -258,7 +258,7 @@ export function CheckoutSkeleton() {
     <div className="space-y-6 sm:space-y-8 animate-pulse">
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-md">
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <Skeleton className="h-8 w-44 rounded-lg" />
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Skeleton className="h-20 w-full rounded-xl" />
@@ -270,7 +270,7 @@ export function CheckoutSkeleton() {
               <Skeleton className="h-4 w-3/4 rounded" />
             </div>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-md">
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <Skeleton className="h-8 w-40 rounded-lg" />
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-3">
@@ -293,7 +293,7 @@ export function CheckoutSkeleton() {
           </div>
         </div>
 
-        <aside className="bg-white rounded-2xl border border-slate-100 p-6 shadow-md h-fit">
+        <aside className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm h-fit">
           <Skeleton className="h-8 w-32 rounded-lg" />
           <div className="mt-5 space-y-4">
             <Skeleton className="h-20 w-full rounded-xl" />
@@ -337,7 +337,7 @@ export function ServicesSkeleton() {
 
 export function ProfileSkeleton() {
   return (
-    <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-2xl shadow-md space-y-6 sm:space-y-10 animate-pulse">
+    <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-2xl border border-line space-y-6 sm:space-y-10 animate-pulse">
       <div className="text-center space-y-4">
         <Skeleton className="mx-auto w-24 h-24 sm:w-32 sm:h-32 rounded-full" />
         <div className="space-y-2">
@@ -371,7 +371,7 @@ export function TrackSkeleton() {
         <Skeleton className="h-11 w-40 rounded-xl" />
       </div>
 
-      <div className="bg-white rounded-2xl shadow-md border border-slate-100 p-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
         <div className="flex flex-col lg:flex-row gap-3">
           <Skeleton className="h-12 flex-1 rounded-xl" />
           <Skeleton className="h-12 w-40 rounded-xl" />
@@ -379,7 +379,7 @@ export function TrackSkeleton() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+      <div className="bg-white rounded-2xl border border-line overflow-hidden">
         <div className="hidden sm:block">
           <div className="grid grid-cols-5 gap-4 bg-slate-100 p-4">
             {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-4 w-20 rounded" />)}
@@ -467,7 +467,7 @@ export function AdminSkeleton() {
       <div className="flex flex-wrap gap-2">
         {[1,2,3,4,5,6].map(i => <Skeleton key={i} className="h-10 w-28 rounded-xl" />)}
       </div>
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-md p-4">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
         <div className="flex flex-col sm:flex-row gap-3">
           <Skeleton className="h-11 flex-1 rounded-xl" />
           <Skeleton className="h-11 w-36 rounded-xl" />

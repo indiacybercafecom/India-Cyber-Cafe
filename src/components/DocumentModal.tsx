@@ -56,14 +56,14 @@ export function DocumentModal({ document, categories, onClose, onSave }: Documen
             <div><label className="block text-sm font-bold text-slate-700 mb-2">PDF / Document Name *</label><input type="text" value={formData.name} onChange={event => setFormData({ ...formData, name: event.target.value })} className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition" /></div>
             <div><label className="block text-sm font-bold text-slate-700 mb-2">Short Description</label><textarea value={formData.description} onChange={event => setFormData({ ...formData, description: event.target.value })} className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none" rows={3} /></div>
             <div><label className="block text-sm font-bold text-slate-700 mb-2">Category *</label><SelectDropdown options={categoryOptions} value={formData.category} onChange={category => setFormData({ ...formData, category })} containerClassName="w-full" className="input-field" ariaLabel="PDF category" placeholder="Select category" /></div>
-            <div><label className="block text-sm font-bold text-slate-700 mb-2">Google Drive or PDF URL *</label><input type="url" value={formData.url} onChange={event => setFormData({ ...formData, url: event.target.value })} placeholder="https://drive.google.com/file/d/.../view" className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition" /><p className="text-xs text-slate-400 mt-1">The Drive file must be publicly viewable.</p></div>
+            <div><label className="block text-sm font-bold text-slate-700 mb-2">Google Drive or PDF URL *</label><input type="url" value={formData.url} onChange={event => setFormData({ ...formData, url: event.target.value })} placeholder="https://drive.google.com/file/d/.../view" className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition" /><p className="text-xs text-slate-500 mt-1">The Drive file must be publicly viewable.</p></div>
             <div><label className="block text-sm font-bold text-slate-700 mb-2">Thumbnail URL (optional)</label><input type="url" value={formData.thumbnailUrl} onChange={event => setFormData({ ...formData, thumbnailUrl: event.target.value })} className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition" /></div>
             <div>
               <label className="flex items-center gap-3 text-sm font-bold text-slate-700">
                 <input type="checkbox" checked={formData.active} onChange={event => setFormData({ ...formData, active: event.target.checked })} className="h-4 w-4 accent-primary" />
                 Visible on public page
               </label>
-              <p className="mt-1 pl-7 text-xs text-slate-400">
+              <p className="mt-1 pl-7 text-xs text-slate-500">
                 Uncheck to hide from India Cyber Cafe website. External websites can still view and embed it via URL.
               </p>
             </div>

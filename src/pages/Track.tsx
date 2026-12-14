@@ -318,7 +318,7 @@ export function Track({
   };
 
   const guestTrackerCard = (
-    <div className="bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-8 space-y-6">
+    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-xl sm:text-2xl font-bold text-navy flex items-center gap-2">
@@ -342,7 +342,7 @@ export function Track({
       {/* Quick chips for recent guest orders in browser */}
       {storedGuestOrders.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-bold text-slate-400">Recent Guest Orders on This Device</p>
+          <p className="text-xs font-bold text-slate-500">Recent Guest Orders on This Device</p>
           <div className="flex flex-wrap gap-2">
             {storedGuestOrders.slice(0, 5).map(item => (
               <button
@@ -522,7 +522,7 @@ export function Track({
         />
 
         <div className="text-center sm:text-left space-y-1">
-          <h1 className="text-3xl sm:text-4xl font-bold text-navy">Track Your Order</h1>
+          <h1 className="text-[32px] leading-10 font-bold text-navy">Track your order</h1>
           <p className="text-slate-500 text-sm sm:text-base">
             Enter your Order ID and registered email or mobile number to view live order & payment status.
           </p>
@@ -557,7 +557,7 @@ export function Track({
 
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <div className="text-center sm:text-left space-y-1">
-          <h2 className="text-3xl sm:text-4xl font-bold text-navy">My Applications & Orders</h2>
+          <h1 className="text-[32px] leading-10 font-bold text-navy">My applications and orders</h1>
           <p className="text-slate-500 text-sm sm:text-base">Track the status of your submissions and product orders</p>
         </div>
         {/* Records auto-refresh; manual Refresh / Export are admin-only tools */}
@@ -586,7 +586,7 @@ export function Track({
       </div>
 
       {/* Search and Filter Bar */}
-      <div className="flex flex-col lg:flex-row gap-3 sm:gap-4 bg-white p-3 sm:p-4 rounded-2xl shadow-md border border-slate-100">
+      <div className="flex flex-col lg:flex-row gap-3 sm:gap-4 bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-100">
         <div className="relative flex-1">
           <IconRenderer name="magnifying-glass" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -660,7 +660,7 @@ export function Track({
         </div>
       )}
 
-      <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+      <div className="bg-white rounded-2xl border border-line overflow-hidden">
         {/* Show Applications Table */}
         {(filterType === 'all' || filterType === 'applications') && (
           <>
@@ -668,13 +668,13 @@ export function Track({
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-navy text-white">
-                      <th className="p-5 font-bold">Application</th>
-                      <th className="p-5 font-bold">Service</th>
-                      <th className="p-5 font-bold">Status</th>
-                      <th className="p-5 font-bold">Payment</th>
-                      <th className="p-5 font-bold">Date</th>
-                      <th className="p-5 font-bold">Action</th>
+                    <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                      <th className="px-4 py-3 font-semibold">Application</th>
+                      <th className="px-4 py-3 font-semibold">Service</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">Payment</th>
+                      <th className="px-4 py-3 font-semibold">Date</th>
+                      <th className="px-4 py-3 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -684,17 +684,17 @@ export function Track({
                       const txRef = app.transactionRef || app.razorpayPaymentId;
                       return (
                         <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="p-5 font-mono text-xs font-semibold text-slate-600">{app.id}</td>
-                          <td className="p-5">
+                          <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">{app.id}</td>
+                          <td className="px-4 py-3">
                             <div className="font-bold text-navy">{app.serviceName}</div>
                             {app.subserviceName && <div className="text-xs text-slate-400">{app.subserviceName}</div>}
                           </td>
-                          <td className="p-5">
+                          <td className="px-4 py-3">
                             <span className={`badge ${getStatusBadge(app.status)}`}>
                               {app.status}
                             </span>
                           </td>
-                          <td className="p-5">
+                          <td className="px-4 py-3">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-navy text-sm">{formatRupees(app.charge)}</span>
@@ -712,10 +712,10 @@ export function Track({
                               )}
                             </div>
                           </td>
-                          <td className="p-5 text-slate-500 text-sm whitespace-nowrap">
+                          <td className="px-4 py-3 text-slate-500 text-sm whitespace-nowrap">
                             {new Date(app.date).toLocaleDateString()}
                           </td>
-                          <td className="p-5">
+                          <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                               {payable && (
                                 <button
@@ -842,13 +842,13 @@ export function Track({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-green-600 text-white">
-                    <th className="p-6 font-bold">Order ID</th>
-                    <th className="p-6 font-bold">Product</th>
-                    <th className="p-6 font-bold">Total</th>
-                    <th className="p-6 font-bold">Order Status</th>
-                    <th className="p-6 font-bold">Payment</th>
-                    <th className="p-6 font-bold">Date</th>
-                    <th className="p-6 font-bold">Action</th>
+                    <th className="px-4 py-3 font-semibold">Order ID</th>
+                    <th className="px-4 py-3 font-semibold">Product</th>
+                    <th className="px-4 py-3 font-semibold">Total</th>
+                    <th className="px-4 py-3 font-semibold">Order Status</th>
+                    <th className="px-4 py-3 font-semibold">Payment</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -856,13 +856,13 @@ export function Track({
                     const items = getOrderItems(order);
                     return (
                       <tr key={order.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-6 font-medium font-mono text-sm text-green-700">{order.id}</td>
-                        <td className="p-6">
+                        <td className="px-4 py-3 font-medium font-mono text-sm text-green-700">{order.id}</td>
+                        <td className="px-4 py-3">
                           <div className="font-bold text-navy">{items[0]?.productName || 'Store Product'}</div>
                           <div className="text-xs text-slate-400">{items.length} item{items.length !== 1 ? 's' : ''}</div>
                         </td>
-                        <td className="p-6 font-bold text-navy">₹{order.total}</td>
-                        <td className="p-6">
+                        <td className="px-4 py-3 font-bold text-navy">₹{order.total}</td>
+                        <td className="px-4 py-3">
                           <span className={`badge ${
                             order.orderStatus === 'delivered' ? 'bg-green-500' :
                             order.orderStatus === 'shipped' ? 'bg-blue-500' :
@@ -873,7 +873,7 @@ export function Track({
                             {order.orderStatus}
                           </span>
                         </td>
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <span className={`badge ${
                             order.paymentStatus === 'completed' ? 'bg-green-500' :
                             order.paymentStatus === 'pending' ? 'bg-yellow-500' :
@@ -882,10 +882,10 @@ export function Track({
                             {order.paymentStatus}
                           </span>
                         </td>
-                        <td className="p-6 text-slate-500 text-sm">
+                        <td className="px-4 py-3 text-slate-500 text-sm">
                           {new Date(order.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <button
                             onClick={() => {
                               setSelectedOrder(order);

@@ -204,7 +204,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">Direct consultation available.</p>
+                <p className="text-xs text-slate-500">Direct consultation available.</p>
               )}
             </div>
           ))}

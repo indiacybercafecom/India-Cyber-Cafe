@@ -365,7 +365,7 @@ function AttachmentPreviewOverlay({
               <canvas
                 ref={canvasRef}
                 data-testid="attachment-preview-pdf-canvas"
-                className="shadow-md bg-white rounded max-w-full"
+                className="border border-line bg-white rounded max-w-full"
               />
               {pdfPageCount > 1 && (
                 <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full shadow text-xs font-medium text-navy">

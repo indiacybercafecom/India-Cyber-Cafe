@@ -753,7 +753,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   <IconRenderer name="image" className="w-8 h-8 text-slate-400" />
                 </div>
                 <p className="font-bold text-navy text-sm sm:text-base">{uploadingImages ? `Uploading (${uploadPercent}%)...` : 'Click to upload images'}</p>
-                <p className="text-xs text-slate-400 mt-1">PNG, JPG up to 5MB each</p>
+                <p className="text-xs text-slate-500 mt-1">PNG, JPG up to 5MB each</p>
               </label>
             </div>
 
@@ -790,7 +790,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 placeholder="Page title for search engines"
                 maxLength={60}
               />
-              <p className="text-xs text-slate-400 mt-1">{(formData.seoTitle || '').length}/60</p>
+              <p className="text-xs text-slate-500 mt-1">{(formData.seoTitle || '').length}/60</p>
             </div>
 
             <div>
@@ -803,7 +803,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 placeholder="Page description for search engines"
                 maxLength={160}
               />
-              <p className="text-xs text-slate-400 mt-1">{(formData.seoDescription || '').length}/160</p>
+              <p className="text-xs text-slate-500 mt-1">{(formData.seoDescription || '').length}/160</p>
             </div>
 
             <div>

@@ -52,11 +52,11 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
         className="fixed top-0 right-0 w-full max-w-[280px] h-full bg-white z-[2000] shadow-lg flex flex-col overflow-y-auto"
       >
-        <div className="p-6 bg-navy text-white relative flex items-center gap-3 shadow-lg">
+        <div className="p-6 bg-navy text-white relative flex items-center gap-3">
           <UserAvatar 
             user={user}
             authUser={auth.currentUser}
-            className="w-[48px] h-[48px] rounded-full border-2 border-white/50 shadow-md object-cover shrink-0"
+            className="w-12 h-12 rounded-full border border-white/30 object-cover shrink-0"
           />
           <div className="flex-1 min-w-0 pr-6">
             <h4 className="font-bold text-base leading-tight truncate flex items-center gap-1.5">
@@ -75,15 +75,15 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
           </button>
         </div>
 
-        <ul className="flex-1 p-3">
+        <ul className="flex-1 p-3 space-y-1">
           {menuItems.map(item => (
-            <li key={item.id} className="mb-1">
+            <li key={item.id}>
               <button
                 onClick={() => { onNavigate(item.id); onClose(); }}
-                className="w-full flex items-center justify-between p-3 rounded-xl text-slate-600 font-semibold transition hover:bg-primary/10 hover:text-primary border-l-4 border-transparent hover:border-primary text-sm"
+                className="w-full flex items-center justify-between min-h-11 px-3 py-2 rounded-xl text-ink-muted font-medium transition-colors hover:bg-surface-muted hover:text-navy text-sm"
               >
                 <div className="flex items-center gap-3">
-                  <IconRenderer name={item.icon || 'layers'} className="w-5 h-5 opacity-70" />
+                  <IconRenderer name={item.icon || 'layers'} className="w-5 h-5 text-slate-500" />
                   <span>{item.label}</span>
                 </div>
                 {item.id === 'profile' && user && (!user.phone || !user.phone.trim()) && (
@@ -97,7 +97,7 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
           
           <li className="mt-auto pt-4 border-t border-slate-100">
             <div className="px-3 mb-4">
-              <p className="text-xs font-bold text-slate-400 mb-3">Connect With Us</p>
+              <p className="text-xs font-bold text-slate-500 mb-3">Connect With Us</p>
               <div className="grid grid-cols-4 gap-2">
                 {[
                   { name: 'facebook', url: 'https://www.facebook.com/share/17CF8MzE4n/', icon: 'https://indiacybercafe.com/wp-content/uploads/2025/10/facebook.png' },
@@ -123,7 +123,7 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
             </div>
             <button
               onClick={onLogout}
-              className="w-full flex items-center gap-3 p-3 rounded-xl text-red-500 font-bold transition hover:bg-red-50 border-l-4 border-transparent hover:border-red-500 text-sm"
+              className="w-full flex items-center gap-3 min-h-11 px-3 py-2 rounded-xl text-status-danger font-medium transition-colors hover:bg-status-danger-bg text-sm"
             >
               <IconRenderer name="right-from-bracket" className="w-5 h-5" />
               Logout

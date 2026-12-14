@@ -637,7 +637,7 @@ export function MyDocuments() {
           title="Sign In to Access My Documents - India Cyber Cafe"
           description="Access your personal Google Drive document manager. Sign in securely with your Google account."
         />
-        <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-md text-center space-y-6">
+        <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-sm text-center space-y-6">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl mx-auto flex items-center justify-center">
             <Lock className="w-8 h-8 text-navy" />
           </div>
@@ -673,7 +673,7 @@ export function MyDocuments() {
           title="Connect Google Drive - My Documents - India Cyber Cafe"
           description="Connect your personal Google Drive to securely manage your documents with India Cyber Cafe."
         />
-        <div className="max-w-xl w-full bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-md space-y-6">
+        <div className="max-w-xl w-full bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-sm space-y-6">
           <div className="text-center space-y-3">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm">
               <HardDrive className="w-8 h-8 text-navy" />
@@ -742,12 +742,12 @@ export function MyDocuments() {
           <div className="space-y-3">
             <button
               onClick={handleConnectDrive}
-              className="w-full btn-primary py-4 rounded-xl font-bold text-sm sm:text-base shadow-lg flex items-center justify-center gap-3 cursor-pointer active:scale-[0.99] transition-transform"
+              className="w-full btn-primary min-h-12 flex items-center justify-center gap-3 cursor-pointer active:scale-[0.99] transition-transform"
             >
               <HardDrive className="w-5 h-5" />
               <span>Connect Google Drive</span>
             </button>
-            <p className="text-xs text-center text-slate-400">
+            <p className="text-xs text-center text-slate-500">
               By connecting, you agree to our{' '}
               <Link to="/legal/privacy" className="text-navy hover:underline">Privacy Policy</Link>{' '}
               and{' '}
@@ -1125,7 +1125,7 @@ export function MyDocuments() {
                       <h4 className="font-bold text-navy text-xs sm:text-sm truncate" title={folder.name}>
                         {folder.name}
                       </h4>
-                      <p className="text-xs text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         {formatDate(folder.modifiedTime)}
                       </p>
                     </div>

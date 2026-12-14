@@ -144,7 +144,7 @@ export function Profile({ user }: ProfileProps) {
         keywords="profile, account settings, user profile, personal information, delivery address"
         ogType="website"
       />
-      <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-2xl shadow-md space-y-6 sm:space-y-8">
+      <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-2xl border border-line space-y-6 sm:space-y-8">
         <div className="text-center space-y-4 sm:space-y-6">
           <div className="relative inline-block group">
             <div className="relative">
@@ -152,7 +152,7 @@ export function Profile({ user }: ProfileProps) {
                 src={avatar}
                 user={user}
                 authUser={auth.currentUser}
-                className={`w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-primary shadow-lg object-cover transition-opacity ${
+                className={`w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-line object-cover transition-opacity ${
                   loading ? 'opacity-50' : 'opacity-100'
                 }`}
                 alt={user.name}
@@ -188,7 +188,7 @@ export function Profile({ user }: ProfileProps) {
                 </span>
               )}
             </div>
-            <p className="text-sm sm:text-base text-slate-400 mt-1">{user.email}</p>
+            <p className="text-sm sm:text-base text-slate-500 mt-1">{user.email}</p>
           </div>
         </div>
 

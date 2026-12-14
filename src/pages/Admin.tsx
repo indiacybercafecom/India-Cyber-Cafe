@@ -593,7 +593,7 @@ export function Admin({
   return (
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-        <h2 className="text-4xl font-bold text-navy">Admin Panel</h2>
+        <h1 className="text-[32px] leading-10 font-bold text-navy">Admin panel</h1>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div ref={sectionDropdownRef} className="relative min-w-52">
             <button
@@ -642,7 +642,7 @@ export function Admin({
           </div>
           <button
             onClick={() => setIsExportModalOpen(true)}
-            className="bg-navy text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-navy-light transition shadow-lg whitespace-nowrap"
+            className="bg-navy text-white min-h-11 px-5 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 hover:bg-navy-light transition-colors whitespace-nowrap"
           >
             <IconRenderer name="file-export" className="w-5 h-5" />
             Export
@@ -662,18 +662,18 @@ export function Admin({
               onChange={e => setSearchApps(e.target.value)}
             />
           </div>
-          <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-line overflow-hidden">
             <div className="overflow-x-auto hidden sm:block">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-navy text-white">
-                    <th className="p-5 font-bold">ID</th>
-                    <th className="p-5 font-bold">User</th>
-                    <th className="p-5 font-bold">Service</th>
-                    <th className="p-5 font-bold">Payment</th>
-                    <th className="p-5 font-bold">Operator</th>
-                    <th className="p-5 font-bold">Status</th>
-                    <th className="p-5 font-bold">Action</th>
+                  <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                    <th className="px-4 py-3 font-semibold">ID</th>
+                    <th className="px-4 py-3 font-semibold">User</th>
+                    <th className="px-4 py-3 font-semibold">Service</th>
+                    <th className="px-4 py-3 font-semibold">Payment</th>
+                    <th className="px-4 py-3 font-semibold">Operator</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -681,16 +681,16 @@ export function Admin({
                     const payStatus = normalizeApplicationPaymentStatus(app);
                     return (
                       <tr key={app.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-5 font-mono text-xs font-medium text-slate-600">{app.id}</td>
-                        <td className="p-5">
+                        <td className="px-4 py-3 font-mono text-xs font-medium text-slate-600">{app.id}</td>
+                        <td className="px-4 py-3">
                           <div className="font-bold text-navy">{app.name}</div>
                           <div className="text-xs text-slate-400">{app.email}</div>
                         </td>
-                        <td className="p-5">
+                        <td className="px-4 py-3">
                           <div className="font-bold text-navy">{app.serviceName}</div>
                           {app.subserviceName && <div className="text-xs text-slate-400">{app.subserviceName}</div>}
                         </td>
-                        <td className="p-5">
+                        <td className="px-4 py-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
                               <span className="font-bold text-navy text-sm">{formatRupees(app.charge)}</span>
@@ -707,7 +707,7 @@ export function Admin({
                             </div>
                           </div>
                         </td>
-                        <td className="p-5 text-slate-500 font-medium">
+                        <td className="px-4 py-3 text-slate-500 font-medium">
                           <div>{app.assignedTo || 'Unassigned'}</div>
                           {app.assignedTo && !app.assignedToUid && (
                             <div className="mt-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">
@@ -715,7 +715,7 @@ export function Admin({
                             </div>
                           )}
                         </td>
-                        <td className="p-5">
+                        <td className="px-4 py-3">
                           <span className={`badge ${
                             app.status === 'completed' ? 'bg-green-500' :
                             app.status === 'processing' ? 'bg-orange-500' :
@@ -724,7 +724,7 @@ export function Admin({
                             {app.status}
                           </span>
                         </td>
-                        <td className="p-5">
+                        <td className="px-4 py-3">
                           <div className="flex gap-2">
                             <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-sm">View</button>
                             <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition">
@@ -864,29 +864,29 @@ export function Admin({
               )}
             </div>
           </div>
-          <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-line overflow-hidden">
             <div className="overflow-x-auto hidden sm:block">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-navy text-white">
-                    <th className="p-6 font-bold">Avatar</th>
-                    <th className="p-6 font-bold">Name</th>
-                    <th className="p-6 font-bold">Email</th>
-                    <th className="p-6 font-bold">Mobile</th>
-                    <th className="p-6 font-bold">Role</th>
-                    <th className="p-6 font-bold">Manage</th>
+                  <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                    <th className="px-4 py-3 font-semibold">Avatar</th>
+                    <th className="px-4 py-3 font-semibold">Name</th>
+                    <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">Mobile</th>
+                    <th className="px-4 py-3 font-semibold">Role</th>
+                    <th className="px-4 py-3 font-semibold">Manage</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredUsers.map(u => (
                     <tr key={u.uid} className="hover:bg-slate-50 transition-colors">
-                      <td className="p-6">
+                      <td className="px-4 py-3">
                         <UserAvatar user={u} className="w-10 h-10 rounded-full object-cover border-2 border-slate-100" />
                       </td>
-                      <td className="p-6 font-bold text-navy">{u.name}</td>
-                      <td className="p-6 text-sm text-slate-600">{u.email}</td>
-                      <td className="p-6 text-sm text-slate-600">{u.phone || 'N/A'}</td>
-                      <td className="p-6">
+                      <td className="px-4 py-3 font-bold text-navy">{u.name}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{u.email}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{u.phone || 'N/A'}</td>
+                      <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`badge ${
                             u.role === 'admin' ? 'bg-red-500' : 
@@ -899,7 +899,7 @@ export function Admin({
                           )}
                         </div>
                       </td>
-                      <td className="p-6">
+                      <td className="px-4 py-3">
                         <button 
                           onClick={() => onManageUser(u)}
                           className="btn-outline py-2 px-4 text-sm"
@@ -978,14 +978,14 @@ export function Admin({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredServices.map(s => (
-                <div key={s.id} className="bg-white p-6 rounded-2xl shadow-md border-2 border-transparent hover:border-primary transition group relative">
+                <div key={s.id} className="bg-white p-6 rounded-2xl border border-line hover:border-line-strong transition-colors group relative">
                   <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition">
                     <button onClick={() => onEditService(s)} className="p-2 bg-primary text-navy rounded-lg transition"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
                     <button onClick={() => handleDeleteService(s.id)} className="p-2 bg-red-500 text-white rounded-lg transition"><IconRenderer name="trash" className="w-4 h-4" /></button>
                   </div>
                   <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-navy mb-4" />
                   <h3 className="text-lg font-bold text-navy">{s.name}</h3>
-                  <p className="text-slate-400 text-sm mt-2 line-clamp-2">{s.description}</p>
+                  <p className="text-slate-500 text-sm mt-2 line-clamp-2">{s.description}</p>
                 </div>
               ))}
               {filteredServices.length === 0 && (
@@ -1115,12 +1115,12 @@ export function Admin({
           )}
           
           {filteredProducts.length === 0 ? (
-            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
+            <div className="bg-white rounded-2xl border border-line p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="shopping-bag" className="w-16 h-16 text-slate-300" />
               </div>
               <h3 className="text-2xl font-bold text-slate-700 mb-2">No Products Yet</h3>
-              <p className="text-slate-400 mb-6">Start adding products to your store to get started</p>
+              <p className="text-slate-500 mb-6">Start adding products to your store to get started</p>
               <button 
                 onClick={() => { setSelectedProduct(null); setIsProductModalOpen(true); }}
                 className="btn-primary py-3 px-8 flex items-center justify-center gap-2 mx-auto"
@@ -1130,23 +1130,23 @@ export function Admin({
               </button>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+            <div className="bg-white rounded-2xl border border-line overflow-hidden">
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-navy text-white">
-                      <th className="p-6 font-bold">Product</th>
-                      <th className="p-6 font-bold">Category</th>
-                      <th className="p-6 font-bold">Price</th>
-                      <th className="p-6 font-bold">Stock</th>
-                      <th className="p-6 font-bold">Rating</th>
-                      <th className="p-6 font-bold">Action</th>
+                    <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                      <th className="px-4 py-3 font-semibold">Product</th>
+                      <th className="px-4 py-3 font-semibold">Category</th>
+                      <th className="px-4 py-3 font-semibold">Price</th>
+                      <th className="px-4 py-3 font-semibold">Stock</th>
+                      <th className="px-4 py-3 font-semibold">Rating</th>
+                      <th className="px-4 py-3 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredProducts.map(p => (
                       <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <div className="flex items-center gap-4">
                             {p.images && p.images[0] && (
                               <img src={p.images[0]} alt={p.name} className="w-12 h-12 rounded-lg object-cover" />
@@ -1157,24 +1157,24 @@ export function Admin({
                             </div>
                           </div>
                         </td>
-                        <td className="p-6 font-medium text-slate-600">{p.category}</td>
-                        <td className="p-6">
+                        <td className="px-4 py-3 font-medium text-slate-600">{p.category}</td>
+                        <td className="px-4 py-3">
                           <div className="font-bold text-navy">₹{p.discountedPrice || p.price}</div>
                           {p.discountedPrice > 0 && <div className="text-xs text-slate-400 line-through">₹{p.price}</div>}
                         </td>
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <span className={`badge ${p.inStock ? 'bg-green-500' : 'bg-red-500'}`}>
                             {p.inStock ? 'In Stock' : 'Out'}
                           </span>
                         </td>
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <IconRenderer name="star" className="w-4 h-4 text-yellow-500 fill-yellow-500" />
                             <span className="font-bold text-navy">{p.ratings.average.toFixed(1)}</span>
                             <span className="text-xs text-slate-400">({p.ratings.count})</span>
                           </div>
                         </td>
-                        <td className="p-6">
+                        <td className="px-4 py-3">
                           <div className="flex gap-2">
                             <button 
                               onClick={() => { setSelectedProduct(p); setIsProductModalOpen(true); }}
@@ -1254,7 +1254,7 @@ export function Admin({
             <div className="flex flex-wrap gap-3"><button onClick={() => { setSelectedDocumentCategory(null); setIsDocumentCategoryModalOpen(true); }} className="btn-outline flex items-center justify-center gap-2 px-6 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add Category</button><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary flex items-center justify-center gap-2 px-8 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add PDF</button></div>
           </div>
           {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-sm font-medium text-ink-muted">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
-          {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center shadow-md"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-400">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-navy" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-sm font-medium text-ink-muted">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
+          {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center border border-line"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-500">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-navy" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-sm font-medium text-ink-muted">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
         </div>
       )}
 
@@ -1272,27 +1272,27 @@ export function Admin({
           </div>
 
           {filteredOrders.length === 0 ? (
-            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
+            <div className="bg-white rounded-2xl border border-line p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="package" className="w-16 h-16 text-slate-300" />
               </div>
               <h3 className="text-2xl font-bold text-slate-700 mb-2">No Orders Yet</h3>
-              <p className="text-slate-400">Orders will appear here when customers place them in the store.</p>
+              <p className="text-slate-500">Orders will appear here when customers place them in the store.</p>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+            <div className="bg-white rounded-2xl border border-line overflow-hidden">
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-navy text-white">
-                      <th className="p-6 font-bold">Order ID</th>
-                      <th className="p-6 font-bold">Customer</th>
-                      <th className="p-6 font-bold">Items</th>
-                      <th className="p-6 font-bold">Total</th>
-                      <th className="p-6 font-bold">Status</th>
-                      <th className="p-6 font-bold">Payment</th>
-                      <th className="p-6 font-bold">Date</th>
-                      <th className="p-6 font-bold">Action</th>
+                    <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                      <th className="px-4 py-3 font-semibold">Order ID</th>
+                      <th className="px-4 py-3 font-semibold">Customer</th>
+                      <th className="px-4 py-3 font-semibold">Items</th>
+                      <th className="px-4 py-3 font-semibold">Total</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">Payment</th>
+                      <th className="px-4 py-3 font-semibold">Date</th>
+                      <th className="px-4 py-3 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1310,14 +1310,14 @@ export function Admin({
                           key={o.id} 
                           className="hover:bg-slate-50 transition-colors"
                         >
-                          <td className="p-6 font-mono text-sm text-navy font-bold">{o.id}</td>
-                          <td className="p-6">
+                          <td className="px-4 py-3 font-mono text-sm text-navy font-bold">{o.id}</td>
+                          <td className="px-4 py-3">
                             <div className="font-bold text-navy">{customerName}</div>
                             <div className="text-xs text-slate-400">{o.email || 'N/A'}</div>
                           </td>
-                          <td className="p-6 text-slate-600">{items.length} item{items.length !== 1 ? 's' : ''}</td>
-                          <td className="p-6 font-bold text-navy">₹{total}</td>
-                          <td className="p-6">
+                          <td className="px-4 py-3 text-slate-600">{items.length} item{items.length !== 1 ? 's' : ''}</td>
+                          <td className="px-4 py-3 font-bold text-navy">₹{total}</td>
+                          <td className="px-4 py-3">
                             <span className={`badge ${
                               orderStatus === 'delivered' ? 'bg-green-500' :
                               orderStatus === 'shipped' ? 'bg-blue-500' :
@@ -1327,7 +1327,7 @@ export function Admin({
                               {orderStatus}
                             </span>
                           </td>
-                          <td className="p-6">
+                          <td className="px-4 py-3">
                             <span className={`badge ${
                               paymentStatus === 'completed' ? 'bg-green-500' :
                               paymentStatus === 'pending' ? 'bg-yellow-500' :
@@ -1336,8 +1336,8 @@ export function Admin({
                               {paymentStatus}
                             </span>
                           </td>
-                          <td className="p-6 text-slate-500 text-sm">{createdAt}</td>
-                          <td className="p-6">
+                          <td className="px-4 py-3 text-slate-500 text-sm">{createdAt}</td>
+                          <td className="px-4 py-3">
                             <div className="flex gap-2">
                               <button 
                                 onClick={() => {
@@ -1540,19 +1540,19 @@ export function Admin({
           </div>
 
           {(productReviews || []).length === 0 ? (
-            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
+            <div className="bg-white rounded-2xl border border-line p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="star" className="w-16 h-16 text-slate-300" />
               </div>
               <h3 className="text-2xl font-bold text-slate-700 mb-2">No Reviews Yet</h3>
-              <p className="text-slate-400">Customer reviews will appear here.</p>
+              <p className="text-slate-500">Customer reviews will appear here.</p>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
+            <div className="bg-white rounded-2xl border border-line overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-navy text-white">
+                    <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
                       <th className="p-4 sm:p-6 font-bold text-sm">Product</th>
                       <th className="p-4 sm:p-6 font-bold text-sm">User</th>
                       <th className="p-4 sm:p-6 font-bold text-sm">Rating</th>
@@ -1691,24 +1691,24 @@ export function Admin({
           {/* Stats Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-slate-400">Total Inquiries</span>
-              <p className="text-2xl sm:text-3xl font-bold text-navy">{privacyRequests.length}</p>
+              <span className="text-sm text-ink-muted">Total Inquiries</span>
+              <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">{privacyRequests.length}</p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-amber-600">New / Submitted</span>
-              <p className="text-2xl sm:text-3xl font-bold text-amber-600">
+              <span className="text-sm text-ink-muted">New / Submitted</span>
+              <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">
                 {privacyRequests.filter(r => r.status === 'submitted').length}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-blue-600">Under Investigation</span>
-              <p className="text-2xl sm:text-3xl font-bold text-blue-600">
+              <span className="text-sm text-ink-muted">Under Investigation</span>
+              <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">
                 {privacyRequests.filter(r => r.status === 'in_review').length}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-emerald-600">Resolved</span>
-              <p className="text-2xl sm:text-3xl font-bold text-emerald-600">
+              <span className="text-sm text-ink-muted">Resolved</span>
+              <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">
                 {privacyRequests.filter(r => r.status === 'resolved').length}
               </p>
             </div>
@@ -1763,7 +1763,7 @@ export function Admin({
           </div>
 
           {/* Table Container */}
-          <div className="bg-white rounded-2xl shadow-md overflow-hidden border border-slate-100">
+          <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-100">
             {privacyLoading ? (
               <div className="p-12 text-center text-slate-400">Loading privacy and grievance records...</div>
             ) : filteredPrivacyRequests.length === 0 ? (
@@ -1780,13 +1780,13 @@ export function Admin({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-navy text-white text-xs sm:text-sm">
-                      <th className="p-4 sm:p-5 font-bold">Ticket ID</th>
-                      <th className="p-4 sm:p-5 font-bold">Date Logged</th>
-                      <th className="p-4 sm:p-5 font-bold">Category</th>
-                      <th className="p-4 sm:p-5 font-bold">Requester</th>
-                      <th className="p-4 sm:p-5 font-bold">Status</th>
-                      <th className="p-4 sm:p-5 font-bold text-right">Action</th>
+                    <tr className="bg-surface-muted text-ink-muted text-sm border-b border-line">
+                      <th className="px-4 py-3 font-semibold">Ticket ID</th>
+                      <th className="px-4 py-3 font-semibold">Date Logged</th>
+                      <th className="px-4 py-3 font-semibold">Category</th>
+                      <th className="px-4 py-3 font-semibold">Requester</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">

@@ -237,7 +237,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             <h2 className="text-2xl sm:text-3xl font-bold text-navy">
               {view === 'login' ? 'Login' : view === 'register' ? 'Register' : 'Reset Password'}
             </h2>
-            <p className="text-sm sm:text-base text-slate-400 mt-2">
+            <p className="text-sm sm:text-base text-slate-500 mt-2">
               {view === 'login'
                 ? 'Welcome Back to India Cyber Cafe'
                 : view === 'register'

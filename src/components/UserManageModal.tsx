@@ -100,7 +100,7 @@ export function UserManageModal({ user, onClose }: UserManageModalProps) {
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
           <div className="text-center">
             <UserAvatar user={user} className="w-20 h-20 sm:w-24 sm:h-24 rounded-full mx-auto border-4 border-primary shadow-lg object-cover" />
-            <p className="text-slate-400 mt-2 text-xs sm:text-sm break-all">{user.email}</p>
+            <p className="text-slate-500 mt-2 text-xs sm:text-sm break-all">{user.email}</p>
             {targetIsSuperAdmin && (
               <span className="inline-block mt-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
                 Super Admin (Protected)

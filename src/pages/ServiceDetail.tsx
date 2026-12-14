@@ -83,7 +83,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
           }
         }}
       />
-      <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-white p-6 sm:p-10 rounded-2xl shadow-md border border-slate-100">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-100">
         <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left w-full md:flex-1 min-w-0">
           <div className={`flex items-center justify-center shrink-0 overflow-hidden ${
             service.iconType === 'url' && service.icon
@@ -121,7 +121,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
           {(service.subservices || []).map((ss, i) => (
             <div 
               key={i} 
-              className="bg-white rounded-2xl shadow-md border border-slate-100 hover:border-primary hover:shadow-md transition cursor-pointer group overflow-hidden flex flex-col h-full relative"
+              className="bg-white rounded-2xl shadow-sm border border-slate-100 hover:border-primary hover:shadow-md transition cursor-pointer group overflow-hidden flex flex-col h-full relative"
               onClick={() => navigate(`/services/${service.id}/${slugify(ss.name)}`)}
             >
               {/* Sub-Service Image/Icon Display */}

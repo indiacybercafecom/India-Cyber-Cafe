@@ -555,7 +555,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                 ))}
                               </div>
                             ) : (
-                              <p className="text-xs text-slate-400">No fields. Will use main service fields.</p>
+                              <p className="text-xs text-slate-500">No fields. Will use main service fields.</p>
                             )
                           )}
                         </div>
@@ -593,7 +593,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                   onChange={e => setMainFieldsJson(e.target.value)}
                   placeholder={`Example:\n[\n  {\n    "label": "Full Name",\n    "type": "text"\n  }\n]`}
                 />
-                <p className="text-xs text-slate-400">Edit & toggle mode to apply</p>
+                <p className="text-xs text-slate-500">Edit & toggle mode to apply</p>
               </div>
             ) : (
               <div className="space-y-3">

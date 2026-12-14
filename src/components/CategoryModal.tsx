@@ -146,7 +146,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
                 placeholder="0"
                 min="0"
               />
-              <p className="text-xs text-slate-400 mt-1">Lower numbers appear first (0 = first)</p>
+              <p className="text-xs text-slate-500 mt-1">Lower numbers appear first (0 = first)</p>
             </div>
 
             {/* Preview */}

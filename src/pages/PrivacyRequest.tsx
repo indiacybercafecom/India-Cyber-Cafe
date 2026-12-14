@@ -183,7 +183,7 @@ export function PrivacyRequestPage() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="lg:col-span-2 rounded-2xl bg-white p-6 sm:p-10 shadow-md border border-slate-100"
+              className="lg:col-span-2 rounded-2xl bg-white p-6 sm:p-10 shadow-sm border border-slate-100"
             >
               {submittedTicket ? (
                 <div className="space-y-6 text-center py-6">
@@ -334,7 +334,7 @@ export function PrivacyRequestPage() {
                       minLength={10}
                       maxLength={4000}
                     />
-                    <p className="text-xs text-slate-400 text-right">
+                    <p className="text-xs text-slate-500 text-right">
                       {description.length} / 4000 characters
                     </p>
                   </div>
@@ -359,7 +359,7 @@ export function PrivacyRequestPage() {
 
             {/* Officer Sidebar */}
             <div className="space-y-6">
-              <div className="rounded-2xl bg-white p-6 shadow-md border border-slate-100 space-y-4">
+              <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100 space-y-4">
                 <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-navy">
                     <IconRenderer name="user-check" className="h-5 w-5" />
@@ -418,7 +418,7 @@ export function PrivacyRequestPage() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="rounded-2xl bg-white p-6 sm:p-10 shadow-md border border-slate-100 max-w-2xl mx-auto space-y-6"
+            className="rounded-2xl bg-white p-6 sm:p-10 shadow-sm border border-slate-100 max-w-2xl mx-auto space-y-6"
           >
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-navy">Track Request Status</h2>

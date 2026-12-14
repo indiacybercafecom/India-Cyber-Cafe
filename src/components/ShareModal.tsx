@@ -81,7 +81,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
               <h3 id="share-modal-title" className="text-base sm:text-lg font-bold text-navy">
                 Share {data.category}
               </h3>
-              <p className="text-xs text-slate-400">Share via social apps or copy link</p>
+              <p className="text-xs text-slate-500">Share via social apps or copy link</p>
             </div>
           </div>
           <button

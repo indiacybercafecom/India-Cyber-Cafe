@@ -65,7 +65,7 @@ function BreakdownList({ title, items }: { title: string; items: LabelCount[] })
     <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
       <h4 className="text-xs font-semibold text-slate-400 mb-3">{title}</h4>
       {items.length === 0 ? (
-        <p className="text-sm text-slate-400">No data yet</p>
+        <p className="text-sm text-slate-500">No data yet</p>
       ) : (
         <ul className="space-y-2">
           {items.map(item => (
@@ -226,24 +226,24 @@ export function VisitorAnalyticsDashboard() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-slate-400">Unique Visitors</span>
-          <p className="text-2xl sm:text-3xl font-bold text-navy">{totals?.uniqueVisitors ?? '-'}</p>
-          <p className="text-xs text-slate-400">{totals ? `${totals.totalVisits} visits` : ''}</p>
+          <span className="text-sm text-ink-muted">Unique Visitors</span>
+          <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">{totals?.uniqueVisitors ?? '-'}</p>
+          <p className="text-xs text-slate-500">{totals ? `${totals.totalVisits} visits` : ''}</p>
         </div>
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-emerald-600">New Visitors</span>
-          <p className="text-2xl sm:text-3xl font-bold text-emerald-600">{totals?.newVisitors ?? '-'}</p>
-          <p className="text-xs text-slate-400">First visit in this period</p>
+          <span className="text-sm text-ink-muted">New Visitors</span>
+          <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">{totals?.newVisitors ?? '-'}</p>
+          <p className="text-xs text-slate-500">First visit in this period</p>
         </div>
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-blue-600">Returning Visitors</span>
-          <p className="text-2xl sm:text-3xl font-bold text-blue-600">{totals?.returningVisitors ?? '-'}</p>
-          <p className="text-xs text-slate-400">{totals ? `${totals.returningVisits} returning visits` : ''}</p>
+          <span className="text-sm text-ink-muted">Returning Visitors</span>
+          <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">{totals?.returningVisitors ?? '-'}</p>
+          <p className="text-xs text-slate-500">{totals ? `${totals.returningVisits} returning visits` : ''}</p>
         </div>
         <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-          <span className="text-xs font-semibold text-amber-600">Page Views</span>
-          <p className="text-2xl sm:text-3xl font-bold text-amber-600">{totals?.pageViews ?? '-'}</p>
-          <p className="text-xs text-slate-400">Consented visitors only</p>
+          <span className="text-sm text-ink-muted">Page Views</span>
+          <p className="mt-1 text-2xl sm:text-[32px] sm:leading-10 font-semibold text-ink-strong tabular">{totals?.pageViews ?? '-'}</p>
+          <p className="text-xs text-slate-500">Consented visitors only</p>
         </div>
       </div>
 
@@ -330,7 +330,7 @@ export function VisitorAnalyticsDashboard() {
           </div>
         </div>
         {!summary || summary.daily.length === 0 ? (
-          <p className="text-sm text-slate-400">{loading ? 'Loading...' : 'No visits recorded in this period yet.'}</p>
+          <p className="text-sm text-slate-500">{loading ? 'Loading...' : 'No visits recorded in this period yet.'}</p>
         ) : (
           <div className="flex items-end gap-1 h-32 overflow-x-auto">
             {summary.daily.map(d => {
@@ -356,7 +356,7 @@ export function VisitorAnalyticsDashboard() {
       </div>
 
       {/* Visit history */}
-      <div className="bg-white rounded-2xl shadow-md overflow-hidden border border-slate-100">
+      <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-100">
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-bold text-navy">Visit history</h4>
           <span className="text-xs text-slate-400">
@@ -370,7 +370,7 @@ export function VisitorAnalyticsDashboard() {
           <div className="p-12 text-center space-y-2">
             <IconRenderer name="fingerprint" className="h-10 w-10 text-slate-300 mx-auto" />
             <h4 className="font-bold text-navy">No Visits Found</h4>
-            <p className="text-sm text-slate-400">Visits appear here once visitors accept analytics cookies.</p>
+            <p className="text-sm text-slate-500">Visits appear here once visitors accept analytics cookies.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -432,7 +432,7 @@ export function VisitorAnalyticsDashboard() {
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="font-bold text-navy">Visitor history</h3>
-                <p className="font-mono text-xs text-slate-400 truncate">{selectedKey}</p>
+                <p className="font-mono text-xs text-slate-500 truncate">{selectedKey}</p>
               </div>
               <button type="button" onClick={() => setSelectedKey(null)} className="p-2 rounded-xl hover:bg-slate-100" aria-label="Close">
                 <IconRenderer name="x" className="w-5 h-5 text-slate-500" />
@@ -440,17 +440,17 @@ export function VisitorAnalyticsDashboard() {
             </div>
             <div className="p-6 overflow-y-auto space-y-5">
               {historyLoading || !history ? (
-                <p className="text-center text-slate-400 py-8">Loading history...</p>
+                <p className="text-center text-slate-500 py-8">Loading history...</p>
               ) : (
                 <>
                   {history.visitor && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">First seen</p><p className="font-bold text-navy">{formatIST(history.visitor.firstSeenAt)}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Last seen</p><p className="font-bold text-navy">{formatIST(history.visitor.lastSeenAt)}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Visits</p><p className="font-bold text-navy">{history.visitor.totalVisits}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Page views</p><p className="font-bold text-navy">{history.visitor.totalPageViews}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-500 font-semibold">First seen</p><p className="font-bold text-navy">{formatIST(history.visitor.firstSeenAt)}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-500 font-semibold">Last seen</p><p className="font-bold text-navy">{formatIST(history.visitor.lastSeenAt)}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-500 font-semibold">Visits</p><p className="font-bold text-navy">{history.visitor.totalVisits}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-500 font-semibold">Page views</p><p className="font-bold text-navy">{history.visitor.totalPageViews}</p></div>
                       <div className="p-3 rounded-xl bg-slate-50 col-span-2 sm:col-span-4">
-                        <p className="text-xs text-slate-400 font-semibold">Device</p>
+                        <p className="text-xs text-slate-500 font-semibold">Device</p>
                         <p className="font-medium text-navy">
                           {history.visitor.device?.deviceType} · {history.visitor.device?.os} · {history.visitor.device?.browser} {history.visitor.device?.browserVersion}
                           {history.visitor.device?.screen ? ` · ${history.visitor.device.screen}` : ''}

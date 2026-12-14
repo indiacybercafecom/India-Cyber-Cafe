@@ -146,7 +146,7 @@ export function ResetPassword() {
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">
                 {resetSuccess ? 'Password Reset Complete' : 'Set New Password'}
               </h2>
-              <p className="text-slate-400 mt-2 text-xs sm:text-sm">
+              <p className="text-slate-500 mt-2 text-xs sm:text-sm">
                 {resetSuccess
                   ? 'Your account password has been updated securely.'
                   : 'Enter and confirm your new secure password below.'}
@@ -177,7 +177,7 @@ export function ResetPassword() {
                 <div className="space-y-3">
                   <Link
                     to="/forgot-password"
-                    className="block text-center w-full bg-navy text-white py-3.5 rounded-xl font-bold text-sm shadow-md transition"
+                    className="block text-center w-full bg-navy text-white min-h-11 py-3 rounded-xl font-semibold text-sm hover:bg-navy-light transition-colors"
                   >
                     Request a New Reset Link
                   </Link>
@@ -210,7 +210,7 @@ export function ResetPassword() {
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
-                  className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition text-sm sm:text-base cursor-pointer"
+                  className="btn-primary w-full min-h-12 cursor-pointer"
                 >
                   Sign In Now
                 </button>
@@ -303,7 +303,7 @@ export function ResetPassword() {
                 <button
                   type="submit"
                   disabled={submitting || !isFormValid}
-                  className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+                  className="btn-primary w-full min-h-12"
                 >
                   {submitting ? 'Updating Password...' : 'Save New Password'}
                 </button>

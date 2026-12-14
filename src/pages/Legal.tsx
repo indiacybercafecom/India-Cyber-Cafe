@@ -63,7 +63,7 @@ export function Legal() {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="bg-white rounded-2xl shadow-md p-6 sm:p-12 border border-slate-100"
+          className="bg-white rounded-2xl shadow-sm p-6 sm:p-12 border border-slate-100"
         >
           {/* PRIVACY POLICY & DPDP NOTICE */}
           {activeType === 'privacy' && (
@@ -759,7 +759,7 @@ export function Legal() {
 
           {/* Footer Info */}
           <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-slate-400 text-xs">
+            <p className="text-slate-500 text-xs">
               © {new Date().getFullYear()} India Cyber Cafe. All rights reserved.
             </p>
             <div className="flex flex-wrap items-center gap-4 text-xs text-navy">
