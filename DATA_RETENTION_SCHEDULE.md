@@ -26,6 +26,7 @@ Once the retention period has lapsed, personal data must be irreversibly deleted
 | **Instant Call-Back Requests** | Quick Callback Modal | Returning customer phone inquiries | **30 Days** from resolution | Customer relationship follow-up | Automated database cleanup or log rotation |
 | **Privacy Requests & Grievances** | `/privacy-request` & Admin Portal | Tracking DPDP rights, audits, compliance proof | **3 Years** from resolution date | Evidence of compliance under DPDP Section 8 and Consumer Protection Rules | Exportable encrypted audit log, then secure purge |
 | **Consent Preferences** | Consent Banner & Modal | Tracking visitor cookie/analytics consent | **12 Months** (or until reset by user) | DPDP accountability requirements | LocalStorage expiry / client overwrite |
+| **Visitor Analytics (FingerprintJS)** | Site-wide, only after analytics consent | Counting unique / new / returning visits, pages, device & browser type | **180 Days** from last activity (configurable via `VISITOR_ANALYTICS_RETENTION_DAYS`) | Aggregate traffic measurement; visitor ID pseudonymised with server-side HMAC, no IP, name, email or query strings stored | Automated purge every 6 hours; immediate erasure on consent withdrawal or admin erasure (`/admin/visitor-analytics`) |
 | **Server & Access Logs** | Node/Express middleware | Security monitoring, incident investigation | **180 Days** | CERT-In Directions 2022 on ICT log preservation | Automated log rotation & secure shredding |
 
 ---

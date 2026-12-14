@@ -16,6 +16,7 @@ import { exportDataComprehensive } from '../services/exportService';
 import { generateSlug } from '../utils/slugGenerator';
 import { fetchAdminPrivacyRequests, updatePrivacyRequestStatus, PRIVACY_REQUEST_CATEGORIES } from '../services/privacyRequestService';
 import { UserAvatar } from '../components/UserAvatar';
+import { VisitorAnalyticsDashboard } from '../components/VisitorAnalyticsDashboard';
 import {
   formatPaymentMethodLabel,
   formatPaymentStatusLabel,
@@ -112,7 +113,7 @@ export function Admin({
 }: AdminProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  type AdminTab = 'apps' | 'users' | 'services' | 'payments' | 'products' | 'documents' | 'orders' | 'reviews' | 'privacy';
+  type AdminTab = 'apps' | 'users' | 'services' | 'payments' | 'products' | 'documents' | 'orders' | 'reviews' | 'privacy' | 'visitors';
   const tabFromPath = (pathname: string): AdminTab => {
     const section = pathname.split('/')[2];
     const sectionMap: Record<string, AdminTab> = {
@@ -125,6 +126,7 @@ export function Admin({
       reviews: 'reviews',
       payments: 'payments',
       'privacy-requests': 'privacy',
+      'visitor-analytics': 'visitors',
     };
     return sectionMap[section] || 'apps';
   };
@@ -139,6 +141,7 @@ export function Admin({
       reviews: 'reviews',
       payments: 'payments',
       privacy: 'privacy-requests',
+      visitors: 'visitor-analytics',
     };
     return `/admin/${sectionMap[nextTab]}`;
   };
@@ -181,6 +184,7 @@ export function Admin({
     { id: 'reviews', label: 'Reviews', icon: 'star' },
     { id: 'payments', label: 'Payments', icon: 'credit-card' },
     { id: 'privacy', label: 'Privacy & Grievances', icon: 'shield-check' },
+    { id: 'visitors', label: 'Visitor Analytics', icon: 'fingerprint' },
   ] as const;
   const selectedSection = sectionOptions.find(option => option.id === tab) || sectionOptions[0];
 
@@ -1658,6 +1662,8 @@ export function Admin({
                   onClick={() => {
                     if (tab === 'privacy') {
                       exportPrivacyRequests();
+                    } else if (tab === 'visitors') {
+                      showToast('Use "Export CSV" inside Visitor Analytics to export visit history.', 'info');
                     } else {
                       exportToExcel(tab);
                     }
@@ -1672,6 +1678,12 @@ export function Admin({
             </div>
           </div>
         </div>
+      )}
+
+      {tab === 'visitors' && (
+        <ErrorBoundary>
+          <VisitorAnalyticsDashboard />
+        </ErrorBoundary>
       )}
 
       {tab === 'privacy' && (

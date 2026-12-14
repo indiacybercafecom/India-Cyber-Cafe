@@ -246,6 +246,23 @@
       ".read": false,
       ".write": false,
       ".indexOn": ["state", "createdAt", "updatedAt"]
+    },
+
+    "visitorAnalytics": {
+      ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": false,
+      "visitors": {
+        ".indexOn": ["lastSeenAt", "firstSeenAt"]
+      },
+      "visits": {
+        ".indexOn": ["startedAt", "lastActivityAt", "visitorKey"]
+      },
+      "pageViews": {
+        ".indexOn": ["at", "visitorKey", "visitId"]
+      },
+      "eventIds": {
+        ".indexOn": [".value"]
+      }
     }
   }
 }

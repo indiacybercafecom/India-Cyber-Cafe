@@ -301,6 +301,15 @@ async function isRtdbAdminUsable(): Promise<boolean> {
   return rtdbProbeInFlight;
 }
 
+/**
+ * Shared accessor for other server modules (e.g. visitor analytics) that need the
+ * already-initialised Admin SDK Realtime Database. Returns null when the Admin SDK
+ * is not configured/usable (or in test mode) so callers can fall back safely.
+ */
+export async function getUsableAdminRtdb(): Promise<Database | null> {
+  return (await isRtdbAdminUsable()) ? rtdbAdmin : null;
+}
+
 function redactSensitiveText(input: unknown): string {
   return String(input || '')
     .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '[redacted-id]')

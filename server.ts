@@ -13,6 +13,11 @@ import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/univers
 import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
+import {
+  createVisitorAnalyticsRouter,
+  configureVisitorAnalytics,
+  startVisitorAnalyticsRetentionJob
+} from "./src/server/visitorAnalyticsService.js";
 import { getApps } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
 import {
@@ -46,6 +51,7 @@ import {
   verifyCallerWithRole,
   requireAuthenticatedCaller,
   requireAdminMiddleware,
+  getUsableAdminRtdb,
   handleGetOperatorApplication,
   handleOperatorUpdateApplication,
   handleOperatorUploadAttachment,
@@ -2209,6 +2215,11 @@ async function startServer() {
       res.status(500).json({ success: false, error: "Failed to update request" });
     }
   });
+
+  // Visitor analytics (FingerprintJS v5, consent-gated) + admin Visitor Analytics dashboard APIs
+  configureVisitorAnalytics({ getAdminDb: getUsableAdminRtdb });
+  app.use('/api', createVisitorAnalyticsRouter({ requireAdmin: requireAdminMiddleware }));
+  startVisitorAnalyticsRetentionJob();
 
   // Mount Google Drive API routes
   app.use('/api/drive', driveRouter);

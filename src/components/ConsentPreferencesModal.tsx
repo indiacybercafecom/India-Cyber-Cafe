@@ -130,7 +130,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
                 <div className="space-y-1">
                   <span className="font-bold text-sm sm:text-base text-navy">Analytics & Performance</span>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Helps us understand website traffic, error rates, and load performance using aggregated metrics via Google / Firebase Analytics (ID: G-HKXGED0EB0). No advertising profiles are created.
+                    Helps us understand website traffic, error rates, and load performance using aggregated metrics via Google / Firebase Analytics (ID: G-HKXGED0EB0), plus first-party visit statistics (new vs returning visits, pages, device & browser type) using a pseudonymous browser identifier (FingerprintJS). No advertising profiles are created, and turning this off erases your visit history.
                   </p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">

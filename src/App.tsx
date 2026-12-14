@@ -28,6 +28,7 @@ import { auth } from './firebase';
 import { signOut } from 'firebase/auth';
 import { showToast } from './components/Toast';
 import { ConsentBanner } from './components/ConsentBanner';
+import { VisitorTracker } from './components/VisitorTracker';
 import { clearAllDrafts } from './utils/applyDraftStore';
 import { Service, Application, UserProfile } from './types';
 import { isAdminUser, isOperatorUser, isUserDisabled } from './utils/permissions';
@@ -846,6 +847,7 @@ function AppContent() {
 
       <Footer />
       <ConsentBanner />
+      <VisitorTracker />
 
       <ConfirmationModal
         isOpen={isLogoutConfirmOpen}

@@ -13,3 +13,4 @@ data/firebase-service-account.json
 icc_data/
 uploads/
 persistent_uploads/
+data/visitor_analytics.json
