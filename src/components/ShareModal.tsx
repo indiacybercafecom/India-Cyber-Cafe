@@ -74,7 +74,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-navy">
               <IconRenderer name="share" className="w-4 h-4" />
             </div>
             <div>
@@ -117,7 +117,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
                   {data.category}
                 </span>
                 {data.price !== undefined && (
-                  <span className="text-xs font-bold text-primary">
+                  <span className="text-xs font-bold text-navy">
                     ₹{data.price}
                     {data.originalPrice && data.originalPrice > data.price && (
                       <span className="ml-1 text-xs text-slate-400 line-through font-normal">

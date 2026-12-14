@@ -187,7 +187,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={() => navigate('/store')}
-          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition"
+          className="flex items-center gap-2 text-navy font-semibold hover:gap-3 transition"
         >
           <IconRenderer name="arrow-left" className="w-4 h-4" />
           Back to Store
@@ -236,7 +236,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
         <div className="space-y-4 sm:space-y-6">
           {/* Category & Title */}
           <div>
-            <p className="text-primary text-xs sm:text-sm font-semibold mb-2">
+            <p className="text-navy text-xs sm:text-sm font-semibold mb-2">
               {(product.name || '').split(' ')[0]}
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-navy mb-2">
@@ -300,7 +300,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
             </div>
           ) : product.turnaroundTime ? (
             <div className="flex items-center gap-2 text-slate-600 text-sm">
-              <IconRenderer name="clock" className="w-4 h-4 text-primary" />
+              <IconRenderer name="clock" className="w-4 h-4 text-navy" />
               <span>Turnaround time: {product.turnaroundTime}</span>
             </div>
           ) : null}
@@ -389,7 +389,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
                 className="p-4 bg-navy/5 border border-primary/25 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <IconRenderer name="lock" className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <IconRenderer name="lock" className="w-4 h-4 text-navy shrink-0 mt-0.5" />
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                     Please <span className="font-semibold text-navy">login to your account</span> to unlock purchase and secure buyer-only digital download. Your product &amp; quantity will be preserved.
                   </p>
@@ -410,7 +410,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
           {/* Features */}
           <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-200">
             <div className="flex items-center gap-2">
-              <IconRenderer name="shield-check" className="w-4 h-4 text-primary" />
+              <IconRenderer name="shield-check" className="w-4 h-4 text-navy" />
               <span className="text-xs sm:text-sm text-slate-600">Quality Assured</span>
             </div>
             <div className="flex items-center gap-2">
@@ -422,11 +422,11 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
               <span className="text-xs sm:text-sm text-slate-600">{product.productType === 'virtual' ? 'Instant Download' : 'Fast Delivery'}</span>
             </div>
             <div className="flex items-center gap-2">
-              <IconRenderer name="headset" className="w-4 h-4 text-primary" />
+              <IconRenderer name="headset" className="w-4 h-4 text-navy" />
               <span className="text-xs sm:text-sm text-slate-600">24/7 Support</span>
             </div>
             <div className="flex items-center gap-2">
-              <IconRenderer name="check-circle" className="w-4 h-4 text-primary" />
+              <IconRenderer name="check-circle" className="w-4 h-4 text-navy" />
               <span className="text-xs sm:text-sm text-slate-600">Satisfaction</span>
             </div>
           </div>

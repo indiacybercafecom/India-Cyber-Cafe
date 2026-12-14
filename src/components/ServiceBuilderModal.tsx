@@ -391,7 +391,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                         </div>
                         
                         {/* Sub-service specific fields */}
-                        <div className="pl-3 sm:pl-6 border-l-4 border-primary/30 space-y-3 bg-primary/5 p-3 sm:p-4 rounded-lg sm:rounded-xl">
+                        <div className="pl-3 sm:pl-6 /30 space-y-3 bg-primary/5 p-3 sm:p-4 rounded-lg sm:rounded-xl">
                           <div className="flex justify-between items-center gap-2 flex-wrap">
                             <h5 className="text-xs font-bold text-navy/70">Fields</h5>
                             <div className="flex gap-2">
@@ -409,7 +409,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                     newSS[i].fields!.push({ label: '', type: 'text' });
                                     setSubservices(newSS);
                                   }}
-                                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white"
+                                  className="text-xs font-bold text-navy hover:underline flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white"
                                 >
                                   <IconRenderer name="plus" className="w-3 h-3" /> Field
                                 </button>
@@ -506,7 +506,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
 
                                     {/* Dropdown Options for Sub-Service Fields */}
                                     {(f.type === 'select' || f.type === 'multiselect') && (
-                                      <div className="ml-3 sm:ml-4 pl-3 sm:pl-3 border-l-4 border-primary/30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
+                                      <div className="ml-3 sm:ml-4 pl-3 sm:pl-3 /30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
                                         <label className="block text-xs font-bold text-navy/70">Options</label>
                                         <div className="space-y-1">
                                           {(f.options || []).map((opt, optIdx) => (
@@ -545,7 +545,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                             newSS[i].fields![fi].options!.push('');
                                             setSubservices(newSS);
                                           }}
-                                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
+                                          className="text-xs font-bold text-navy hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
                                         >
                                           <IconRenderer name="plus" className="w-3 h-3" /> Add Option
                                         </button>
@@ -638,7 +638,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
 
                     {/* Dropdown Options Editor - Show when field type is 'select' */}
                     {(f.type === 'select' || f.type === 'multiselect') && (
-                      <div className="ml-3 sm:ml-4 pl-3 border-l-4 border-primary/30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
+                      <div className="ml-3 sm:ml-4 pl-3 /30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
                         <label className="block text-xs font-bold text-navy/70">Dropdown Options</label>
                         <div className="space-y-2">
                           {(f.options || []).map((opt, optIdx) => (
@@ -677,7 +677,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                             newFields[i].options!.push('');
                             setFields(newFields);
                           }}
-                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
+                          className="text-xs font-bold text-navy hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
                         >
                           <IconRenderer name="plus" className="w-3 h-3" /> Add Option
                         </button>

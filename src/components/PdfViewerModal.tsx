@@ -565,7 +565,7 @@ export function PdfViewerModal({
                 className="rounded-lg p-1.5 text-navy transition hover:bg-white hover:shadow-sm sm:p-2 cursor-pointer disabled:opacity-50"
               >
                 {downloading ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4 text-primary" />
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4 text-navy" />
                 ) : (
                   <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 )}
@@ -598,7 +598,7 @@ export function PdfViewerModal({
                 <button
                   type="button"
                   onClick={() => setUseNativeViewer(false)}
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-navy hover:underline"
                 >
                   Switch back to standard canvas viewer
                 </button>

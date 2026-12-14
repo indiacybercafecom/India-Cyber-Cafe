@@ -138,7 +138,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
                       <img src={secureUrl(ss.image)} alt={ss.name} className="w-full h-full object-contain" />
                     )
                   ) : (
-                    <IconRenderer name={ss.image || 'file-circle-plus'} className="w-10 h-10 sm:w-12 sm:h-12 text-primary" />
+                    <IconRenderer name={ss.image || 'file-circle-plus'} className="w-10 h-10 sm:w-12 sm:h-12 text-navy" />
                   )}
                   <div className="absolute top-3 right-3 z-10">
                     <ShareButton
@@ -161,7 +161,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
                       {ss.originalCharge && ss.originalCharge > ss.charge && (
                         <span className="text-xs text-slate-400 line-through">₹{ss.originalCharge}</span>
                       )}
-                      <span className="text-lg font-bold text-primary">₹{ss.charge}</span>
+                      <span className="text-lg font-bold text-navy">₹{ss.charge}</span>
                     </div>
                     {ss.originalCharge && ss.originalCharge > ss.charge && (
                       <span className="inline-block bg-green-100 text-green-600 text-xs font-bold px-2 py-0.5 rounded-full mt-1">

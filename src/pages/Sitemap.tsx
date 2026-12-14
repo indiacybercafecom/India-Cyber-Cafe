@@ -180,7 +180,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
                   </Link>
                   {s.description && <p className="text-xs text-slate-500 mt-0.5">{s.description}</p>}
                 </div>
-                <Link to={`/services/${s.id}`} className="text-xs font-semibold text-primary hover:underline whitespace-nowrap self-start sm:self-auto">
+                <Link to={`/services/${s.id}`} className="text-xs font-semibold text-navy hover:underline whitespace-nowrap self-start sm:self-auto">
                   View Service Page →
                 </Link>
               </div>
@@ -232,7 +232,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
               </div>
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="font-bold text-[#07166b]">₹{p.price}</span>
-                <Link to={`/store/${p.category}/${productUrlSlug(p)}`} className="text-primary font-semibold hover:underline">View Product →</Link>
+                <Link to={`/store/${p.category}/${productUrlSlug(p)}`} className="text-navy font-semibold hover:underline">View Product →</Link>
               </div>
             </div>
           ))}
@@ -266,7 +266,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                       PDF Document
                     </span>
-                    <Link to={`/forms-documents/${catSlug}/${docSlug}`} className="text-primary font-semibold hover:underline">Download →</Link>
+                    <Link to={`/forms-documents/${catSlug}/${docSlug}`} className="text-navy font-semibold hover:underline">Download →</Link>
                   </div>
                 </div>
               );

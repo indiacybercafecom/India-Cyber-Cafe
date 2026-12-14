@@ -141,7 +141,7 @@ export function PaymentMethodSelector({
               </div>
             </div>
             <div
-              className="text-xl sm:text-2xl font-bold text-primary shrink-0"
+              className="text-xl sm:text-2xl font-bold text-navy shrink-0"
               data-testid="payment-selector-charge"
             >
               {formatRupees(charge)}

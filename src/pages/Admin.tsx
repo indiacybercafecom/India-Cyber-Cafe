@@ -604,7 +604,7 @@ export function Admin({
               className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition bg-white font-bold text-navy text-sm flex items-center justify-between gap-3"
             >
               <span className="flex items-center gap-2">
-                <IconRenderer name={selectedSection.icon} className="w-4 h-4 text-primary" />
+                <IconRenderer name={selectedSection.icon} className="w-4 h-4 text-navy" />
                 {selectedSection.label}
               </span>
               <IconRenderer name={isSectionDropdownOpen ? 'chevron-up' : 'chevron-down'} className="w-4 h-4 text-slate-500" />
@@ -856,7 +856,7 @@ export function Admin({
                     >
                       <span className="flex items-center justify-between gap-3">
                         {option.label}
-                        {userRoleFilter === option.value && <IconRenderer name="check" className="w-4 h-4 text-primary" />}
+                        {userRoleFilter === option.value && <IconRenderer name="check" className="w-4 h-4 text-navy" />}
                       </span>
                     </button>
                   ))}
@@ -983,7 +983,7 @@ export function Admin({
                     <button onClick={() => onEditService(s)} className="p-2 bg-primary text-navy rounded-lg transition"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
                     <button onClick={() => handleDeleteService(s.id)} className="p-2 bg-red-500 text-white rounded-lg transition"><IconRenderer name="trash" className="w-4 h-4" /></button>
                   </div>
-                  <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-primary mb-4" />
+                  <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-navy mb-4" />
                   <h3 className="text-lg font-bold text-navy">{s.name}</h3>
                   <p className="text-slate-400 text-sm mt-2 line-clamp-2">{s.description}</p>
                 </div>
@@ -1106,7 +1106,7 @@ export function Admin({
                         </button>
                       </div>
                     </div>
-                    <p className="text-xs font-bold text-navy mb-1 line-clamp-2">{cat.name}</p>
+                    <p className="text-sm font-medium text-ink-muted mb-1 line-clamp-2">{cat.name}</p>
                     <p className="text-xs text-slate-500 line-clamp-1">{cat.description}</p>
                   </div>
                 ))}
@@ -1253,8 +1253,8 @@ export function Admin({
             <div className="relative w-full max-w-md"><IconRenderer name="magnifying-glass" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="text" placeholder="Search PDFs..." className="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" value={searchDocuments} onChange={event => setSearchDocuments(event.target.value)} /></div>
             <div className="flex flex-wrap gap-3"><button onClick={() => { setSelectedDocumentCategory(null); setIsDocumentCategoryModalOpen(true); }} className="btn-outline flex items-center justify-center gap-2 px-6 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add Category</button><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary flex items-center justify-center gap-2 px-8 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add PDF</button></div>
           </div>
-          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-xs font-bold text-navy">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
-          {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center shadow-md"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-400">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-primary" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-xs font-bold text-primary">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
+          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-sm font-medium text-ink-muted">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
+          {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center shadow-md"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-400">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-navy" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-sm font-medium text-ink-muted">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
         </div>
       )}
 
@@ -1754,7 +1754,7 @@ export function Admin({
               <button
                 type="button"
                 onClick={() => navigate('/privacy-request')}
-                className="px-4 py-3 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 transition font-bold text-xs sm:text-sm flex items-center gap-2"
+                className="px-4 py-3 rounded-xl bg-primary/10 text-navy hover:bg-primary/20 transition font-bold text-xs sm:text-sm flex items-center gap-2"
               >
                 <IconRenderer name="shield-check" className="w-4 h-4" />
                 Public Form
@@ -1792,7 +1792,7 @@ export function Admin({
                   <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
                     {filteredPrivacyRequests.map(item => (
                       <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="p-4 sm:p-5 font-mono font-bold text-primary">
+                        <td className="p-4 sm:p-5 font-mono font-bold text-navy">
                           {item.id}
                         </td>
                         <td className="p-4 sm:p-5 text-slate-500 whitespace-nowrap">
@@ -1851,7 +1851,7 @@ export function Admin({
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between flex-shrink-0">
               <div>
-                <span className="text-xs font-mono font-bold text-primary">{selectedPrivacyReq.id}</span>
+                <span className="text-xs font-mono font-bold text-navy">{selectedPrivacyReq.id}</span>
                 <h3 className="text-xl font-bold text-navy mt-1">
                   {PRIVACY_REQUEST_CATEGORIES.find(c => c.value === selectedPrivacyReq.category)?.label || selectedPrivacyReq.category}
                 </h3>
@@ -1872,24 +1872,24 @@ export function Admin({
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs sm:text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div>
-                  <span className="font-bold text-slate-400 uppercase text-xs block">Requester Name</span>
+                  <span className="font-bold text-slate-400 text-xs block">Requester Name</span>
                   <span className="font-semibold text-navy text-sm">{selectedPrivacyReq.name}</span>
                 </div>
                 <div>
-                  <span className="font-bold text-slate-400 uppercase text-xs block">Email</span>
-                  <a href={`mailto:${selectedPrivacyReq.email}`} className="text-primary font-medium hover:underline">
+                  <span className="font-bold text-slate-400 text-xs block">Email</span>
+                  <a href={`mailto:${selectedPrivacyReq.email}`} className="text-navy font-medium hover:underline">
                     {selectedPrivacyReq.email}
                   </a>
                 </div>
                 {selectedPrivacyReq.phone && (
                   <div>
-                    <span className="font-bold text-slate-400 uppercase text-xs block">Phone</span>
+                    <span className="font-bold text-slate-400 text-xs block">Phone</span>
                     <span>{selectedPrivacyReq.phone}</span>
                   </div>
                 )}
                 {selectedPrivacyReq.referenceId && (
                   <div>
-                    <span className="font-bold text-slate-400 uppercase text-xs block">Reference ID</span>
+                    <span className="font-bold text-slate-400 text-xs block">Reference ID</span>
                     <span className="font-mono">{selectedPrivacyReq.referenceId}</span>
                   </div>
                 )}
@@ -1945,7 +1945,7 @@ export function Admin({
             <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
               <a
                 href={`mailto:${selectedPrivacyReq.email}?subject=[${selectedPrivacyReq.id}] Privacy Request Update - India Cyber Cafe`}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy hover:underline"
               >
                 <IconRenderer name="envelope" className="w-4 h-4" />
                 Email Applicant Directly
@@ -2047,11 +2047,11 @@ export function Admin({
               {/* Stats */}
               <div className="grid grid-cols-2 gap-2 sm:gap-3 bg-slate-50 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-slate-200">
                 <div>
-                  <p className="text-xs text-slate-500 uppercase font-bold mb-1">Helpfulness</p>
+                  <p className="text-xs text-slate-500 font-bold mb-1">Helpfulness</p>
                   <p className="text-lg sm:text-xl font-bold text-navy">{selectedReview.helpful || 0}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 uppercase font-bold mb-1">Posted</p>
+                  <p className="text-xs text-slate-500 font-bold mb-1">Posted</p>
                   <p className="text-sm text-slate-700">{new Date(selectedReview.date).toLocaleDateString('en-IN')}</p>
                 </div>
               </div>

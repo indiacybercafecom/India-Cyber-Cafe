@@ -192,7 +192,7 @@ export function ForgotPassword() {
             <div className="mt-8 text-center pt-4 border-t border-slate-100">
               <Link
                 to="/login"
-                className="text-primary font-bold hover:text-primary-dark text-sm inline-flex items-center gap-1 transition"
+                className="text-navy font-bold hover:text-primary-dark text-sm inline-flex items-center gap-1 transition"
               >
                 <span>← Back to Login</span>
               </Link>

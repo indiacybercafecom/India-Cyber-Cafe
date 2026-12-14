@@ -322,7 +322,7 @@ export function Track({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-xl sm:text-2xl font-bold text-navy flex items-center gap-2">
-            <IconRenderer name="truck" className="w-6 h-6 text-primary" />
+            <IconRenderer name="truck" className="w-6 h-6 text-navy" />
             Track Order by Order ID
           </h3>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
@@ -449,7 +449,7 @@ export function Track({
                 </p>
                 {guestTrackedOrder.digitalDownloads.map((group, groupIndex) => (
                   <div key={`${group.productName}-${groupIndex}`} className="space-y-2">
-                    <p className="text-xs font-bold text-navy">{group.productName}</p>
+                    <p className="text-sm font-medium text-ink-muted">{group.productName}</p>
                     {group.resources.map((resource, resourceIndex) => {
                       const fileHint = getDigitalFileTypeHint(resource.fileName);
                       return (
@@ -636,7 +636,7 @@ export function Track({
       {/* Loading Indicator */}
       {isLoadingAny && (
         <div className="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-center gap-3 text-slate-600 text-sm font-semibold shadow-sm">
-          <IconRenderer name="spinner" className="w-5 h-5 animate-spin text-primary" />
+          <IconRenderer name="spinner" className="w-5 h-5 animate-spin text-navy" />
           Loading your latest applications and store orders...
         </div>
       )}

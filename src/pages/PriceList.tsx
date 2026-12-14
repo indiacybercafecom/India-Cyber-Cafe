@@ -75,25 +75,24 @@ export function PriceList({ services, products, categories }: PriceListProps) {
         }}
       />
 
-      <header className="relative overflow-hidden rounded-2xl sm:rounded-2xl bg-navy px-5 py-8 text-white shadow-md sm:px-10 sm:py-12">
-        <div className="relative z-10 max-w-3xl">
-          <p className="mb-2 text-xs font-bold text-primary">Transparent pricing</p>
-          <h1 className="text-3xl font-bold leading-tight sm:text-5xl">India Cyber Cafe Price List</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">All service charges, subservice prices and product prices in one public, easy-to-check list.</p>
+      <header className="space-y-2">
+        <div className="max-w-3xl">
+          <p className="mb-1 text-sm font-medium text-ink-muted">Transparent pricing</p>
+          <h1 className="text-[32px] leading-10 font-bold text-navy">India Cyber Cafe price list</h1>
+          <p className="mt-2 max-w-2xl text-base text-ink-muted">All service charges, subservice prices and product prices in one public, easy-to-check list.</p>
         </div>
-        <div className="absolute -right-8 -top-10 h-48 w-48 rounded-full border-[24px] border-primary/20" aria-hidden="true" />
       </header>
 
-      <div className="mx-auto max-w-2xl relative">
+      <div className="max-w-xl relative">
         <IconRenderer name="search" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-        <input type="search" aria-label="Search price list" placeholder="Search services, subservices or products..." className="input-field pl-12 py-3" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
+        <input type="search" aria-label="Search price list" placeholder="Search services or products" className="input-field pl-12" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
       </div>
 
       <section aria-labelledby="service-prices-heading" className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold text-primary">Digital seva</p>
-            <h2 id="service-prices-heading" className="text-2xl font-bold text-navy sm:text-3xl">Services & subservices</h2>
+            <p className="text-sm font-medium text-ink-muted">Digital seva</p>
+            <h2 id="service-prices-heading" className="text-2xl leading-8 font-semibold text-navy">Services & subservices</h2>
           </div>
           <span className="text-right text-xs font-semibold text-slate-500">{servicePriceCount} price{servicePriceCount === 1 ? '' : 's'}</span>
         </div>
@@ -102,14 +101,14 @@ export function PriceList({ services, products, categories }: PriceListProps) {
             <article key={service.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-4 sm:px-5">
                 <h3 className="font-bold text-navy">{service.name}</h3>
-                <button type="button" className="text-xs font-bold text-primary hover:text-primary-dark" onClick={() => navigate(`/services/${service.id}`)}>View service</button>
+                <button type="button" className="text-xs font-bold text-navy hover:text-primary-dark" onClick={() => navigate(`/services/${service.id}`)}>View service</button>
               </div>
               {service.subservices.length > 0 ? (
                 <div className="divide-y divide-slate-100">
                   {service.subservices.map(subservice => (
                     <div key={subservice.name} className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
                       <span className="min-w-0 text-sm text-slate-700">{subservice.name}</span>
-                      <span className="shrink-0 text-right font-bold text-navy">
+                      <span className="shrink-0 text-right font-semibold text-ink-strong tabular">
                         {subservice.originalCharge && subservice.originalCharge > subservice.charge && <span className="mr-2 text-xs font-normal text-slate-400 line-through">{formatPrice(subservice.originalCharge)}</span>}
                         {formatPrice(subservice.charge)}
                       </span>
@@ -126,8 +125,8 @@ export function PriceList({ services, products, categories }: PriceListProps) {
       <section aria-labelledby="product-prices-heading" className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold text-primary">ICC store</p>
-            <h2 id="product-prices-heading" className="text-2xl font-bold text-navy sm:text-3xl">Products</h2>
+            <p className="text-sm font-medium text-ink-muted">ICC store</p>
+            <h2 id="product-prices-heading" className="text-2xl leading-8 font-semibold text-navy">Products</h2>
           </div>
           <span className="text-right text-xs font-semibold text-slate-500">{visibleProducts.length} product{visibleProducts.length === 1 ? '' : 's'}</span>
         </div>
@@ -136,7 +135,7 @@ export function PriceList({ services, products, categories }: PriceListProps) {
           {visibleProducts.map(product => (
             <button type="button" key={product.id} className="grid w-full grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 px-4 py-4 text-left transition-colors last:border-0 hover:bg-orange-50 sm:grid-cols-[1fr_10rem] sm:px-5" onClick={() => navigate(`/store/${product.category}/${productUrlSlug(product)}`)}>
               <span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy sm:text-base">{product.name}</span><span className="mt-1 block text-xs text-slate-500">{categoryName(product.category)}</span></span>
-              <span className="text-right font-bold text-primary">{formatPrice(product.discountedPrice || product.price)}{product.discountedPrice && product.discountedPrice < product.price && <span className="block text-xs font-normal text-slate-400 line-through">{formatPrice(product.price)}</span>}</span>
+              <span className="text-right font-bold text-navy">{formatPrice(product.discountedPrice || product.price)}{product.discountedPrice && product.discountedPrice < product.price && <span className="block text-xs font-normal text-slate-400 line-through">{formatPrice(product.price)}</span>}</span>
             </button>
           ))}
         </div>

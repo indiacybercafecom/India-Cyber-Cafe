@@ -375,7 +375,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </p>
             <button
               onClick={() => setView(view === 'login' ? 'register' : 'login')}
-              className="text-primary text-sm sm:text-base font-bold hover:text-primary-dark transition bg-primary/10 px-4 py-2 rounded-lg border border-primary/20 hover:shadow-md"
+              className="text-navy text-sm sm:text-base font-bold hover:text-primary-dark transition bg-primary/10 px-4 py-2 rounded-lg border border-primary/20 hover:shadow-md"
             >
               {view === 'login' ? 'Create Account' : 'Sign In Here'}
             </button>

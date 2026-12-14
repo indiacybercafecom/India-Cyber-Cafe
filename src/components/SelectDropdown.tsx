@@ -91,7 +91,7 @@ export function SelectDropdown({
               }`}
             >
               <span>{option.label}</span>
-              {value === option.value && <IconRenderer name="check" className="w-4 h-4 shrink-0 text-primary" />}
+              {value === option.value && <IconRenderer name="check" className="w-4 h-4 shrink-0 text-navy" />}
             </button>
           ))}
         </div>

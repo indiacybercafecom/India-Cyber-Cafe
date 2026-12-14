@@ -64,7 +64,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
           {/* Header */}
           <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-navy">
                 <IconRenderer name="shield-check" className="h-6 w-6" />
               </div>
               <div>
@@ -92,11 +92,11 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
             </p>
             <p className="text-xs text-slate-500">
               For complete details, please read our{' '}
-              <Link to="/legal/privacy" onClick={onClose} className="text-primary font-semibold hover:underline">
+              <Link to="/legal/privacy" onClick={onClose} className="text-navy font-semibold hover:underline">
                 Privacy Policy
               </Link>{' '}
               and{' '}
-              <Link to="/legal/terms" onClick={onClose} className="text-primary font-semibold hover:underline">
+              <Link to="/legal/terms" onClick={onClose} className="text-navy font-semibold hover:underline">
                 Terms of Service
               </Link>.
             </p>
@@ -182,7 +182,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
               <button
                 type="button"
                 onClick={handleSave}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-primary text-primary text-xs sm:text-sm font-semibold hover:bg-primary/5 transition"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-primary text-navy text-xs sm:text-sm font-semibold hover:bg-primary/5 transition"
               >
                 Save Preferences
               </button>

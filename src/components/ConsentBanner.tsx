@@ -54,7 +54,7 @@ export function ConsentBanner() {
             aria-label="Privacy and Cookie Consent"
           >
             <div className="flex items-start gap-3.5">
-              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-navy">
                 <IconRenderer name="shield-check" className="h-5 w-5" />
               </div>
               <div className="space-y-2 flex-1">
@@ -74,14 +74,14 @@ export function ConsentBanner() {
                   We use strictly necessary cookies to operate India Cyber Cafe and secure payment transactions. With your consent, we also use optional analytics to measure site traffic and enhance service delivery.
                 </p>
                 <div className="text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
-                  <Link to="/legal/privacy" className="text-primary font-medium hover:underline">
+                  <Link to="/legal/privacy" className="text-navy font-medium hover:underline">
                     Read Privacy Policy
                   </Link>
                   <span>•</span>
                   <button
                     type="button"
                     onClick={handleOpenPreferences}
-                    className="text-primary font-medium hover:underline"
+                    className="text-navy font-medium hover:underline"
                   >
                     Customize Choices
                   </button>

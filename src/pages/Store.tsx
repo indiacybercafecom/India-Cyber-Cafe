@@ -281,8 +281,8 @@ export function Store({ products, categories, isLoading = false, error = null, o
               {/* Content */}
               <div className="p-3 sm:p-4">
                 {/* Category */}
-                <p className="text-xs text-primary font-semibold mb-1 sm:mb-2">
-                  {product.category}
+                <p className="text-xs text-ink-muted font-medium capitalize mb-1 sm:mb-2">
+                  {String(product.category || '').replace(/-/g, ' ')}
                 </p>
 
                 {/* Name */}
@@ -324,8 +324,8 @@ export function Store({ products, categories, isLoading = false, error = null, o
                 </div>
 
                 {/* CTA */}
-                <button className="w-full btn-primary text-xs py-1.5 sm:py-2 rounded-lg">
-                  View Details
+                <button className="w-full btn-outline min-h-10 py-2 text-sm">
+                  View details
                 </button>
               </div>
             </div>

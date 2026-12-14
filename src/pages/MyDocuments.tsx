@@ -622,7 +622,7 @@ export function MyDocuments() {
   if (authLoading || checkingStatus) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
+        <Loader2 className="w-10 h-10 text-navy animate-spin mb-4" />
         <h3 className="text-lg font-bold text-navy">Checking Documents</h3>
         <p className="text-sm text-slate-500 mt-1">Verifying your Google Drive authorization...</p>
       </div>
@@ -639,7 +639,7 @@ export function MyDocuments() {
         />
         <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-md text-center space-y-6">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl mx-auto flex items-center justify-center">
-            <Lock className="w-8 h-8 text-primary" />
+            <Lock className="w-8 h-8 text-navy" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-navy">Sign In Required</h1>
@@ -676,7 +676,7 @@ export function MyDocuments() {
         <div className="max-w-xl w-full bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-md space-y-6">
           <div className="text-center space-y-3">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm">
-              <HardDrive className="w-8 h-8 text-primary" />
+              <HardDrive className="w-8 h-8 text-navy" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-navy">Connect Google Drive</h1>
             <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
@@ -731,7 +731,7 @@ export function MyDocuments() {
           {/* Transparency & Security Callout */}
           <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200 text-xs text-blue-900 space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-navy">
-              <ShieldCheck className="w-4 h-4 text-primary" />
+              <ShieldCheck className="w-4 h-4 text-navy" />
               <span>Limited Scope & Privacy Guarantee</span>
             </div>
             <p className="text-slate-600 leading-relaxed">
@@ -749,9 +749,9 @@ export function MyDocuments() {
             </button>
             <p className="text-xs text-center text-slate-400">
               By connecting, you agree to our{' '}
-              <Link to="/legal/privacy" className="text-primary hover:underline">Privacy Policy</Link>{' '}
+              <Link to="/legal/privacy" className="text-navy hover:underline">Privacy Policy</Link>{' '}
               and{' '}
-              <Link to="/legal/terms" className="text-primary hover:underline">Terms & Conditions</Link>.
+              <Link to="/legal/terms" className="text-navy hover:underline">Terms & Conditions</Link>.
             </p>
           </div>
         </div>
@@ -787,7 +787,7 @@ export function MyDocuments() {
             className="fixed inset-0 z-[2500] bg-primary/20 border-4 border-dashed border-primary flex flex-col items-center justify-center p-6 text-navy"
           >
             <div className="bg-white rounded-2xl p-8 shadow-lg flex flex-col items-center text-center">
-              <Upload className="w-16 h-16 text-primary animate-bounce mb-3" />
+              <Upload className="w-12 h-12 text-navy mb-3" />
               <h3 className="text-xl font-bold">Drop Files Here to Upload</h3>
               <p className="text-sm text-slate-500 mt-1">
                 Files will be uploaded directly to your Google Drive.
@@ -852,7 +852,7 @@ export function MyDocuments() {
               <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 text-xs">
                 <span className="font-semibold text-slate-500">
                   {isSearching ? (
-                    <span className="flex items-center gap-2 text-primary font-bold">
+                    <span className="flex items-center gap-2 text-navy font-bold">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       Searching across all folders...
                     </span>
@@ -876,7 +876,7 @@ export function MyDocuments() {
               <div className="overflow-y-auto divide-y divide-slate-100 p-1">
                 {isSearching && searchResults.length === 0 ? (
                   <div className="py-12 flex flex-col items-center justify-center text-center p-4">
-                    <Loader2 className="w-6 h-6 text-primary animate-spin mb-2" />
+                    <Loader2 className="w-6 h-6 text-navy animate-spin mb-2" />
                     <p className="text-xs font-semibold text-slate-600">
                       Searching entire My Documents hierarchy...
                     </p>
@@ -984,9 +984,9 @@ export function MyDocuments() {
       {uploadProgress && (
         <div className="p-3.5 bg-orange-50 border border-orange-200 rounded-2xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Loader2 className="w-5 h-5 text-primary animate-spin shrink-0" />
+            <Loader2 className="w-5 h-5 text-navy animate-spin shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-navy truncate">
+              <p className="text-sm font-medium text-ink-muted truncate">
                 Uploading {uploadProgress.fileName}...
               </p>
               <div className="w-full bg-orange-200/60 h-1.5 rounded-full mt-1.5 overflow-hidden">
@@ -998,7 +998,7 @@ export function MyDocuments() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-bold text-primary">{uploadProgress.percent}%</span>
+            <span className="text-xs font-bold text-navy">{uploadProgress.percent}%</span>
             {uploadCancelRef.current && (
               <button
                 type="button"
@@ -1042,7 +1042,7 @@ export function MyDocuments() {
       {/* Main Content Area */}
       {loadingItems ? (
         <div className="py-20 flex flex-col items-center justify-center text-center">
-          <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+          <Loader2 className="w-8 h-8 text-navy animate-spin mb-3" />
           <p className="text-sm font-semibold text-navy">Loading documents...</p>
         </div>
       ) : loadError ? (
@@ -1084,7 +1084,7 @@ export function MyDocuments() {
               onClick={() => setIsNewFolderOpen(true)}
               className="bg-slate-100 hover:bg-slate-200 text-navy text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 border border-slate-200 transition-colors cursor-pointer"
             >
-              <FolderPlus className="w-4 h-4 text-primary" />
+              <FolderPlus className="w-4 h-4 text-navy" />
               <span>New Folder</span>
             </button>
           </div>
@@ -1248,7 +1248,7 @@ export function MyDocuments() {
                   }}
                   className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
                 >
-                  <Upload className="w-5 h-5 text-primary" />
+                  <Upload className="w-5 h-5 text-navy" />
                   <span>Upload Files</span>
                 </button>
 
@@ -1260,7 +1260,7 @@ export function MyDocuments() {
                   }}
                   className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
                 >
-                  <FolderPlus className="w-5 h-5 text-primary" />
+                  <FolderPlus className="w-5 h-5 text-navy" />
                   <span>New Folder</span>
                 </button>
 
@@ -1440,7 +1440,7 @@ export function MyDocuments() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
-                  <FolderPlus className="w-5 h-5 text-primary" />
+                  <FolderPlus className="w-5 h-5 text-navy" />
                   <span>New Folder</span>
                 </h3>
                 <button
@@ -1503,7 +1503,7 @@ export function MyDocuments() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
-                  <Edit2 className="w-5 h-5 text-primary" />
+                  <Edit2 className="w-5 h-5 text-navy" />
                   <span>Rename {itemToRename.isFolder ? 'Folder' : 'File'}</span>
                 </h3>
                 <button
@@ -1565,7 +1565,7 @@ export function MyDocuments() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
-                  <Move className="w-5 h-5 text-primary" />
+                  <Move className="w-5 h-5 text-navy" />
                   <span>Move "{itemToMove.name}"</span>
                 </h3>
                 <button
@@ -1584,7 +1584,7 @@ export function MyDocuments() {
 
                 {loadingMoveFolders ? (
                   <div className="py-8 flex justify-center">
-                    <Loader2 className="w-6 h-6 text-primary animate-spin" />
+                    <Loader2 className="w-6 h-6 text-navy animate-spin" />
                   </div>
                 ) : (
                   <div className="max-h-60 overflow-y-auto space-y-1.5 border border-slate-200 rounded-2xl p-2">

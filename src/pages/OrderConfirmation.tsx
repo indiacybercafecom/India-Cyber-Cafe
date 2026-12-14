@@ -146,7 +146,7 @@ export function OrderConfirmation() {
             <button
               type="button"
               onClick={() => copyText(order.id, 'Order ID')}
-              className="text-xs font-bold text-primary hover:text-navy bg-primary/10 px-2.5 py-1 rounded-lg transition-colors"
+              className="text-xs font-bold text-navy hover:text-navy bg-primary/10 px-2.5 py-1 rounded-lg transition-colors"
             >
               Copy
             </button>
@@ -331,7 +331,7 @@ export function OrderConfirmation() {
         {(order.isGuest || guestTrackingToken) && (
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
             <p className="text-sm font-bold text-navy flex items-center gap-2">
-              <IconRenderer name="shield-check" className="w-4 h-4 text-primary" />
+              <IconRenderer name="shield-check" className="w-4 h-4 text-navy" />
               Easy Order Access
             </p>
             <p className="text-xs text-slate-600">
@@ -370,7 +370,7 @@ export function OrderConfirmation() {
       {/* Info Section */}
       <div className="max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
-          <IconRenderer name="zap" className="w-6 h-6 text-primary mx-auto mb-2" />
+          <IconRenderer name="zap" className="w-6 h-6 text-navy mx-auto mb-2" />
           <p className="text-xs sm:text-sm font-semibold text-slate-700">
             {Array.isArray(order.digitalDownloads) && order.digitalDownloads.length > 0 ? 'Instant Download' : 'Fast Processing'}
           </p>
@@ -382,13 +382,13 @@ export function OrderConfirmation() {
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
-          <IconRenderer name="truck" className="w-6 h-6 text-primary mx-auto mb-2" />
+          <IconRenderer name="truck" className="w-6 h-6 text-navy mx-auto mb-2" />
           <p className="text-xs sm:text-sm font-semibold text-slate-700">Quick Delivery</p>
           <p className="text-xs text-slate-500 mt-1">Delivered to your doorstep soon</p>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
-          <IconRenderer name="shield-check" className="w-6 h-6 text-primary mx-auto mb-2" />
+          <IconRenderer name="shield-check" className="w-6 h-6 text-navy mx-auto mb-2" />
           <p className="text-xs sm:text-sm font-semibold text-slate-700">Secure & Safe</p>
           <p className="text-xs text-slate-500 mt-1">Your order & payment are protected</p>
         </div>

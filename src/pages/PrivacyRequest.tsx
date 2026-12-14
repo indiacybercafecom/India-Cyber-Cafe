@@ -139,7 +139,7 @@ export function PrivacyRequestPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8 space-y-3"
         >
-          <div className="inline-flex items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary">
+          <div className="inline-flex items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-1 text-xs font-bold text-navy">
             <IconRenderer name="shield-check" className="h-4 w-4" />
             <span>DPDP Act & E-Commerce Compliance</span>
           </div>
@@ -208,7 +208,7 @@ export function PrivacyRequestPage() {
                       <button
                         type="button"
                         onClick={copyTicket}
-                        className="rounded-lg bg-white p-2 text-primary shadow-xs hover:bg-slate-50 transition"
+                        className="rounded-lg bg-white p-2 text-navy shadow-xs hover:bg-slate-50 transition"
                         title="Copy Ticket ID"
                       >
                         <IconRenderer name="clipboard" className="h-4 w-4" />
@@ -361,7 +361,7 @@ export function PrivacyRequestPage() {
             <div className="space-y-6">
               <div className="rounded-2xl bg-white p-6 shadow-md border border-slate-100 space-y-4">
                 <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-navy">
                     <IconRenderer name="user-check" className="h-5 w-5" />
                   </div>
                   <div>
@@ -372,27 +372,27 @@ export function PrivacyRequestPage() {
 
                 <div className="space-y-3 text-xs sm:text-sm text-slate-600">
                   <div>
-                    <span className="font-bold text-navy block text-xs uppercase text-slate-400">Designation</span>
+                    <span className="font-semibold block text-xs text-slate-500">Designation</span>
                     <span>Chief Grievance Redressal Officer</span>
                   </div>
                   <div>
-                    <span className="font-bold text-navy block text-xs uppercase text-slate-400">Entity</span>
+                    <span className="font-semibold block text-xs text-slate-500">Entity</span>
                     <span>India Cyber Cafe (Private Consulting Firm)</span>
                   </div>
                   <div>
-                    <span className="font-bold text-navy block text-xs uppercase text-slate-400">Direct Email</span>
-                    <a href="mailto:icc@indiacybercafe.com" className="text-primary font-medium hover:underline">
+                    <span className="font-semibold block text-xs text-slate-500">Direct Email</span>
+                    <a href="mailto:icc@indiacybercafe.com" className="text-navy font-medium hover:underline">
                       icc@indiacybercafe.com
                     </a>
                   </div>
                   <div>
-                    <span className="font-bold text-navy block text-xs uppercase text-slate-400">Direct Phone</span>
-                    <a href="tel:+919203251821" className="text-primary font-medium hover:underline">
+                    <span className="font-semibold block text-xs text-slate-500">Direct Phone</span>
+                    <a href="tel:+919203251821" className="text-navy font-medium hover:underline">
                       +91 9203251821
                     </a>
                   </div>
                   <div>
-                    <span className="font-bold text-navy block text-xs uppercase text-slate-400">Postal Address</span>
+                    <span className="font-semibold block text-xs text-slate-500">Postal Address</span>
                     <p className="leading-relaxed">
                       House No. 72, Ward No. 04, Village Jobgarh, Post Daga Bargawan, Singrauli, Madhya Pradesh, 486886, India
                     </p>

@@ -1252,7 +1252,7 @@ export function ApplicationDetailsModal({
                           <button
                             type="button"
                             onClick={() => handleOpenAttachment(fileUrls[0], key)}
-                            className="text-primary hover:underline font-bold inline-flex items-center gap-1"
+                            className="text-navy hover:underline font-bold inline-flex items-center gap-1"
                           >
                             <IconRenderer name="external-link" className="w-3 h-3" />
                             View
@@ -1264,7 +1264,7 @@ export function ApplicationDetailsModal({
                                 key={`${key}-${index}`}
                                 type="button"
                                 onClick={() => handleOpenAttachment(url, `${key}-${index + 1}`)}
-                                className="text-primary hover:underline font-bold inline-flex items-center gap-1"
+                                className="text-navy hover:underline font-bold inline-flex items-center gap-1"
                               >
                                 <IconRenderer name="external-link" className="w-3 h-3" />
                                 {`View ${getOrdinalLabel(index)}`}
@@ -1286,7 +1286,7 @@ export function ApplicationDetailsModal({
               <button
                 type="button"
                 onClick={() => handleOpenAttachment(app.fileUrl!, 'completed-file')}
-                className="w-full py-2.5 sm:py-3 px-4 sm:px-6 border-2 border-primary text-primary font-bold rounded-xl hover:bg-primary hover:text-navy transition flex items-center justify-center gap-2 shadow-sm text-sm sm:text-base"
+                className="w-full py-2.5 sm:py-3 px-4 sm:px-6 border-2 border-primary text-navy font-bold rounded-xl hover:bg-primary hover:text-navy transition flex items-center justify-center gap-2 shadow-sm text-sm sm:text-base"
               >
                 <IconRenderer name="download" className="w-4 h-4 sm:w-5 sm:h-5" />
                 Download Completed File
@@ -1331,7 +1331,7 @@ export function ApplicationDetailsModal({
                             type="button"
                             disabled={downloadingAttachment === noteAttachments[0].url}
                             onClick={() => handleOpenAttachment(noteAttachments[0].url, noteAttachments[0].name)}
-                            className="mt-1.5 sm:mt-2 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline disabled:opacity-50"
+                            className="mt-1.5 sm:mt-2 inline-flex items-center gap-1 text-xs font-bold text-navy hover:underline disabled:opacity-50"
                           >
                             <IconRenderer name="download" className="w-3 h-3" />
                             {downloadingAttachment === noteAttachments[0].url
@@ -1348,7 +1348,7 @@ export function ApplicationDetailsModal({
                                 title={att.name}
                                 disabled={downloadingAttachment === att.url}
                                 onClick={() => handleOpenAttachment(att.url, att.name)}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline disabled:opacity-50"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-navy hover:underline disabled:opacity-50"
                               >
                                 <IconRenderer name="external-link" className="w-3 h-3" />
                                 {downloadingAttachment === att.url
@@ -1407,7 +1407,7 @@ export function ApplicationDetailsModal({
                         <div className="space-y-3 pt-1">
                           <div className="flex items-center justify-between gap-2">
                             <h5 className="text-xs sm:text-sm font-bold text-navy flex items-center gap-1.5">
-                              <Reply className="w-3.5 h-3.5 text-primary" />
+                              <Reply className="w-3.5 h-3.5 text-navy" />
                               Reply / Clarification
                             </h5>
                             <div className="flex items-center gap-2">
@@ -1528,7 +1528,7 @@ export function ApplicationDetailsModal({
           {(perms.canAddNote || perms.canUpdateStatus) && (
             <div className="space-y-3 sm:space-y-4 pt-4 border-t border-slate-100" data-testid="staff-controls-section">
               <h4 className="text-base sm:text-lg font-bold text-navy flex items-center gap-2">
-                <IconRenderer name="user-pen" className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
+                <IconRenderer name="user-pen" className="w-4 h-4 sm:w-5 sm:h-5 text-navy" />
                 {perms.isAdmin ? 'Admin Controls' : 'Operator Controls'}
               </h4>
               <div className="space-y-3 sm:space-y-4">

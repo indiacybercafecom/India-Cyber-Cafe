@@ -314,7 +314,7 @@ export function Pay() {
       <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
         <div className="w-full rounded-2xl border border-slate-100 bg-white p-7 sm:p-9 shadow-md text-center">
           {/* Rupee icon badge */}
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-primary shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-navy shadow-sm">
             <span className="text-2xl font-bold">₹</span>
           </div>
 

@@ -1014,7 +1014,7 @@ export function StoreCheckout({
         <button
           type="button"
           onClick={() => navigate(`/store/${categoryId}/${productId}`)}
-          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition mb-4"
+          className="flex items-center gap-2 text-navy font-semibold hover:gap-3 transition mb-4"
         >
           <IconRenderer name="arrow-left" className="w-4 h-4" />
           Back
@@ -1029,7 +1029,7 @@ export function StoreCheckout({
           className="p-4 sm:p-5 bg-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-navy flex items-center justify-center shrink-0">
               <IconRenderer name="lock" className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="space-y-1 min-w-0">
@@ -1097,7 +1097,7 @@ export function StoreCheckout({
           {!isVirtual && product.requiresCustomImage && (
             <div className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-4">
               <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
-                <IconRenderer name="camera" className="w-5 h-5 text-primary" />
+                <IconRenderer name="camera" className="w-5 h-5 text-navy" />
                 Upload Custom Image
               </h2>
 
@@ -1161,7 +1161,7 @@ export function StoreCheckout({
           {/* Delivery Address / Contact Details */}
           <div className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-4">
             <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
-              <IconRenderer name={isVirtual ? 'user' : 'map-pin'} className="w-5 h-5 text-primary" />
+              <IconRenderer name={isVirtual ? 'user' : 'map-pin'} className="w-5 h-5 text-navy" />
               {isVirtual ? 'Contact Details' : 'Delivery Address'}
             </h2>
 
@@ -1363,7 +1363,7 @@ export function StoreCheckout({
           {!user?.uid && emailChecked && !existingUserFound && (
             <div className="bg-blue-50 border border-slate-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-3">
               <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
-                <IconRenderer name="user-plus" className="w-5 h-5 text-primary" />
+                <IconRenderer name="user-plus" className="w-5 h-5 text-navy" />
                 Save Your Order History (Optional)
               </h2>
 
@@ -1500,7 +1500,7 @@ export function StoreCheckout({
                   <button
                     type="button"
                     onClick={handleRedirectToLogin}
-                    className="text-primary font-bold underline hover:text-primary-dark"
+                    className="text-navy font-bold underline hover:text-primary-dark"
                   >
                     login to your account
                   </button>{' '}
@@ -1511,14 +1511,14 @@ export function StoreCheckout({
 
             <p className="text-xs text-slate-500 text-center leading-normal">
               By placing this order, you agree to our{' '}
-              <Link to="/legal/terms" target="_blank" className="text-primary underline">Terms</Link>,{' '}
-              <Link to="/legal/privacy" target="_blank" className="text-primary underline">Privacy Policy</Link>, and{' '}
-              <Link to="/legal/refund" target="_blank" className="text-primary underline">Refund & Cancellation Policy</Link>.
+              <Link to="/legal/terms" target="_blank" className="text-navy underline">Terms</Link>,{' '}
+              <Link to="/legal/privacy" target="_blank" className="text-navy underline">Privacy Policy</Link>, and{' '}
+              <Link to="/legal/refund" target="_blank" className="text-navy underline">Refund & Cancellation Policy</Link>.
             </p>
 
             <div className="space-y-2 pt-3 border-t border-slate-200">
               <div className="flex items-center gap-2 text-xs text-slate-600">
-                <IconRenderer name="shield-check" className="w-4 h-4 text-primary shrink-0" />
+                <IconRenderer name="shield-check" className="w-4 h-4 text-navy shrink-0" />
                 <span>PCI-DSS Compliant 256-bit Secure Payment</span>
               </div>
               <div className="pt-2 text-xs text-slate-400 border-t border-slate-100">

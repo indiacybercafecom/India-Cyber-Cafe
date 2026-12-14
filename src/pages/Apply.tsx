@@ -840,7 +840,7 @@ export function Apply({
                 className="p-4 sm:p-5 bg-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-navy flex items-center justify-center shrink-0">
                     <IconRenderer name="lock" className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div className="space-y-1 min-w-0">
@@ -919,7 +919,7 @@ export function Apply({
             />
             {selectedSubService && (
               <div className="flex items-center gap-2 sm:gap-3 mt-2 flex-wrap">
-                <span className="text-primary font-bold text-lg sm:text-xl">₹{selectedSubService.charge}</span>
+                <span className="text-navy font-bold text-lg sm:text-xl">₹{selectedSubService.charge}</span>
                 {selectedSubService.originalCharge && selectedSubService.originalCharge > selectedSubService.charge && (
                   <>
                     <span className="text-xs sm:text-sm text-slate-400 line-through">₹{selectedSubService.originalCharge}</span>
@@ -948,7 +948,7 @@ export function Apply({
                   <img src={secureUrl(selectedSubService.image)} alt={selectedSubService.name || 'Sub-service'} className="w-full h-full object-contain" />
                 )
               ) : (
-                <IconRenderer name={selectedSubService.image || 'file-text'} className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 text-primary" />
+                <IconRenderer name={selectedSubService.image || 'file-text'} className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 text-navy" />
               )}
             </div>
           </div>
@@ -1076,7 +1076,7 @@ export function Apply({
                           <button
                             type="button"
                             onClick={() => document.getElementById(`file-${i}`)?.click()}
-                            className="text-primary font-bold hover:underline text-sm"
+                            className="text-navy font-bold hover:underline text-sm"
                           >
                             Add More Files
                           </button>
@@ -1193,14 +1193,14 @@ export function Apply({
               type="checkbox"
               checked={declarationChecked}
               onChange={e => setDeclarationChecked(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary/20 accent-primary shrink-0"
+              className="mt-0.5 w-4 h-4 rounded text-navy focus:ring-primary/20 accent-primary shrink-0"
               required
             />
             <span className="text-xs text-slate-700 leading-normal">
               I certify that all details and documents provided are authentic and truthful. I have read and agree to the{' '}
-              <Link to="/legal/terms" target="_blank" className="text-primary font-semibold underline">Terms of Service</Link>,{' '}
-              <Link to="/legal/privacy" target="_blank" className="text-primary font-semibold underline">Privacy Policy</Link>, and{' '}
-              <Link to="/legal/refund" target="_blank" className="text-primary font-semibold underline">Refund Policy</Link>. If the applicant is a minor (under 18), I confirm this application is submitted with parental/guardian authorization.
+              <Link to="/legal/terms" target="_blank" className="text-navy font-semibold underline">Terms of Service</Link>,{' '}
+              <Link to="/legal/privacy" target="_blank" className="text-navy font-semibold underline">Privacy Policy</Link>, and{' '}
+              <Link to="/legal/refund" target="_blank" className="text-navy font-semibold underline">Refund Policy</Link>. If the applicant is a minor (under 18), I confirm this application is submitted with parental/guardian authorization.
             </span>
           </label>
         </div>
@@ -1251,7 +1251,7 @@ export function Apply({
               <button
                 type="button"
                 onClick={() => onLoginClick?.()}
-                className="text-primary font-bold underline hover:text-primary-dark"
+                className="text-navy font-bold underline hover:text-primary-dark"
               >
                 login to your account
               </button>{' '}
@@ -1274,7 +1274,7 @@ export function Apply({
               <details key={faq.question} className="group py-3">
                 <summary className="cursor-pointer list-none flex items-start justify-between gap-3 text-sm sm:text-base font-semibold text-navy">
                   <span>{faq.question}</span>
-                  <span className="text-primary shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                  <span className="text-navy shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                 </summary>
                 <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">{faq.answer}</p>
               </details>

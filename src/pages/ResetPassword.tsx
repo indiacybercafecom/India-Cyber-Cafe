@@ -140,7 +140,7 @@ export function ResetPassword() {
           <div className="p-8 sm:p-10">
             {/* Header */}
             <div className="text-center mb-6">
-              <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary">
+              <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-navy">
                 <IconRenderer name="lock" className="w-7 h-7" />
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">
@@ -311,7 +311,7 @@ export function ResetPassword() {
                 <div className="text-center pt-2">
                   <Link
                     to="/login"
-                    className="text-primary font-bold hover:text-primary-dark text-xs sm:text-sm inline-flex items-center gap-1 transition"
+                    className="text-navy font-bold hover:text-primary-dark text-xs sm:text-sm inline-flex items-center gap-1 transition"
                   >
                     <span>← Cancel and return to Login</span>
                   </Link>

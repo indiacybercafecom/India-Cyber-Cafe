@@ -288,7 +288,7 @@ export function VisitorAnalyticsDashboard() {
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="px-4 py-3 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 transition font-bold text-xs sm:text-sm flex items-center gap-2 disabled:opacity-60"
+            className="px-4 py-3 rounded-xl bg-primary/10 text-navy hover:bg-primary/20 transition font-bold text-xs sm:text-sm flex items-center gap-2 disabled:opacity-60"
           >
             <IconRenderer name="refresh" className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -445,12 +445,12 @@ export function VisitorAnalyticsDashboard() {
                 <>
                   {history.visitor && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs uppercase text-slate-400 font-semibold">First seen</p><p className="font-bold text-navy">{formatIST(history.visitor.firstSeenAt)}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs uppercase text-slate-400 font-semibold">Last seen</p><p className="font-bold text-navy">{formatIST(history.visitor.lastSeenAt)}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs uppercase text-slate-400 font-semibold">Visits</p><p className="font-bold text-navy">{history.visitor.totalVisits}</p></div>
-                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs uppercase text-slate-400 font-semibold">Page views</p><p className="font-bold text-navy">{history.visitor.totalPageViews}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">First seen</p><p className="font-bold text-navy">{formatIST(history.visitor.firstSeenAt)}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Last seen</p><p className="font-bold text-navy">{formatIST(history.visitor.lastSeenAt)}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Visits</p><p className="font-bold text-navy">{history.visitor.totalVisits}</p></div>
+                      <div className="p-3 rounded-xl bg-slate-50"><p className="text-xs text-slate-400 font-semibold">Page views</p><p className="font-bold text-navy">{history.visitor.totalPageViews}</p></div>
                       <div className="p-3 rounded-xl bg-slate-50 col-span-2 sm:col-span-4">
-                        <p className="text-xs uppercase text-slate-400 font-semibold">Device</p>
+                        <p className="text-xs text-slate-400 font-semibold">Device</p>
                         <p className="font-medium text-navy">
                           {history.visitor.device?.deviceType} · {history.visitor.device?.os} · {history.visitor.device?.browser} {history.visitor.device?.browserVersion}
                           {history.visitor.device?.screen ? ` · ${history.visitor.device.screen}` : ''}
