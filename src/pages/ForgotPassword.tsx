@@ -73,7 +73,7 @@ export function ForgotPassword() {
       } else if (res.success) {
         setStatusMessage(res.message);
         startCooldown(60);
-        showToast('Password recovery instructions sent!');
+        showToast('Password recovery instructions sent');
       } else {
         showToast(res.message, 'error');
       }
@@ -97,7 +97,7 @@ export function ForgotPassword() {
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="bg-white rounded-3xl w-full max-w-[420px] shadow-2xl border-t-8 border-primary overflow-hidden"
+          className="bg-white rounded-2xl w-full max-w-[420px] shadow-lg overflow-hidden"
         >
           <div className="p-8 sm:p-10">
             <div className="text-center mb-8">
@@ -134,7 +134,7 @@ export function ForgotPassword() {
                   <div className="mt-4">
                     <Link
                       to="/login"
-                      className="block text-center w-full bg-navy text-white py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-navy-light transition-all"
+                      className="block text-center w-full bg-navy text-white py-2.5 rounded-xl font-bold text-xs hover:bg-navy-light transition"
                     >
                       Go to Login with Google
                     </Link>
@@ -156,19 +156,22 @@ export function ForgotPassword() {
 
             <form onSubmit={handleReset} className="space-y-6">
               <div>
-                <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                  <IconRenderer name="envelope" className="absolute left-2 top-3 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Registered Email or Mobile Number"
-                    required
-                    className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                    value={identifier}
-                    onChange={e => setIdentifier(e.target.value)}
-                    disabled={loading || cooldown > 0}
-                  />
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1.5 pl-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-ink-strong">Registered email or mobile number</span>
+                  <div className="relative">
+                    <IconRenderer name="envelope" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Registered Email or Mobile Number"
+                      required
+                      className="input-field pl-11"
+                      value={identifier}
+                      onChange={e => setIdentifier(e.target.value)}
+                      disabled={loading || cooldown > 0}
+                    />
+                  </div>
+                </label>
+                <p className="text-xs text-slate-400 mt-1.5 pl-2">
                   Accepts email or 10-digit Indian mobile (+91 / 91).
                 </p>
               </div>
@@ -176,7 +179,7 @@ export function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading || cooldown > 0}
-                className="w-full bg-linear-to-br from-navy to-navy-light text-white py-4 rounded-xl font-bold shadow-lg shadow-navy/25 transition-all hover:-translate-y-1 disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+                className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
               >
                 {loading
                   ? 'Sending Reset Link...'
@@ -189,7 +192,7 @@ export function ForgotPassword() {
             <div className="mt-8 text-center pt-4 border-t border-slate-100">
               <Link
                 to="/login"
-                className="text-primary font-bold hover:text-primary-dark text-sm inline-flex items-center gap-1 transition-all"
+                className="text-primary font-bold hover:text-primary-dark text-sm inline-flex items-center gap-1 transition"
               >
                 <span>← Back to Login</span>
               </Link>

@@ -187,7 +187,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={() => navigate('/store')}
-          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition-all"
+          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition"
         >
           <IconRenderer name="arrow-left" className="w-4 h-4" />
           Back to Store
@@ -221,7 +221,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
                 <button
                   key={idx}
                   onClick={() => setSelectedImageIndex(idx)}
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${
+                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden border-2 transition flex-shrink-0 ${
                     selectedImageIndex === idx ? 'border-primary' : 'border-slate-200 opacity-60 hover:opacity-100'
                   }`}
                 >
@@ -236,7 +236,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
         <div className="space-y-4 sm:space-y-6">
           {/* Category & Title */}
           <div>
-            <p className="text-primary text-xs sm:text-sm font-semibold uppercase tracking-wider mb-2">
+            <p className="text-primary text-xs sm:text-sm font-semibold mb-2">
               {(product.name || '').split(' ')[0]}
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-navy mb-2">
@@ -318,7 +318,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
           {product.requiresCustomImage && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <p className="text-xs sm:text-sm font-semibold text-blue-900 mb-1">
-                📸 Custom Image Required
+                Custom image required
               </p>
               <p className="text-xs sm:text-sm text-blue-800">
                 {product.customImageInstructions || 'You can upload your custom image during checkout'}
@@ -371,7 +371,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
                   disabled={!product.inStock}
                   className="flex-1 btn-primary py-3 sm:py-4 text-base sm:text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  🛒 Buy Now
+                  Buy now
                 </button>
               )}
               <ShareButton
@@ -386,7 +386,7 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
             {isBuyLocked && !authLoading && (
               <div
                 data-testid="virtual-product-login-notice"
-                className="p-4 bg-linear-to-r from-navy/5 via-primary/5 to-navy/5 border border-primary/25 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 bg-navy/5 border border-primary/25 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   <IconRenderer name="lock" className="w-4 h-4 text-primary shrink-0 mt-0.5" />

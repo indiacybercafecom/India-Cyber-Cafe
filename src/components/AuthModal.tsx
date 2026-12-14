@@ -78,7 +78,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         15000,
         'Login timed out. Please try again.'
       );
-      showToast('Login Successful!');
+      showToast('Login Successful');
       onClose();
     } catch (error: any) {
       showToast(mapAuthError(error), 'error');
@@ -202,7 +202,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     try {
       const res = await signInWithGoogle({ avoidRedirect: true });
       if (res.success && res.user) {
-        showToast(res.isNew ? 'Account created with Google! Welcome!' : 'Login Successful!');
+        showToast(res.isNew ? 'Account created with Google. Welcome' : 'Login Successful');
         onClose();
       } else if (res.error) {
         showToast(res.error, 'error');
@@ -218,15 +218,15 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/70 z-[2000] flex items-center justify-center p-4">
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white rounded-3xl w-full max-w-[420px] relative overflow-hidden shadow-2xl border-t-8 border-primary"
+        className="bg-white rounded-3xl w-full max-w-[420px] relative overflow-hidden shadow-lg"
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-red-500 transition-all hover:rotate-90"
+          className="absolute top-4 right-4 text-slate-400 hover:text-red-500 transition hover:rotate-90"
           aria-label="Close modal"
         >
           <IconRenderer name="x" className="w-6 h-6" />
@@ -251,69 +251,81 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             className="space-y-4 sm:space-y-5"
           >
             {view === 'register' && (
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="user" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  required
-                  className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Full name</span>
+                <div className="relative">
+                  <IconRenderer name="user" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Full Name"
+                    required
+                    className="input-field pl-11"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                </div>
+              </label>
             )}
 
-            <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-              <IconRenderer name="envelope" className="absolute left-2 top-3 text-slate-400" />
-              <input
-                type={view === 'register' ? 'email' : 'text'}
-                placeholder={view === 'register' ? 'Email Address' : 'Email or Mobile'}
-                required
-                className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                disabled={loading || googleLoading}
-              />
-            </div>
-
-            {view === 'register' && (
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="phone" className="absolute left-2 top-3 text-slate-400" />
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-ink-strong">{view === 'register' ? 'Email address' : 'Email or mobile'}</span>
+              <div className="relative">
+                <IconRenderer name="envelope" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
                 <input
-                  type="tel"
-                  placeholder="Mobile Number"
+                  type={view === 'register' ? 'email' : 'text'}
+                  placeholder={view === 'register' ? 'Email Address' : 'Email or Mobile'}
                   required
-                  className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={phone}
-                  onChange={e => setPhone(e.target.value)}
+                  className="input-field pl-11"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
                   disabled={loading || googleLoading}
                 />
               </div>
+            </label>
+
+            {view === 'register' && (
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Mobile number</span>
+                <div className="relative">
+                  <IconRenderer name="phone" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="tel"
+                    placeholder="Mobile Number"
+                    required
+                    className="input-field pl-11"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                </div>
+              </label>
             )}
 
             {view !== 'forgot' && (
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="lock" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  placeholder="Password"
-                  required
-                  className="w-full pl-10 pr-10 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  className="absolute right-2 top-3 text-slate-400 hover:text-primary transition-all"
-                  aria-label={showPass ? 'Hide password' : 'Show password'}
-                >
-                  <IconRenderer name={showPass ? 'eye' : 'eye-slash'} className="w-5 h-5" />
-                </button>
-              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Password</span>
+                <div className="relative">
+                  <IconRenderer name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    placeholder="Password"
+                    required
+                    className="input-field pl-11 pr-11"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-500 hover:text-navy transition-colors"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                  >
+                    <IconRenderer name={showPass ? 'eye' : 'eye-slash'} className="w-5 h-5" />
+                  </button>
+                </div>
+              </label>
             )}
 
             {view === 'login' && (
@@ -321,7 +333,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <button
                   type="button"
                   onClick={() => setView('forgot')}
-                  className="text-xs font-bold text-slate-400 hover:text-primary transition-all"
+                  className="text-xs font-bold text-slate-400 hover:text-primary transition"
                 >
                   Forgot Password?
                 </button>
@@ -331,7 +343,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="w-full bg-linear-to-br from-navy to-navy-light text-white py-3.5 sm:py-4 rounded-xl font-bold shadow-lg shadow-navy/25 transition-all hover:-translate-y-1 hover:shadow-xl disabled:opacity-50 text-sm sm:text-base"
+              className="w-full bg-navy text-white py-3.5 sm:py-4 rounded-xl font-bold shadow-lg transition hover:shadow-md disabled:opacity-50 text-sm sm:text-base"
             >
               {loading
                 ? 'Processing...'
@@ -353,7 +365,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             )}
           </form>
 
-          <div className="mt-6 sm:mt-8 text-center p-4 sm:p-5 bg-linear-to-br from-primary/5 to-navy/5 rounded-2xl border border-primary/10">
+          <div className="mt-6 sm:mt-8 text-center p-4 sm:p-5 bg-primary/5 rounded-2xl border border-primary/10">
             <p className="text-slate-500 text-xs sm:text-sm mb-2">
               {view === 'login'
                 ? 'New to India Cyber Cafe?'
@@ -363,7 +375,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
             </p>
             <button
               onClick={() => setView(view === 'login' ? 'register' : 'login')}
-              className="text-primary text-sm sm:text-base font-bold hover:text-primary-dark transition-all bg-primary/10 px-4 py-2 rounded-lg border border-primary/20 hover:shadow-md"
+              className="text-primary text-sm sm:text-base font-bold hover:text-primary-dark transition bg-primary/10 px-4 py-2 rounded-lg border border-primary/20 hover:shadow-md"
             >
               {view === 'login' ? 'Create Account' : 'Sign In Here'}
             </button>

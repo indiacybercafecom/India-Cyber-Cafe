@@ -65,7 +65,7 @@ export function Operator({ applications, user, loading = false, error = null, on
     const wb = utils.book_new();
     utils.book_append_sheet(wb, ws, 'AssignedApplications');
     writeFile(wb, `Operator_Assigned_Apps_${Date.now()}.xlsx`);
-    showToast('Export successful!');
+    showToast('Export successful');
   };
 
   const getStatusColor = (status: string) => {
@@ -94,7 +94,7 @@ export function Operator({ applications, user, loading = false, error = null, on
         </div>
         <button
           onClick={exportToExcel}
-          className="bg-green-600 text-white px-5 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition-all shadow-sm w-full sm:w-auto"
+          className="bg-green-600 text-white px-5 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition shadow-sm w-full sm:w-auto"
         >
           <IconRenderer name="excel" className="w-5 h-5" />
           Export Assigned
@@ -104,20 +104,20 @@ export function Operator({ applications, user, loading = false, error = null, on
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Assigned to Me</p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-navy mt-1">{stats.total}</p>
+          <p className="text-xs font-bold text-slate-400">Assigned to Me</p>
+          <p className="text-2xl sm:text-3xl font-bold text-navy mt-1">{stats.total}</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-          <p className="text-xs font-bold text-orange-500 uppercase tracking-wider">Processing</p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-navy mt-1">{stats.processing}</p>
+          <p className="text-xs font-bold text-orange-500">Processing</p>
+          <p className="text-2xl sm:text-3xl font-bold text-navy mt-1">{stats.processing}</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-          <p className="text-xs font-bold text-blue-500 uppercase tracking-wider">Clarification</p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-navy mt-1">{stats.clarification}</p>
+          <p className="text-xs font-bold text-blue-500">Clarification</p>
+          <p className="text-2xl sm:text-3xl font-bold text-navy mt-1">{stats.clarification}</p>
         </div>
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-          <p className="text-xs font-bold text-green-600 uppercase tracking-wider">Completed</p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-navy mt-1">{stats.completed}</p>
+          <p className="text-xs font-bold text-green-600">Completed</p>
+          <p className="text-2xl sm:text-3xl font-bold text-navy mt-1">{stats.completed}</p>
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export function Operator({ applications, user, loading = false, error = null, on
             <button
               key={item.id}
               onClick={() => setStatusFilter(item.id)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
                 statusFilter === item.id
                   ? 'bg-white text-primary shadow-sm'
                   : 'text-slate-500 hover:text-navy'
@@ -164,11 +164,11 @@ export function Operator({ applications, user, loading = false, error = null, on
       )}
 
       {loading ? (
-        <div className="bg-white rounded-3xl shadow-xl p-10 text-center text-slate-500 font-medium">
+        <div className="bg-white rounded-2xl shadow-md p-10 text-center text-slate-500 font-medium">
           Loading assigned applications...
         </div>
       ) : filteredApps.length === 0 ? (
-        <div className="bg-white rounded-3xl shadow-xl p-10 text-center space-y-2 border border-slate-100">
+        <div className="bg-white rounded-2xl shadow-md p-10 text-center space-y-2 border border-slate-100">
           <p className="text-lg font-bold text-navy">No assigned applications found</p>
           <p className="text-sm text-slate-500">
             {assignedApps.length === 0
@@ -177,7 +177,7 @@ export function Operator({ applications, user, loading = false, error = null, on
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-md overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>

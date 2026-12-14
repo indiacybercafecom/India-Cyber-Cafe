@@ -43,7 +43,7 @@ export function GoogleSignInButton({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={`w-full bg-white text-slate-700 py-3.5 sm:py-4 px-4 rounded-xl font-semibold border border-slate-200 hover:border-slate-300 hover:bg-slate-50/80 shadow-sm transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed hover:-translate-y-0.5 active:translate-y-0 text-sm sm:text-base ${className}`}
+      className={`w-full bg-white text-slate-700 py-3.5 sm:py-4 px-4 rounded-xl font-semibold border border-slate-200 hover:border-slate-300 hover:bg-slate-50/80 shadow-sm transition duration-200 flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed text-sm sm:text-base ${className}`}
     >
       {loading ? (
         <>
@@ -53,7 +53,7 @@ export function GoogleSignInButton({
       ) : (
         <>
           <GoogleLogo className="w-5 h-5 shrink-0" />
-          <span className="tracking-wide">{text}</span>
+          <span className="">{text}</span>
         </>
       )}
     </button>

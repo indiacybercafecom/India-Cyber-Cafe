@@ -140,7 +140,7 @@ export function Apply({
     (async () => {
       const recovered = await recoverPendingApplicationPaymentIfAny();
       if (!cancelled && recovered.recovered) {
-        showToast('Recovered your completed payment and confirmed your application!', 'success');
+        showToast('Recovered your completed payment and confirmed your application', 'success');
         onSuccess();
       }
     })();
@@ -404,7 +404,7 @@ export function Apply({
             preparedSubmissionRef.current = null;
           }
           rotateIdempotencyKey();
-          showToast('Application Submitted Successfully!', 'success');
+          showToast('Application Submitted Successfully', 'success');
           handleApplicationSuccess();
         },
         onCancel: (msg) => {
@@ -441,9 +441,9 @@ export function Apply({
     }
 
     if (method === 'pay_after_work') {
-      showToast('Application submitted with Pay After Work! You can pay anytime from My Applications.', 'success');
+      showToast('Application submitted with Pay After Work. You can pay anytime from My Applications.', 'success');
     } else {
-      showToast('Application Submitted Successfully!', 'success');
+      showToast('Application Submitted Successfully', 'success');
     }
     handleApplicationSuccess();
   };
@@ -723,14 +723,14 @@ export function Apply({
   return (
     <div className="w-full px-2 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-12 flex flex-col">
       {paymentProcessing && (
-        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" role="alert" aria-live="assertive">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8">
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6" role="alert" aria-live="assertive">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg sm:p-8">
             <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
             <p className="text-base font-semibold leading-relaxed text-navy">Payment successful. Please wait while we confirm your payment and place your order. Do not refresh or go back.</p>
           </div>
         </div>
       )}
-      <div className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-3xl shadow-xl mb-8">
+      <div className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-2xl shadow-md mb-8">
         <div className="p-3 sm:p-6 md:p-10 space-y-4 sm:space-y-6 md:space-y-8">
           {(() => {
             const canonicalPath = selectedSubService
@@ -779,7 +779,7 @@ export function Apply({
           <div className="flex items-center justify-between gap-3">
             <button 
               onClick={() => navigate(`/services/${service.id}`)}
-              className="flex items-center gap-1 sm:gap-2 text-navy font-bold hover:text-primary transition-all text-xs sm:text-sm md:text-base"
+              className="flex items-center gap-1 sm:gap-2 text-navy font-bold hover:text-primary transition text-xs sm:text-sm md:text-base"
             >
               <IconRenderer name="arrow-left" className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 shrink-0" />
               <span>Back</span>
@@ -796,7 +796,7 @@ export function Apply({
 
           <div className="text-center space-y-0.5 sm:space-y-1 md:space-y-2 mx-auto">
             <h1 className="text-lg sm:text-2xl md:text-3xl font-bold text-navy line-clamp-2 break-words">{service.name}</h1>
-            <p className="text-[11px] sm:text-xs md:text-sm text-slate-500">Fill in the required details</p>
+            <p className="text-xs md:text-sm text-slate-500">Fill in the required details</p>
           </div>
 
           {!isAuthenticated && (
@@ -837,7 +837,7 @@ export function Apply({
             ) : (
               <div
                 data-testid="guest-login-banner"
-                className="p-4 sm:p-5 bg-linear-to-r from-navy/5 via-primary/5 to-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="p-4 sm:p-5 bg-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
@@ -868,7 +868,7 @@ export function Apply({
           {subServiceNotFound && (
             <div className="p-2 sm:p-3 md:p-4 bg-amber-50 border border-amber-200 rounded-lg sm:rounded-xl flex items-start gap-2 sm:gap-3 overflow-hidden">
               <IconRenderer name="circle-exclamation" className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="text-[10px] sm:text-xs md:text-sm text-amber-800 min-w-0">
+              <div className="text-xs md:text-sm text-amber-800 min-w-0">
                 <p className="font-bold truncate">Sub-service not found</p>
                 <p className="line-clamp-2">The requested link might be outdated. Select from below.</p>
               </div>
@@ -923,7 +923,7 @@ export function Apply({
                 {selectedSubService.originalCharge && selectedSubService.originalCharge > selectedSubService.charge && (
                   <>
                     <span className="text-xs sm:text-sm text-slate-400 line-through">₹{selectedSubService.originalCharge}</span>
-                    <span className="bg-green-100 text-green-600 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <span className="bg-green-100 text-green-600 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
                       {Math.round(((selectedSubService.originalCharge - selectedSubService.charge) / selectedSubService.originalCharge) * 100)}% OFF
                     </span>
                   </>
@@ -1005,7 +1005,7 @@ export function Apply({
                           id={`file-drop-${i}`}
                           htmlFor={`file-${i}`}
                           aria-live="polite"
-                          className={`w-full flex flex-col items-center justify-center gap-1.5 p-4 sm:p-5 md:p-6 border-2 rounded-lg sm:rounded-xl cursor-pointer transition-all min-w-0 ${boxClass}`}
+                          className={`w-full flex flex-col items-center justify-center gap-1.5 p-4 sm:p-5 md:p-6 border-2 rounded-lg sm:rounded-xl cursor-pointer transition min-w-0 ${boxClass}`}
                         >
                           {state === 'empty' ? (
                             <>
@@ -1121,7 +1121,7 @@ export function Apply({
                       <label
                         key={`${opt}-${idx}`}
                         htmlFor={optionId}
-                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-primary hover:bg-primary/5 transition-all"
+                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-primary hover:bg-primary/5 transition"
                       >
                         <input
                           id={optionId}
@@ -1172,17 +1172,17 @@ export function Apply({
           ))
         ) : (
           <div className="p-4 sm:p-6 md:p-8 bg-slate-50 rounded-lg sm:rounded-xl md:rounded-2xl border border-dashed border-slate-200 text-center w-full overflow-hidden">
-            <p className="text-[10px] sm:text-xs md:text-sm text-slate-500">No additional details required.</p>
+            <p className="text-xs md:text-sm text-slate-500">No additional details required.</p>
           </div>
         )}
 
         {/* Statutory Privacy Notice & Declaration */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3 mt-4">
           <div className="flex items-start gap-2.5">
-            <span className="text-base text-primary">🛡️</span>
+            <IconRenderer name="shield-check" className="w-5 h-5 text-navy shrink-0" />
             <div>
               <h4 className="text-xs sm:text-sm font-bold text-navy">Data Privacy & Service Declaration</h4>
-              <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed mt-1">
+              <p className="text-xs text-slate-600 leading-relaxed mt-1">
                 We collect your submitted details and uploaded documents solely to prepare, verify, and submit your requested application to the relevant government or institutional portals on your behalf. We do not sell or monetize personal information.
               </p>
             </div>
@@ -1196,7 +1196,7 @@ export function Apply({
               className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary/20 accent-primary shrink-0"
               required
             />
-            <span className="text-[11px] sm:text-xs text-slate-700 leading-normal">
+            <span className="text-xs text-slate-700 leading-normal">
               I certify that all details and documents provided are authentic and truthful. I have read and agree to the{' '}
               <Link to="/legal/terms" target="_blank" className="text-primary font-semibold underline">Terms of Service</Link>,{' '}
               <Link to="/legal/privacy" target="_blank" className="text-primary font-semibold underline">Privacy Policy</Link>, and{' '}
@@ -1224,7 +1224,7 @@ export function Apply({
                   </span>
                 </span>
                 {uploadProgress.total > 0 && (
-                  <div className="absolute bottom-0 left-0 h-1 bg-white/30 transition-all duration-300" style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }} />
+                  <div className="absolute bottom-0 left-0 h-1 bg-white/30 transition duration-300" style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }} />
                 )}
               </div>
             ) : !isAuthenticated ? (
@@ -1246,7 +1246,7 @@ export function Apply({
           </button>
 
           {!isAuthenticated && !authLoading && !userDisabled && (
-            <p className="text-center text-[11px] sm:text-xs text-slate-500">
+            <p className="text-center text-xs text-slate-500">
               Please{' '}
               <button
                 type="button"
@@ -1264,7 +1264,7 @@ export function Apply({
       </div>
 
       {subserviceFaqs.length > 0 && selectedSubService && (
-        <section className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 p-4 sm:p-8 mb-8" aria-labelledby="subservice-faq-heading">
+        <section className="max-w-2xl mx-auto w-full bg-white rounded-2xl sm:rounded-2xl shadow-sm border border-slate-100 p-4 sm:p-8 mb-8" aria-labelledby="subservice-faq-heading">
           <h2 id="subservice-faq-heading" className="text-lg sm:text-xl font-bold text-navy mb-1">
             {selectedSubService.name}: FAQs
           </h2>

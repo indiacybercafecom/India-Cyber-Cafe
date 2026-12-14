@@ -74,7 +74,7 @@ export function SelectDropdown({
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute top-full left-0 right-0 mt-2 z-[2100] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl max-h-64 overflow-y-auto"
+          className="absolute top-full left-0 right-0 mt-2 z-[2100] rounded-xl border border-slate-200 bg-white p-1.5 shadow-md max-h-64 overflow-y-auto"
         >
           {options.map(option => (
             <button

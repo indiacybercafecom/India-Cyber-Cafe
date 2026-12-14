@@ -103,7 +103,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
           { signal }
         );
 
-        showToast('Review submitted successfully!', 'success');
+        showToast('Review submitted successfully', 'success');
         setRating(5);
         setText('');
         setImageFiles([]);
@@ -138,7 +138,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
         {/* Rating Summary */}
         <div className="space-y-6">
           {/* Overall Rating */}
-          <div className="bg-gradient-to-br from-primary/10 to-navy/10 p-6 rounded-xl">
+          <div className="bg-primary/10 p-6 rounded-xl">
             <div className="text-center space-y-2">
               <div className="text-4xl font-bold text-navy">{averageRating}</div>
               <div className="flex justify-center text-yellow-400 text-2xl">
@@ -168,7 +168,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
                   </div>
                   <div className="flex-1 bg-slate-200 h-2 rounded-full overflow-hidden">
                     <div
-                      className="bg-yellow-400 h-full transition-all"
+                      className="bg-yellow-400 h-full transition"
                       style={{ width: `${percentage}%` }}
                     ></div>
                   </div>
@@ -201,7 +201,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
                       key={star}
                       type="button"
                       onClick={() => setRating(star)}
-                      className="text-3xl transition-all hover:scale-110"
+                      className="text-3xl transition"
                     >
                       {star <= rating ? '★' : '☆'}
                     </button>
@@ -278,7 +278,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
           <div className="space-y-4">
             {reviews.length === 0 ? (
               <div className="text-center py-8 text-slate-500">
-                <p className="text-sm">No reviews yet. Be the first to review!</p>
+                <p className="text-sm">No reviews yet. Be the first to review</p>
               </div>
             ) : (
               reviews.map(review => (
@@ -320,7 +320,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
                   {/* Helpful */}
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
                     <button className="text-xs text-slate-500 hover:text-primary font-semibold flex items-center gap-1">
-                      👍 Helpful ({review.helpful || 0})
+                      Helpful ({review.helpful || 0})
                     </button>
                   </div>
                 </div>

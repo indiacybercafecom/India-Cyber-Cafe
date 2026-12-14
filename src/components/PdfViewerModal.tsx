@@ -458,13 +458,13 @@ export function PdfViewerModal({
     >
       <div className="flex h-full w-full flex-col overflow-hidden bg-white">
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between bg-gradient-to-r from-navy to-blue-900 px-4 py-3 sm:px-6 sm:py-4">
+        <header className="flex shrink-0 items-center justify-between bg-navy px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2 pr-2">
             <h2 id="pdf-viewer-title" className="truncate text-sm font-bold text-white sm:text-base md:text-lg">
               {title}
             </h2>
             {isEmbed && (
-              <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white/90 uppercase sm:inline-block">
+              <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-xs font-medium text-white/90 sm:inline-block">
                 Embed
               </span>
             )}
@@ -522,7 +522,7 @@ export function PdfViewerModal({
               >
                 <Minus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
-              <span className="w-10 text-center text-[11px] font-semibold text-slate-600 sm:w-12 sm:text-sm">
+              <span className="w-10 text-center text-xs font-semibold text-slate-600 sm:w-12 sm:text-sm">
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -577,7 +577,7 @@ export function PdfViewerModal({
         {/* Content Area */}
         <main className="relative min-h-0 flex-1 overflow-auto bg-slate-200">
           {(fetching || loading || rendering) && !useNativeViewer && !error && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/40">
               <LoaderCircle className="mb-3 h-8 w-8 animate-spin text-white" />
               <p className="text-sm font-semibold text-white">
                 {isLoadingDocument
@@ -611,7 +611,7 @@ export function PdfViewerModal({
             </div>
           ) : error ? (
             <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-              <div className="max-w-md w-full rounded-2xl bg-white p-6 sm:p-8 text-center shadow-xl border border-slate-100">
+              <div className="max-w-md w-full rounded-2xl bg-white p-6 sm:p-8 text-center shadow-md border border-slate-100">
                 <FileWarning className="mx-auto h-12 w-12 text-red-500" />
                 <h3 className="mt-4 text-lg font-bold text-navy">Unable to Preview PDF</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{error}</p>
@@ -621,7 +621,7 @@ export function PdfViewerModal({
                     type="button"
                     onClick={handleDownload}
                     disabled={downloading}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-primary/90 cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-navy shadow-md transition hover:bg-primary/90 cursor-pointer disabled:opacity-60"
                   >
                     {downloading ? (
                       <LoaderCircle className="h-4 w-4 animate-spin text-white" />

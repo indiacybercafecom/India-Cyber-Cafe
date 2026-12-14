@@ -637,12 +637,12 @@ export function MyDocuments() {
           title="Sign In to Access My Documents - India Cyber Cafe"
           description="Access your personal Google Drive document manager. Sign in securely with your Google account."
         />
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 shadow-xl text-center space-y-6">
+        <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-md text-center space-y-6">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl mx-auto flex items-center justify-center">
             <Lock className="w-8 h-8 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-navy">Sign In Required</h1>
+            <h1 className="text-2xl font-bold text-navy">Sign In Required</h1>
             <p className="text-sm text-slate-600 mt-2">
               Sign in with your Google account to securely manage your personal documents directly in your Google Drive.
             </p>
@@ -673,12 +673,12 @@ export function MyDocuments() {
           title="Connect Google Drive - My Documents - India Cyber Cafe"
           description="Connect your personal Google Drive to securely manage your documents with India Cyber Cafe."
         />
-        <div className="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl space-y-6">
+        <div className="max-w-xl w-full bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-md space-y-6">
           <div className="text-center space-y-3">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-50 to-orange-100 border border-amber-200 shadow-sm">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm">
               <HardDrive className="w-8 h-8 text-primary" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">Connect Google Drive</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-navy">Connect Google Drive</h1>
             <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
               Connect your personal Google Drive to securely manage your documents.
             </p>
@@ -707,7 +707,7 @@ export function MyDocuments() {
 
           {/* Benefits list */}
           <div className="bg-slate-50 rounded-2xl p-5 sm:p-6 border border-slate-200/80 space-y-3.5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Benefits:</h2>
+            <h2 className="text-xs font-bold text-slate-400">Benefits:</h2>
             <ul className="space-y-3 text-xs sm:text-sm text-slate-700">
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -735,19 +735,19 @@ export function MyDocuments() {
               <span>Limited Scope & Privacy Guarantee</span>
             </div>
             <p className="text-slate-600 leading-relaxed">
-              We request only <code className="bg-white px-1.5 py-0.5 rounded text-navy border border-blue-200 font-mono text-[11px]">drive.file</code> permission to manage files created through India Cyber Cafe. We never access, read, or alter your unrelated personal Drive files.
+              We request only <code className="bg-white px-1.5 py-0.5 rounded text-navy border border-blue-200 font-mono text-xs">drive.file</code> permission to manage files created through India Cyber Cafe. We never access, read, or alter your unrelated personal Drive files.
             </p>
           </div>
 
           <div className="space-y-3">
             <button
               onClick={handleConnectDrive}
-              className="w-full btn-primary py-4 rounded-xl font-bold text-sm sm:text-base shadow-lg flex items-center justify-center gap-3 cursor-pointer hover:scale-[1.01] active:scale-[0.99] transition-transform"
+              className="w-full btn-primary py-4 rounded-xl font-bold text-sm sm:text-base shadow-lg flex items-center justify-center gap-3 cursor-pointer active:scale-[0.99] transition-transform"
             >
               <HardDrive className="w-5 h-5" />
               <span>Connect Google Drive</span>
             </button>
-            <p className="text-[11px] text-center text-slate-400">
+            <p className="text-xs text-center text-slate-400">
               By connecting, you agree to our{' '}
               <Link to="/legal/privacy" className="text-primary hover:underline">Privacy Policy</Link>{' '}
               and{' '}
@@ -784,11 +784,11 @@ export function MyDocuments() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[2500] bg-primary/20 backdrop-blur-sm border-4 border-dashed border-primary flex flex-col items-center justify-center p-6 text-navy"
+            className="fixed inset-0 z-[2500] bg-primary/20 border-4 border-dashed border-primary flex flex-col items-center justify-center p-6 text-navy"
           >
-            <div className="bg-white rounded-3xl p-8 shadow-2xl flex flex-col items-center text-center">
+            <div className="bg-white rounded-2xl p-8 shadow-lg flex flex-col items-center text-center">
               <Upload className="w-16 h-16 text-primary animate-bounce mb-3" />
-              <h3 className="text-xl font-extrabold">Drop Files Here to Upload</h3>
+              <h3 className="text-xl font-bold">Drop Files Here to Upload</h3>
               <p className="text-sm text-slate-500 mt-1">
                 Files will be uploaded directly to your Google Drive.
               </p>
@@ -846,7 +846,7 @@ export function MyDocuments() {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 flex flex-col max-h-[75vh]"
+              className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden z-50 flex flex-col max-h-[75vh]"
             >
               {/* Header Status Bar */}
               <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 text-xs">
@@ -917,12 +917,12 @@ export function MyDocuments() {
                             <p className="font-bold text-navy text-xs sm:text-sm truncate group-hover:text-primary transition-colors">
                               {item.name}
                             </p>
-                            <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                            <span className="shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
                               {item.isFolder ? 'Folder' : formatBytes(item.size)}
                             </span>
                           </div>
                           {/* Complete Folder Path */}
-                          <div className="flex items-center gap-1 text-[11px] text-slate-400 mt-0.5 truncate">
+                          <div className="flex items-center gap-1 text-xs text-slate-400 mt-0.5 truncate">
                             <FolderOpen className="w-3 h-3 shrink-0 text-slate-400" />
                             <span className="truncate" title={item.folderPath}>
                               {item.folderPath || 'My Documents'}
@@ -937,7 +937,7 @@ export function MyDocuments() {
                           <button
                             type="button"
                             onClick={() => handleNavigateToFolder(item.id, item.breadcrumbs)}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white text-navy text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy text-navy text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <span>Open</span>
                             <ChevronRight className="w-3.5 h-3.5" />
@@ -991,7 +991,7 @@ export function MyDocuments() {
               </p>
               <div className="w-full bg-orange-200/60 h-1.5 rounded-full mt-1.5 overflow-hidden">
                 <div
-                  className="bg-primary h-full transition-all duration-200"
+                  className="bg-primary h-full transition duration-200"
                   style={{ width: `${uploadProgress.percent}%` }}
                 />
               </div>
@@ -1046,7 +1046,7 @@ export function MyDocuments() {
           <p className="text-sm font-semibold text-navy">Loading documents...</p>
         </div>
       ) : loadError ? (
-        <div className="p-8 bg-white rounded-3xl border border-red-200 text-center space-y-4">
+        <div className="p-8 bg-white rounded-2xl border border-red-200 text-center space-y-4">
           <AlertCircle className="w-10 h-10 text-red-500 mx-auto" />
           <div>
             <h3 className="font-bold text-navy text-base">Unable to Load Documents</h3>
@@ -1062,8 +1062,8 @@ export function MyDocuments() {
         </div>
       ) : items.length === 0 ? (
         /* Empty Folder State */
-        <div className="py-16 bg-white rounded-3xl border border-slate-200/80 p-8 text-center space-y-4">
-          <div className="w-16 h-16 bg-slate-100 rounded-3xl flex items-center justify-center mx-auto text-slate-400">
+        <div className="py-16 bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-4">
+          <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto text-slate-400">
             <FolderPlus className="w-8 h-8" />
           </div>
           <div>
@@ -1094,14 +1094,14 @@ export function MyDocuments() {
           {/* FOLDERS SECTION: Consistent Category Priority (Identity, Education, Govt, Cert, Bank, Personal, Custom, Other) */}
           {folderItems.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
+              <h3 className="text-xs font-bold text-slate-400 px-1">
                 Folders ({folderItems.length})
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
                 {folderItems.map(folder => (
                   <div
                     key={folder.id}
-                    className="group bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between cursor-pointer relative"
+                    className="group bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 hover:border-primary/50 hover:shadow-md transition flex flex-col justify-between cursor-pointer relative"
                     onClick={() => handleOpenFolder(folder)}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1125,7 +1125,7 @@ export function MyDocuments() {
                       <h4 className="font-bold text-navy text-xs sm:text-sm truncate" title={folder.name}>
                         {folder.name}
                       </h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-400 mt-0.5">
                         {formatDate(folder.modifiedTime)}
                       </p>
                     </div>
@@ -1138,7 +1138,7 @@ export function MyDocuments() {
           {/* FILES SECTION: Consistent date/name ordering */}
           {fileItems.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
+              <h3 className="text-xs font-bold text-slate-400 px-1">
                 Files ({fileItems.length})
               </h3>
 
@@ -1146,7 +1146,7 @@ export function MyDocuments() {
                 {fileItems.map(file => (
                   <div
                     key={file.id}
-                    className="group bg-white rounded-2xl p-4 border border-slate-200 hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between"
+                    className="group bg-white rounded-2xl p-4 border border-slate-200 hover:border-primary/50 hover:shadow-md transition flex flex-col justify-between"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div
@@ -1173,7 +1173,7 @@ export function MyDocuments() {
                       >
                         {file.name}
                       </h4>
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
+                      <div className="flex items-center justify-between text-xs text-slate-400 mt-1">
                         <span>{formatBytes(file.size)}</span>
                         <span>{formatDate(file.modifiedTime)}</span>
                       </div>
@@ -1211,7 +1211,7 @@ export function MyDocuments() {
         <button
           type="button"
           onClick={() => setIsActionMenuOpen(true)}
-          className="w-14 h-14 rounded-full bg-primary text-white shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className="w-14 h-14 rounded-full bg-primary text-navy shadow-md flex items-center justify-center active:scale-[0.98] transition-transform cursor-pointer"
           title="Actions"
         >
           <Plus className="w-7 h-7" />
@@ -1221,12 +1221,12 @@ export function MyDocuments() {
       {/* UNIFIED ACTION MENU MODAL / SHEET (Triggered by Header Three-Dot & Floating Plus Button) */}
       <AnimatePresence>
         {isActionMenuOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
             <motion.div
               initial={{ y: 120, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 120, opacity: 0 }}
-              className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4"
+              className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-2xl p-5 shadow-lg space-y-4"
             >
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h3 className="font-bold text-navy text-sm">Document Actions</h3>
@@ -1309,12 +1309,12 @@ export function MyDocuments() {
       {/* Item Action Sheet / Context Modal */}
       <AnimatePresence>
         {activeItemForMenu && (
-          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
             <motion.div
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 100, opacity: 0 }}
-              className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4"
+              className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-2xl p-5 shadow-lg space-y-4"
             >
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5 min-w-0 pr-2">
@@ -1431,12 +1431,12 @@ export function MyDocuments() {
       {/* New Folder Modal */}
       <AnimatePresence>
         {isNewFolderOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5"
+              className="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-5"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
@@ -1494,12 +1494,12 @@ export function MyDocuments() {
       {/* Rename Modal */}
       <AnimatePresence>
         {isRenameOpen && itemToRename && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5"
+              className="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-5"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
@@ -1556,12 +1556,12 @@ export function MyDocuments() {
       {/* Move Modal */}
       <AnimatePresence>
         {isMoveOpen && itemToMove && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5"
+              className="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-5"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-navy flex items-center gap-2">
@@ -1593,7 +1593,7 @@ export function MyDocuments() {
                       onClick={() => setMoveDestinationId(driveStatus?.documentsFolderId || 'root')}
                       className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl text-left text-xs font-semibold transition-colors cursor-pointer ${
                         moveDestinationId === (driveStatus?.documentsFolderId || 'root')
-                          ? 'bg-primary text-white'
+                          ? 'bg-primary text-navy'
                           : 'hover:bg-slate-100 text-navy'
                       }`}
                     >
@@ -1608,7 +1608,7 @@ export function MyDocuments() {
                         onClick={() => setMoveDestinationId(folder.id)}
                         className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl text-left text-xs font-semibold transition-colors cursor-pointer ${
                           moveDestinationId === folder.id
-                            ? 'bg-primary text-white'
+                            ? 'bg-primary text-navy'
                             : 'hover:bg-slate-100 text-navy'
                         }`}
                       >
@@ -1646,12 +1646,12 @@ export function MyDocuments() {
       {/* Delete / Move to Trash Confirmation Modal */}
       <AnimatePresence>
         {isDeleteOpen && itemToDelete && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4"
+              className="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-4"
             >
               <div className="w-12 h-12 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto">
                 <Trash2 className="w-6 h-6" />
@@ -1692,12 +1692,12 @@ export function MyDocuments() {
       {/* Disconnect Google Drive Modal */}
       <AnimatePresence>
         {isDisconnectOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 text-center"
+              className="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-4 text-center"
             >
               <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto">
                 <LogOut className="w-6 h-6" />
@@ -1781,7 +1781,7 @@ export function MyDocuments() {
             <img
               src={previewImageItem.url}
               alt={previewImageItem.name}
-              className="max-h-full max-w-full object-contain rounded-lg shadow-2xl"
+              className="max-h-full max-w-full object-contain rounded-lg shadow-lg"
             />
           </div>
         </div>
@@ -1789,8 +1789,8 @@ export function MyDocuments() {
 
       {/* Text Preview Modal */}
       {previewTextItem && (
-        <div className="fixed inset-0 z-[3000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl flex flex-col max-h-[85vh]">
+        <div className="fixed inset-0 z-[3000] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-lg flex flex-col max-h-[85vh]">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="font-bold text-navy truncate">{previewTextItem.name}</h3>
               <button

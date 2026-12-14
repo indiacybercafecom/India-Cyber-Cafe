@@ -75,10 +75,10 @@ export function PriceList({ services, products, categories }: PriceListProps) {
         }}
       />
 
-      <header className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-linear-to-br from-navy via-navy-light to-slate-800 px-5 py-8 text-white shadow-xl sm:px-10 sm:py-12">
+      <header className="relative overflow-hidden rounded-2xl sm:rounded-2xl bg-navy px-5 py-8 text-white shadow-md sm:px-10 sm:py-12">
         <div className="relative z-10 max-w-3xl">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">Transparent pricing</p>
-          <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">India Cyber Cafe Price List</h1>
+          <p className="mb-2 text-xs font-bold text-primary">Transparent pricing</p>
+          <h1 className="text-3xl font-bold leading-tight sm:text-5xl">India Cyber Cafe Price List</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">All service charges, subservice prices and product prices in one public, easy-to-check list.</p>
         </div>
         <div className="absolute -right-8 -top-10 h-48 w-48 rounded-full border-[24px] border-primary/20" aria-hidden="true" />
@@ -92,7 +92,7 @@ export function PriceList({ services, products, categories }: PriceListProps) {
       <section aria-labelledby="service-prices-heading" className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">Digital seva</p>
+            <p className="text-xs font-bold text-primary">Digital seva</p>
             <h2 id="service-prices-heading" className="text-2xl font-bold text-navy sm:text-3xl">Services & subservices</h2>
           </div>
           <span className="text-right text-xs font-semibold text-slate-500">{servicePriceCount} price{servicePriceCount === 1 ? '' : 's'}</span>
@@ -126,13 +126,13 @@ export function PriceList({ services, products, categories }: PriceListProps) {
       <section aria-labelledby="product-prices-heading" className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">ICC store</p>
+            <p className="text-xs font-bold text-primary">ICC store</p>
             <h2 id="product-prices-heading" className="text-2xl font-bold text-navy sm:text-3xl">Products</h2>
           </div>
           <span className="text-right text-xs font-semibold text-slate-500">{visibleProducts.length} product{visibleProducts.length === 1 ? '' : 's'}</span>
         </div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="hidden grid-cols-[1fr_10rem] border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 sm:grid"><span>Product</span><span className="text-right">Price</span></div>
+          <div className="hidden grid-cols-[1fr_10rem] border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-500 sm:grid"><span>Product</span><span className="text-right">Price</span></div>
           {visibleProducts.map(product => (
             <button type="button" key={product.id} className="grid w-full grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 px-4 py-4 text-left transition-colors last:border-0 hover:bg-orange-50 sm:grid-cols-[1fr_10rem] sm:px-5" onClick={() => navigate(`/store/${product.category}/${productUrlSlug(product)}`)}>
               <span className="min-w-0"><span className="block truncate text-sm font-semibold text-navy sm:text-base">{product.name}</span><span className="mt-1 block text-xs text-slate-500">{categoryName(product.category)}</span></span>

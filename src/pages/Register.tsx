@@ -128,7 +128,7 @@ export function Register({ user }: RegisterProps) {
       const res = await signInWithGoogle();
       if (res.success) {
         if (res.user) {
-          showToast(res.isNew ? 'Account created with Google! Welcome!' : 'Welcome back!');
+          showToast(res.isNew ? 'Account created with Google. Welcome' : 'Welcome back');
           navigate(redirectPath, { replace: true });
         }
       } else if (res.error) {
@@ -155,81 +155,93 @@ export function Register({ user }: RegisterProps) {
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="bg-white rounded-3xl w-full max-w-[420px] shadow-2xl border-t-8 border-primary overflow-hidden"
+          className="bg-white rounded-3xl w-full max-w-[440px] border border-line shadow-sm overflow-hidden"
         >
-          <div className="p-8 sm:p-10">
-            <div className="text-center mb-10">
-              <h2 className="text-3xl font-bold text-navy">Register</h2>
-              <p className="text-slate-400 mt-2">Create your India Cyber Cafe account</p>
+          <div className="p-6 sm:p-8">
+            <div className="mb-8">
+              <h1 className="text-[32px] leading-10 font-bold text-navy">Create account</h1>
+              <p className="text-ink-muted mt-1">Create your India Cyber Cafe account</p>
             </div>
 
-            <form onSubmit={handleRegister} className="space-y-5">
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="user" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  required
-                  className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-              </div>
+            <form onSubmit={handleRegister} className="space-y-4">
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Full name</span>
+                <div className="relative">
+                  <IconRenderer name="user" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Full Name"
+                    required
+                    className="input-field pl-11"
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                </div>
+              </label>
 
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="envelope" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type="email"
-                  placeholder="Email Address"
-                  required
-                  className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Email address</span>
+                <div className="relative">
+                  <IconRenderer name="envelope" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    required
+                    className="input-field pl-11"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                </div>
+              </label>
 
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="phone" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type="tel"
-                  placeholder="Mobile Number"
-                  required
-                  className="w-full pl-10 pr-4 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={phone}
-                  onChange={e => setPhone(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Mobile number</span>
+                <div className="relative">
+                  <IconRenderer name="phone" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="tel"
+                    placeholder="Mobile Number"
+                    required
+                    className="input-field pl-11"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                </div>
+              </label>
 
-              <div className="relative border-b-2 border-slate-100 focus-within:border-primary transition-all">
-                <IconRenderer name="lock" className="absolute left-2 top-3 text-slate-400" />
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  placeholder="Password"
-                  required
-                  className="w-full pl-10 pr-10 py-3 outline-none bg-transparent text-sm sm:text-base"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  disabled={loading || googleLoading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  className="absolute right-2 top-3 text-slate-400 hover:text-primary transition-all"
-                  aria-label={showPass ? 'Hide password' : 'Show password'}
-                >
-                  <IconRenderer name={showPass ? 'eye' : 'eye-slash'} className="w-5 h-5" />
-                </button>
-              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-ink-strong">Password</span>
+                <div className="relative">
+                  <IconRenderer name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    placeholder="Password"
+                    required
+                    className="input-field pl-11 pr-11"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    disabled={loading || googleLoading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-500 hover:text-navy transition-colors"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                  >
+                    <IconRenderer name={showPass ? 'eye' : 'eye-slash'} className="w-5 h-5" />
+                  </button>
+                </div>
+              </label>
 
               <button
                 type="submit"
                 disabled={loading || googleLoading}
-                className="w-full bg-linear-to-br from-navy to-navy-light text-white py-4 rounded-xl font-bold shadow-lg shadow-navy/25 transition-all hover:-translate-y-1 disabled:opacity-50 text-sm sm:text-base"
+                className="btn-primary w-full min-h-12"
               >
-                {loading ? 'Creating Account...' : 'Register'}
+                {loading ? 'Creating account…' : 'Create account'}
               </button>
 
               <GoogleSignInButton
@@ -241,13 +253,13 @@ export function Register({ user }: RegisterProps) {
               />
             </form>
 
-            <div className="mt-8 text-center p-5 bg-linear-to-br from-primary/5 to-navy/5 rounded-2xl border border-primary/10">
-              <p className="text-slate-500 text-sm mb-2">Already have an account?</p>
+            <div className="mt-6 pt-6 border-t border-line flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
+              <p className="text-ink-muted">Already have an account?</p>
               <Link
                 to={`/login?redirect=${encodeURIComponent(redirectPath)}`}
-                className="text-primary font-bold hover:text-primary-dark transition-all inline-block bg-primary/10 px-6 py-2 rounded-lg border border-primary/20"
+                className="font-semibold text-navy hover:underline underline-offset-4"
               >
-                Sign In Here
+                Log in
               </Link>
             </div>
           </div>

@@ -49,7 +49,7 @@ export function ConsentBanner() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 100, opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-3 left-3 right-3 sm:bottom-6 sm:left-auto sm:right-6 z-[9990] max-w-xl rounded-2xl sm:rounded-3xl bg-white/95 p-4 sm:p-6 shadow-2xl border border-slate-200/80 backdrop-blur-md"
+            className="fixed bottom-3 left-3 right-3 sm:bottom-6 sm:left-auto sm:right-6 z-[9990] max-w-xl rounded-2xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg border border-slate-200/80"
             role="region"
             aria-label="Privacy and Cookie Consent"
           >
@@ -108,7 +108,7 @@ export function ConsentBanner() {
               <button
                 type="button"
                 onClick={handleAcceptAll}
-                className="order-1 sm:order-3 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition shadow-xs"
+                className="order-1 sm:order-3 px-4 py-2 rounded-xl bg-primary text-navy text-xs font-semibold hover:bg-primary/90 transition shadow-xs"
               >
                 Accept All
               </button>

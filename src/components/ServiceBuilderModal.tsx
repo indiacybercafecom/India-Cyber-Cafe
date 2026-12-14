@@ -57,12 +57,12 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
         const parsed = JSON.parse(mainFieldsJson);
         if (Array.isArray(parsed)) {
           setFields(parsed);
-          showToast('✅ Fields updated from JSON', 'success');
+          showToast('Fields updated from JSON', 'success');
         } else {
           throw new Error('Must be an array');
         }
       } catch (error) {
-        showToast('❌ Invalid JSON format', 'error');
+        showToast('Invalid JSON format', 'error');
         return;
       }
     }
@@ -84,12 +84,12 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
           const newSS = [...subservices];
           newSS[index].fields = parsed;
           setSubservices(newSS);
-          showToast('✅ Fields updated from JSON', 'success');
+          showToast('Fields updated from JSON', 'success');
         } else {
           throw new Error('Must be an array');
         }
       } catch (error) {
-        showToast('❌ Invalid JSON format', 'error');
+        showToast('Invalid JSON format', 'error');
         return;
       }
     }
@@ -134,7 +134,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
         ));
       }
     } catch (error) {
-      showToast('❌ Invalid JSON format', 'error');
+      showToast('Invalid JSON format', 'error');
       return;
     }
 
@@ -160,16 +160,16 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
       <motion.div 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl sm:max-w-4xl relative overflow-hidden shadow-2xl flex flex-col max-h-[98vh] sm:max-h-[95vh]"
+        className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl sm:max-w-4xl relative overflow-hidden shadow-lg flex flex-col max-h-[98vh] sm:max-h-[95vh]"
         style={{ maxHeight: 'calc(100vh - 2rem)' }}
       >
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center flex-shrink-0 z-10">
           <h3 className="text-xl sm:text-2xl font-bold text-navy">Service Builder</h3>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all">
+          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition">
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
         </div>
@@ -185,13 +185,13 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
               <div className="flex gap-2 mb-2 flex-wrap">
                 <button 
                   onClick={() => setIconType('class')}
-                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition-all ${iconType === 'class' ? 'bg-primary text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition ${iconType === 'class' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
                 >
                   Icon Class
                 </button>
                 <button 
                   onClick={() => setIconType('url')}
-                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition-all ${iconType === 'url' ? 'bg-primary text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition ${iconType === 'url' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
                 >
                   Image/GIF/MP4 URL
                 </button>
@@ -213,7 +213,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                     onChange={e => setIcon(e.target.value)} 
                     placeholder="e.g., https://example.com/icon.png or https://example.com/animation.gif" 
                   />
-                  <p className="text-[11px] text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
+                  <p className="text-xs text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
                   {icon && !mediaErrors['service-icon'] && (
                     <div className="w-full aspect-[7/4] bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200 overflow-hidden">
                       {icon.toLowerCase().endsWith('.mp4') ? (
@@ -240,7 +240,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                   )}
                   {mediaErrors['service-icon'] && (
                     <div className="bg-red-50 border-2 border-red-200 rounded-xl p-3 text-center">
-                      <p className="text-sm text-red-600">⚠️ Failed to load image. Check the URL.</p>
+                      <p className="text-sm text-red-600">Failed to load image. Check the URL.</p>
                     </div>
                   )}
                 </div>
@@ -266,11 +266,11 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                 </div>
               ) : (
                 subservices.map((ss, i) => (
-                  <div key={i} className="bg-white rounded-lg sm:rounded-xl border-2 border-slate-200 hover:border-primary/40 transition-all">
+                  <div key={i} className="bg-white rounded-lg sm:rounded-xl border-2 border-slate-200 hover:border-primary/40 transition">
                     {/* Sub-service header - clickable to expand/collapse */}
                     <div 
                       onClick={() => toggleSubServiceExpanded(i)}
-                      className="p-3 sm:p-4 cursor-pointer flex items-center justify-between gap-2 hover:bg-slate-50 transition-all"
+                      className="p-3 sm:p-4 cursor-pointer flex items-center justify-between gap-2 hover:bg-slate-50 transition"
                     >
                       <div className="flex-1 min-w-0">
                         <h5 className="font-bold text-navy text-sm sm:text-base truncate">{ss.name || `Sub-Service ${i + 1}`}</h5>
@@ -308,7 +308,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                             newSS[i].originalCharge = Number.isFinite(originalCharge) ? originalCharge : undefined;
                             setSubservices(newSS);
                           }} />
-                          <button onClick={() => setSubservices(subservices.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700 hover:scale-110 transition-all p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
+                          <button onClick={() => setSubservices(subservices.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700 transition p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
                             <IconRenderer name="trash" className="w-5 h-5 mx-auto sm:mx-0" />
                           </button>
                         </div>
@@ -316,7 +316,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                         {/* Sub-service image/background */}
                         <div className="space-y-3 bg-slate-50 rounded-lg sm:rounded-xl p-3 sm:p-4 border-2 border-slate-100">
                           <div className="flex justify-between items-center gap-2 flex-wrap">
-                            <h5 className="text-xs font-bold text-navy/70 uppercase tracking-wider">Display Image</h5>
+                            <h5 className="text-xs font-bold text-navy/70">Display Image</h5>
                             <div className="flex gap-2">
                               <button 
                                 onClick={() => {
@@ -324,9 +324,9 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                   newSS[i].imageType = newSS[i].imageType === 'url' ? 'class' : 'url';
                                   setSubservices(newSS);
                                 }}
-                                className={`text-xs font-bold px-2 py-1.5 rounded-lg transition-all ${ss.imageType === 'url' ? 'bg-primary text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                                className={`text-xs font-bold px-2 py-1.5 rounded-lg transition ${ss.imageType === 'url' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
                               >
-                                {ss.imageType === 'url' ? '🖼️ Image/Video' : '🎨 Icon Class'}
+                                {ss.imageType === 'url' ? 'Image or video' : 'Icon class'}
                               </button>
                             </div>
                           </div>
@@ -344,7 +344,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                 }}
                                 placeholder="https://example.com/image.jpg" 
                               />
-                              <p className="text-[11px] text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
+                              <p className="text-xs text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
                               {ss.image && !mediaErrors[`sub-${i}`] && (
                                 <div className="w-full aspect-[7/4] bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200 overflow-hidden">
                                   {ss.image.toLowerCase().endsWith('.mp4') ? (
@@ -371,7 +371,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                               )}
                               {mediaErrors[`sub-${i}`] && (
                                 <div className="bg-red-50 border-2 border-red-200 rounded-lg p-2 text-center">
-                                  <p className="text-xs text-red-600">⚠️ Failed to load image</p>
+                                  <p className="text-xs text-red-600">Failed to load image</p>
                                 </div>
                               )}
                             </div>
@@ -393,13 +393,13 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                         {/* Sub-service specific fields */}
                         <div className="pl-3 sm:pl-6 border-l-4 border-primary/30 space-y-3 bg-primary/5 p-3 sm:p-4 rounded-lg sm:rounded-xl">
                           <div className="flex justify-between items-center gap-2 flex-wrap">
-                            <h5 className="text-xs font-bold text-navy/70 uppercase tracking-wider">Fields</h5>
+                            <h5 className="text-xs font-bold text-navy/70">Fields</h5>
                             <div className="flex gap-2">
                               <button 
                                 onClick={() => handleToggleJsonModeSub(i)}
-                                className={`text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all ${jsonModeSubs[i] ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-300 text-slate-700 hover:bg-slate-400'}`}
+                                className={`text-xs font-bold px-2.5 py-1.5 rounded-lg transition ${jsonModeSubs[i] ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-300 text-slate-700 hover:bg-slate-400'}`}
                               >
-                                {jsonModeSubs[i] ? '📝 JSON' : '📝 JSON'}
+                                {jsonModeSubs[i] ? 'JSON' : 'JSON'}
                               </button>
                               {!jsonModeSubs[i] && (
                                 <button 
@@ -409,7 +409,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                     newSS[i].fields!.push({ label: '', type: 'text' });
                                     setSubservices(newSS);
                                   }}
-                                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/60"
+                                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white"
                                 >
                                   <IconRenderer name="plus" className="w-3 h-3" /> Field
                                 </button>
@@ -429,7 +429,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                               ].map(({ value: m, label }) => {
                                 const currentMethods = Array.isArray(ss.paymentMethods) ? ss.paymentMethods : [];
                                 return (
-                                  <label key={m} className="flex items-center gap-2 text-xs bg-white px-2.5 py-1.5 rounded-lg border-2 border-slate-200 hover:border-primary cursor-pointer transition-all hover:shadow-sm">
+                                  <label key={m} className="flex items-center gap-2 text-xs bg-white px-2.5 py-1.5 rounded-lg border-2 border-slate-200 hover:border-primary cursor-pointer transition hover:shadow-sm">
                                     <input
                                       type="checkbox"
                                       checked={currentMethods.includes(m)}
@@ -464,7 +464,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                             ss.fields && ss.fields.length > 0 ? (
                               <div className="space-y-3">
                                 {ss.fields.map((f, fi) => (
-                                  <div key={fi} className="space-y-2 bg-white rounded-lg sm:rounded-xl p-3 sm:p-4 border-2 border-slate-100 hover:border-primary/30 transition-all">
+                                  <div key={fi} className="space-y-2 bg-white rounded-lg sm:rounded-xl p-3 sm:p-4 border-2 border-slate-100 hover:border-primary/30 transition">
                                     <div className="flex gap-2 items-center flex-col sm:flex-row">
                                       <input type="text" className="input-field py-1 text-xs sm:text-sm flex-1" placeholder="Field Label" value={f.label} onChange={e => {
                                         const newSS = [...subservices];
@@ -507,7 +507,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                     {/* Dropdown Options for Sub-Service Fields */}
                                     {(f.type === 'select' || f.type === 'multiselect') && (
                                       <div className="ml-3 sm:ml-4 pl-3 sm:pl-3 border-l-4 border-primary/30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
-                                        <label className="block text-xs font-bold text-navy/70 uppercase tracking-wider">Options</label>
+                                        <label className="block text-xs font-bold text-navy/70">Options</label>
                                         <div className="space-y-1">
                                           {(f.options || []).map((opt, optIdx) => (
                                             <div key={optIdx} className="flex gap-2 items-center">
@@ -530,7 +530,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                                   newSS[i].fields![fi].options = newSS[i].fields![fi].options?.filter((_, idx) => idx !== optIdx) || [];
                                                   setSubservices(newSS);
                                                 }}
-                                                className="text-red-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition-all"
+                                                className="text-red-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition"
                                               >
                                                 <IconRenderer name="x" className="w-4 h-4" />
                                               </button>
@@ -545,7 +545,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                             newSS[i].fields![fi].options!.push('');
                                             setSubservices(newSS);
                                           }}
-                                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white/60"
+                                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
                                         >
                                           <IconRenderer name="plus" className="w-3 h-3" /> Add Option
                                         </button>
@@ -555,7 +555,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                                 ))}
                               </div>
                             ) : (
-                              <p className="text-xs text-slate-400 italic">No fields. Will use main service fields.</p>
+                              <p className="text-xs text-slate-400">No fields. Will use main service fields.</p>
                             )
                           )}
                         </div>
@@ -574,9 +574,9 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
               <div className="flex gap-2 flex-wrap">
                 <button 
                   onClick={handleToggleJsonModeMain}
-                  className={`text-xs font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg transition-all ${jsonModeMain ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+                  className={`text-xs font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg transition ${jsonModeMain ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
                 >
-                  {jsonModeMain ? '📝 JSON (ON)' : '📝 JSON'}
+                  {jsonModeMain ? 'JSON (on)' : 'JSON'}
                 </button>
                 {!jsonModeMain && (
                   <button onClick={handleAddField} className="btn-outline py-1.5 sm:py-2 px-2.5 sm:px-4 text-xs sm:text-sm flex items-center gap-2"><IconRenderer name="plus" className="w-4 h-4" /> <span className="hidden sm:inline">Add</span> Field</button>
@@ -586,19 +586,19 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
 
             {jsonModeMain ? (
               <div className="space-y-2 bg-slate-900 p-3 sm:p-4 rounded-lg sm:rounded-xl border-2 border-slate-700">
-                <label className="block text-xs font-bold text-white uppercase tracking-wider">JSON Format</label>
+                <label className="block text-xs font-bold text-white">JSON Format</label>
                 <textarea 
                   className="w-full h-40 sm:h-64 bg-slate-800 text-white font-mono text-xs p-2 sm:p-3 rounded border border-slate-600 focus:border-primary focus:outline-none" 
                   value={mainFieldsJson}
                   onChange={e => setMainFieldsJson(e.target.value)}
                   placeholder={`Example:\n[\n  {\n    "label": "Full Name",\n    "type": "text"\n  }\n]`}
                 />
-                <p className="text-xs text-slate-400 italic">Edit & toggle mode to apply</p>
+                <p className="text-xs text-slate-400">Edit & toggle mode to apply</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {fields.map((f, i) => (
-                  <div key={i} className="space-y-2 bg-slate-50 p-4 sm:p-5 rounded-xl sm:rounded-2xl border-2 border-slate-100 hover:border-primary/30 transition-all">
+                  <div key={i} className="space-y-2 bg-slate-50 p-4 sm:p-5 rounded-xl sm:rounded-2xl border-2 border-slate-100 hover:border-primary/30 transition">
                     <div className="flex gap-2 sm:gap-3 items-center flex-col sm:flex-row">
                       <input type="text" className="input-field py-2 text-sm flex-1" placeholder="Field Label" value={f.label} onChange={e => {
                         const newFields = [...fields];
@@ -631,7 +631,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                         />
                         Required
                       </label>
-                      <button onClick={() => setFields(fields.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700 hover:scale-110 transition-all p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
+                      <button onClick={() => setFields(fields.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700 transition p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
                         <IconRenderer name="trash" className="w-5 h-5 mx-auto sm:mx-0" />
                       </button>
                     </div>
@@ -639,7 +639,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                     {/* Dropdown Options Editor - Show when field type is 'select' */}
                     {(f.type === 'select' || f.type === 'multiselect') && (
                       <div className="ml-3 sm:ml-4 pl-3 border-l-4 border-primary/30 space-y-2 bg-primary/5 p-2 sm:p-3 rounded-lg">
-                        <label className="block text-xs font-bold text-navy/70 uppercase tracking-wider">Dropdown Options</label>
+                        <label className="block text-xs font-bold text-navy/70">Dropdown Options</label>
                         <div className="space-y-2">
                           {(f.options || []).map((opt, optIdx) => (
                             <div key={optIdx} className="flex gap-2 items-center">
@@ -677,7 +677,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                             newFields[i].options!.push('');
                             setFields(newFields);
                           }}
-                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white/60"
+                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 mt-2 px-2 py-1 rounded hover:bg-white"
                         >
                           <IconRenderer name="plus" className="w-3 h-3" /> Add Option
                         </button>

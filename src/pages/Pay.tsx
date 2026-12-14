@@ -217,7 +217,7 @@ export function Pay() {
       <>
         <SEO noindex title="Invalid Payment Amount | India Cyber Cafe" description="Payment link error" />
         <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
-          <div className="w-full rounded-3xl border border-red-100 bg-white p-7 sm:p-9 text-center shadow-xl shadow-red-900/5">
+          <div className="w-full rounded-2xl border border-red-100 bg-white p-7 sm:p-9 text-center shadow-md">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
               <AlertTriangle className="h-7 w-7" />
             </div>
@@ -232,7 +232,7 @@ export function Pay() {
                   setSearchParams({});
                   setError('');
                 }}
-                className="w-full py-3 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-md transition cursor-pointer text-sm"
+                className="w-full py-3 px-4 rounded-xl font-bold text-navy bg-primary shadow-md transition cursor-pointer text-sm"
               >
                 Enter Amount Manually
               </button>
@@ -249,10 +249,10 @@ export function Pay() {
       <>
         <SEO noindex title="Payment Successful | India Cyber Cafe" description="Payment confirmation" />
         <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
-          <div className="w-full rounded-3xl border border-emerald-100 bg-white p-7 sm:p-9 text-center shadow-xl shadow-emerald-900/5">
+          <div className="w-full rounded-2xl border border-emerald-100 bg-white p-7 sm:p-9 text-center shadow-md">
             <CheckCircle2 className="mx-auto mb-4 h-14 w-14 text-emerald-500" />
-            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-emerald-600">Payment Successful</p>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-navy">Payment Received</h1>
+            <p className="mb-1 text-xs font-bold text-emerald-600">Payment Successful</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-navy">Payment Received</h1>
 
             <div className="mt-6 space-y-2.5 rounded-2xl bg-slate-50 p-4 text-left text-xs sm:text-sm">
               <div className="flex justify-between border-b border-slate-200 pb-2">
@@ -312,9 +312,9 @@ export function Pay() {
         url="https://b.indiacybercafe.com/pay"
       />
       <section className="mx-auto flex min-h-[calc(100vh-180px)] max-w-md items-center justify-center py-10 px-4">
-        <div className="w-full rounded-3xl border border-slate-100 bg-white p-7 sm:p-9 shadow-xl shadow-slate-200/50 text-center">
+        <div className="w-full rounded-2xl border border-slate-100 bg-white p-7 sm:p-9 shadow-md text-center">
           {/* Rupee icon badge */}
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-primary shadow-sm shadow-orange-500/10">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-primary shadow-sm">
             <span className="text-2xl font-bold">₹</span>
           </div>
 
@@ -331,7 +331,7 @@ export function Pay() {
             <label htmlFor="amount-input" className="block text-xs font-semibold text-slate-700 mb-2">
               Amount
             </label>
-            <div className="relative rounded-xl border border-slate-200 bg-white transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-orange-500/20">
+            <div className="relative rounded-xl border border-slate-200 bg-white transition focus-within:border-primary focus-within:ring-2 focus-within:ring-orange-500/20">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
                 ₹
               </span>
@@ -377,7 +377,7 @@ export function Pay() {
             type="button"
             onClick={handlePayment}
             disabled={paymentState === 'processing'}
-            className="mt-6 w-full py-3.5 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 shadow-lg shadow-orange-500/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+            className="mt-6 w-full py-3.5 px-4 rounded-xl font-bold text-navy bg-primary shadow-lg active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {paymentState === 'processing' ? (
               <>

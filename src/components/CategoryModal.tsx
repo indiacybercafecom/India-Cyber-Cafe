@@ -67,7 +67,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
           sanitizedData.id = generateSlug(sanitizedData.name);
         }
         await withClientTimeout(onSave(sanitizedData), 15000, 'Saving category timed out.');
-        showToast(category ? 'Category updated successfully!' : 'Category added successfully!', 'success');
+        showToast(category ? 'Category updated successfully' : 'Category added successfully', 'success');
         onClose();
       });
     } catch (error: any) {
@@ -78,11 +78,11 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[2000] p-2 sm:p-4">
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full sm:max-w-lg max-h-[98vh] sm:max-h-[95vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[2000] p-2 sm:p-4">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-lg w-full sm:max-w-lg max-h-[98vh] sm:max-h-[95vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center z-10 flex-shrink-0">
           <h2 className="text-xl sm:text-2xl font-bold text-navy pr-2">{category ? 'Edit Category' : 'Add New Category'}</h2>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all flex-shrink-0">
+          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition flex-shrink-0">
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
         </div>
@@ -96,7 +96,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
                 type="text"
                 value={formData.name}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="e.g., T-Shirts, Hoodies, Custom Prints"
               />
             </div>
@@ -107,7 +107,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
               <textarea
                 value={formData.description}
                 onChange={e => setFormData({ ...formData, description: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none"
                 rows={2}
                 placeholder="Brief description of this category"
               />
@@ -122,7 +122,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
                     key={icon}
                     type="button"
                     onClick={() => setFormData({ ...formData, icon })}
-                    className={`p-3 sm:p-4 rounded-xl border-2 transition-all flex items-center justify-center ${
+                    className={`p-3 sm:p-4 rounded-xl border-2 transition flex items-center justify-center ${
                       formData.icon === icon
                         ? 'border-navy bg-navy/10'
                         : 'border-slate-200 hover:border-navy/50'
@@ -142,7 +142,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
                 type="number"
                 value={formData.order}
                 onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="0"
                 min="0"
               />
@@ -166,14 +166,14 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 sm:px-6 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700 hover:bg-slate-50 transition-all text-sm sm:text-base"
+                className="flex-1 px-4 sm:px-6 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700 hover:bg-slate-50 transition text-sm sm:text-base"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 px-4 sm:px-6 py-3 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm sm:text-base"
+                className="flex-1 px-4 sm:px-6 py-3 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm sm:text-base"
               >
                 {loading ? (
                   <>

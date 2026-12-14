@@ -48,7 +48,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
         document.body.removeChild(textarea);
       }
       setCopied(true);
-      showToast('Link copied to clipboard!', 'success');
+      showToast('Link copied to clipboard', 'success');
       setTimeout(() => setCopied(false), 2500);
     } catch (err) {
       showToast('Failed to copy link', 'error');
@@ -61,14 +61,14 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
 
   return (
     <div 
-      className="fixed inset-0 z-[2500] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
+      className="fixed inset-0 z-[2500] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 transition-opacity duration-200"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"
     >
       <div 
-        className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all duration-200"
+        className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl shadow-lg border border-slate-100 overflow-hidden transform transition duration-200"
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -81,7 +81,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
               <h3 id="share-modal-title" className="text-base sm:text-lg font-bold text-navy">
                 Share {data.category}
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-400">Share via social apps or copy link</p>
+              <p className="text-xs text-slate-400">Share via social apps or copy link</p>
             </div>
           </div>
           <button
@@ -107,7 +107,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                   data.category === 'Service' 
                     ? 'bg-blue-100 text-blue-700' 
                     : data.category === 'Sub-Service' 
@@ -120,7 +120,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
                   <span className="text-xs font-bold text-primary">
                     ₹{data.price}
                     {data.originalPrice && data.originalPrice > data.price && (
-                      <span className="ml-1 text-[10px] text-slate-400 line-through font-normal">
+                      <span className="ml-1 text-xs text-slate-400 line-through font-normal">
                         ₹{data.originalPrice}
                       </span>
                     )}
@@ -131,7 +131,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
                 {data.title}
               </h4>
               {data.description && (
-                <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 mt-0.5">
+                <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">
                   {data.description}
                 </p>
               )}
@@ -142,87 +142,87 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
         {/* Social Share Grid */}
         <div className="p-4 sm:p-6 space-y-4">
           <div>
-            <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
+            <span className="block text-xs font-semibold text-slate-500 mb-2.5">
               Instant Social Share
             </span>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
               {/* WhatsApp */}
               <button
                 onClick={() => handleShareClick(getWhatsAppShareUrl(data.url, data.text))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-emerald-100 bg-emerald-50/50 hover:bg-emerald-100/70 text-emerald-800 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-emerald-100 bg-emerald-50/50 hover:bg-emerald-100/70 text-emerald-800 transition group"
                 title="Share on WhatsApp"
               >
-                <div className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xs transition-transform">
                   <span className="text-lg font-bold">W</span>
                 </div>
-                <span className="text-[11px] font-semibold">WhatsApp</span>
+                <span className="text-xs font-semibold">WhatsApp</span>
               </button>
 
               {/* Telegram */}
               <button
                 onClick={() => handleShareClick(getTelegramShareUrl(data.url, data.text))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-sky-100 bg-sky-50/50 hover:bg-sky-100/70 text-sky-800 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-sky-100 bg-sky-50/50 hover:bg-sky-100/70 text-sky-800 transition group"
                 title="Share on Telegram"
               >
-                <div className="w-9 h-9 rounded-full bg-[#0088cc] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-[#0088cc] text-white flex items-center justify-center shadow-xs transition-transform">
                   <span className="text-lg font-bold">✈</span>
                 </div>
-                <span className="text-[11px] font-semibold">Telegram</span>
+                <span className="text-xs font-semibold">Telegram</span>
               </button>
 
               {/* Facebook */}
               <button
                 onClick={() => handleShareClick(getFacebookShareUrl(data.url))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-100/70 text-blue-800 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-100/70 text-blue-800 transition group"
                 title="Share on Facebook"
               >
-                <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center shadow-xs transition-transform">
                   <span className="text-lg font-bold">f</span>
                 </div>
-                <span className="text-[11px] font-semibold">Facebook</span>
+                <span className="text-xs font-semibold">Facebook</span>
               </button>
 
               {/* X / Twitter */}
               <button
                 onClick={() => handleShareClick(getTwitterShareUrl(data.url, data.text))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 transition group"
                 title="Share on X"
               >
-                <div className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shadow-xs transition-transform">
                   <span className="text-sm font-bold">𝕏</span>
                 </div>
-                <span className="text-[11px] font-semibold">X / Tweet</span>
+                <span className="text-xs font-semibold">X / Tweet</span>
               </button>
 
               {/* LinkedIn */}
               <button
                 onClick={() => handleShareClick(getLinkedInShareUrl(data.url))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-100/70 text-blue-900 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-blue-100 bg-blue-50/50 hover:bg-blue-100/70 text-blue-900 transition group"
                 title="Share on LinkedIn"
               >
-                <div className="w-9 h-9 rounded-full bg-[#0077b5] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-[#0077b5] text-white flex items-center justify-center shadow-xs transition-transform">
                   <span className="text-sm font-bold">in</span>
                 </div>
-                <span className="text-[11px] font-semibold">LinkedIn</span>
+                <span className="text-xs font-semibold">LinkedIn</span>
               </button>
 
               {/* Email */}
               <button
                 onClick={() => handleShareClick(getEmailShareUrl(data.title, data.text, data.url))}
-                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all group"
+                className="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition group"
                 title="Share via Email"
               >
-                <div className="w-9 h-9 rounded-full bg-slate-700 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-full bg-slate-700 text-white flex items-center justify-center shadow-xs transition-transform">
                   <IconRenderer name="mail" className="w-4 h-4" />
                 </div>
-                <span className="text-[11px] font-semibold">Email</span>
+                <span className="text-xs font-semibold">Email</span>
               </button>
             </div>
           </div>
 
           {/* Copy Link Row */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-slate-500 mb-1.5">
               Copy Direct Link
             </label>
             <div className="flex items-center gap-2">
@@ -237,14 +237,14 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
               </div>
               <button
                 onClick={handleCopyLink}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all shrink-0 ${
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition shrink-0 ${
                   copied
                     ? 'bg-green-600 text-white shadow-xs'
-                    : 'bg-primary text-white hover:bg-primary-hover shadow-xs'
+                    : 'bg-primary text-navy hover:bg-primary-hover shadow-xs'
                 }`}
               >
                 <IconRenderer name={copied ? "check" : "copy"} className="w-4 h-4" />
-                <span>{copied ? 'Copied!' : 'Copy'}</span>
+                <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           </div>

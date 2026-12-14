@@ -134,9 +134,9 @@ export function Store({ products, categories, isLoading = false, error = null, o
           <div className="flex gap-2 sm:gap-3 min-w-auto">
             <button
               onClick={() => selectCategory('all')}
-              className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition-all ${
+              className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition ${
                 selectedCategory === 'all'
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary text-navy'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
@@ -146,9 +146,9 @@ export function Store({ products, categories, isLoading = false, error = null, o
               <button
                 key={cat.id}
                 onClick={() => selectCategory(cat.id)}
-                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition-all ${
+                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition ${
                   selectedCategory === cat.id
-                    ? 'bg-primary text-white'
+                    ? 'bg-primary text-navy'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -211,7 +211,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
           <IconRenderer name="inbox" className="w-16 h-16 text-slate-300 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-slate-600 mb-2">No Products Available</h3>
           <p className="text-slate-500 text-sm mb-6">
-            We don't have any products in our store right now. Please check back soon!
+            We don't have any products in our store right now. Please check back soon
           </p>
           <button
             onClick={() => navigate('/')}
@@ -248,7 +248,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
           {filteredProducts.map(product => (
             <div
               key={product.id}
-              className="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition-all"
+              className="group cursor-pointer bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-primary hover:shadow-lg transition"
               onClick={() => navigate(`/store/${product.category}/${productUrlSlug(product)}`)}
             >
               {/* Image Container */}
@@ -256,7 +256,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
                 <img
                   src={product.images[0]}
                   alt={product.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover transition-transform duration-300"
                 />
                 {product.discountedPrice && (
                   <div className="absolute top-2 right-2 bg-red-500 text-white px-2 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-bold">
@@ -264,7 +264,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
                   </div>
                 )}
                 {product.productType === 'virtual' && (
-                  <div className="absolute bottom-2 left-2 bg-navy/90 text-white px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold flex items-center gap-1">
+                  <div className="absolute bottom-2 left-2 bg-navy/90 text-white px-2 py-0.5 rounded-md text-xs font-semibold flex items-center gap-1">
                     <IconRenderer name="download" className="w-3 h-3" />
                     <span>Digital</span>
                   </div>
@@ -281,7 +281,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
               {/* Content */}
               <div className="p-3 sm:p-4">
                 {/* Category */}
-                <p className="text-[10px] sm:text-xs text-primary font-semibold uppercase tracking-wider mb-1 sm:mb-2">
+                <p className="text-xs text-primary font-semibold mb-1 sm:mb-2">
                   {product.category}
                 </p>
 
@@ -291,7 +291,7 @@ export function Store({ products, categories, isLoading = false, error = null, o
                 </h3>
 
                 {/* Description */}
-                <p className="text-[9px] sm:text-xs text-slate-500 mb-2 sm:mb-3 line-clamp-2">
+                <p className="text-xs text-slate-500 mb-2 sm:mb-3 line-clamp-2">
                   {product.shortDescription}
                 </p>
 
@@ -300,12 +300,12 @@ export function Store({ products, categories, isLoading = false, error = null, o
                   <div className="flex items-center gap-1 mb-2 sm:mb-3">
                     <div className="flex text-yellow-400">
                       {[...Array(5)].map((_, i) => (
-                        <span key={i} className="text-[11px] sm:text-sm">
+                        <span key={i} className="text-xs sm:text-sm">
                           {i < Math.round(product.ratings!.average) ? '★' : '☆'}
                         </span>
                       ))}
                     </div>
-                    <span className="text-[9px] sm:text-xs text-slate-500">
+                    <span className="text-xs text-slate-500">
                       ({product.ratings.count})
                     </span>
                   </div>
@@ -317,14 +317,14 @@ export function Store({ products, categories, isLoading = false, error = null, o
                     ₹{product.discountedPrice || product.price}
                   </span>
                   {product.discountedPrice && (
-                    <span className="text-[9px] sm:text-xs text-slate-400 line-through">
+                    <span className="text-xs text-slate-400 line-through">
                       ₹{product.price}
                     </span>
                   )}
                 </div>
 
                 {/* CTA */}
-                <button className="w-full btn-primary text-[10px] sm:text-xs py-1.5 sm:py-2 rounded-lg">
+                <button className="w-full btn-primary text-xs py-1.5 sm:py-2 rounded-lg">
                   View Details
                 </button>
               </div>

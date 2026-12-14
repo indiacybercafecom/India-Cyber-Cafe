@@ -87,7 +87,7 @@ export function OrderManageModal({
           ...(estimatedDelivery ? { estimatedDelivery } : {}),
         });
 
-        showToast('Order updated successfully!', 'success');
+        showToast('Order updated successfully', 'success');
       });
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -159,7 +159,7 @@ export function OrderManageModal({
         if (fileInputRef.current) {
           fileInputRef.current.value = '';
         }
-        showToast('Note added successfully!', 'success');
+        showToast('Note added successfully', 'success');
       });
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -181,7 +181,7 @@ export function OrderManageModal({
         if (onDeleteOrder) {
           await withClientTimeout(onDeleteOrder(order.id), 15000, 'Deleting order timed out.');
         }
-        showToast('Order deleted successfully!', 'success');
+        showToast('Order deleted successfully', 'success');
         onClose();
       });
     } catch (error: any) {
@@ -193,14 +193,14 @@ export function OrderManageModal({
 
   return (
     <motion.div 
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4"
       onClick={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
       <motion.div 
-        className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-2xl w-full max-h-[98vh] sm:max-h-[95vh] overflow-hidden flex flex-col"
+        className="bg-white rounded-2xl sm:rounded-3xl shadow-lg max-w-2xl w-full max-h-[98vh] sm:max-h-[95vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -214,7 +214,7 @@ export function OrderManageModal({
           </div>
           <button 
             onClick={onClose}
-            className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all"
+            className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition"
           >
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
@@ -242,22 +242,22 @@ export function OrderManageModal({
                 </div>
                 Customer Details
               </h3>
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 sm:p-5 rounded-xl sm:rounded-2xl border border-slate-200 space-y-3">
+              <div className="bg-slate-50 p-4 sm:p-5 rounded-xl sm:rounded-2xl border border-slate-200 space-y-3">
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
                   <div>
-                    <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Name</p>
+                    <p className="text-xs font-bold text-slate-500 mb-1">Name</p>
                     <p className="text-sm sm:text-base text-navy font-semibold">{deliveryAddress.name || 'N/A'}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Email</p>
+                    <p className="text-xs font-bold text-slate-500 mb-1">Email</p>
                     <p className="text-xs sm:text-sm text-navy font-semibold break-all">{order.email || 'N/A'}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Phone</p>
+                    <p className="text-xs font-bold text-slate-500 mb-1">Phone</p>
                     <p className="text-sm sm:text-base text-navy font-semibold">{deliveryAddress.phone || 'N/A'}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">
+                    <p className="text-xs font-bold text-slate-500 mb-1">
                       {deliveryAddress.city ? 'City' : 'Delivery Mode'}
                     </p>
                     <p className="text-navy font-semibold">{deliveryAddress.city || 'Digital Delivery'}</p>
@@ -265,7 +265,7 @@ export function OrderManageModal({
                 </div>
                 {(deliveryAddress.addressLine1 || deliveryAddress.state || deliveryAddress.pincode) && (
                   <div className="border-t border-slate-300 pt-3">
-                    <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Full Address</p>
+                    <p className="text-xs font-bold text-slate-500 mb-1">Full Address</p>
                     <p className="text-xs sm:text-sm text-navy font-semibold leading-relaxed">
                       {deliveryAddress.addressLine1 || 'N/A'}
                       {deliveryAddress.addressLine2 && `, ${deliveryAddress.addressLine2}`}
@@ -288,13 +288,13 @@ export function OrderManageModal({
               <div className="space-y-2">
                 {items.length > 0 ? (
                   items.map((item, idx) => (
-                    <div key={idx} className="bg-gradient-to-r from-slate-50 to-slate-100 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-slate-200 hover:border-navy/50 transition-all">
+                    <div key={idx} className="bg-slate-50 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-slate-200 hover:border-navy/50 transition">
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
                           <p className="font-bold text-navy text-sm sm:text-base">{(item as any).productName}</p>
                           <p className="text-xs sm:text-sm text-slate-600 mt-0.5">Qty: <span className="font-semibold">{(item as any).quantity}</span></p>
                           {(item as any).specialInstructions && (
-                            <p className="text-sm text-slate-600 mt-2 bg-white/60 p-2 rounded-lg">📝 {(item as any).specialInstructions}</p>
+                            <p className="text-sm text-slate-600 mt-2 bg-white p-2 rounded-lg">{(item as any).specialInstructions}</p>
                           )}
                         </div>
                         <div className="text-right ml-3">
@@ -308,14 +308,14 @@ export function OrderManageModal({
                       {/* Custom Image Upload Display */}
                       {(item as any).customImageUrl && (
                         <div className="mt-3 pt-3 border-t border-slate-300">
-                          <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-2">
-                            🖼️ Custom Image
+                          <p className="text-xs font-bold text-slate-500 mb-2 flex items-center gap-2">
+                            Custom image
                           </p>
                           <div className="flex flex-wrap gap-2">
                             <img 
                               src={(item as any).customImageUrl} 
                               alt={`Custom image for ${(item as any).productName}`}
-                              className="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover border-2 border-slate-300 shadow-md hover:shadow-lg hover:border-navy/70 transition-all cursor-pointer"
+                              className="w-32 h-32 sm:w-40 sm:h-40 rounded-xl object-cover border-2 border-slate-300 shadow-md hover:shadow-lg hover:border-navy/70 transition cursor-pointer"
                               onError={(e) => {
                                 console.error('Failed to load image:', (item as any).customImageUrl);
                                 (e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"%3E%3Crect fill="%23f3f4f6" width="160" height="160"/%3E%3Ctext x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="14" fill="%239ca3af"%3EImage Load Error%3C/text%3E%3C/svg%3E';
@@ -331,7 +331,7 @@ export function OrderManageModal({
                     </div>
                   ))
                 ) : (
-                  <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 text-center text-slate-400 italic">No items in this order</div>
+                  <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 text-center text-slate-400">No items in this order</div>
                 )}
               </div>
             </div>
@@ -363,7 +363,7 @@ export function OrderManageModal({
                 </div>
                 Order Summary
               </h3>
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
+              <div className="bg-slate-50 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-slate-700 font-medium">Subtotal</span>
                   <span className="font-semibold text-navy">₹{subtotal}</span>
@@ -380,7 +380,7 @@ export function OrderManageModal({
                 )}
                 <div className="border-t-2 border-slate-300 pt-2 flex justify-between items-center bg-navy/5 p-2 rounded-lg">
                   <span className="font-bold text-navy text-sm">Total</span>
-                  <span className="font-bold text-base sm:text-lg bg-gradient-to-r from-navy to-navy-dark bg-clip-text text-transparent">₹{total}</span>
+                  <span className="font-bold text-base sm:text-lg text-navy">₹{total}</span>
                 </div>
               </div>
             </div>
@@ -393,13 +393,13 @@ export function OrderManageModal({
                 </div>
                 Manage Status
               </h3>
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-3">
+              <div className="bg-slate-50 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-3">
                 <div>
                   <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-2">Order Status</label>
                   <SelectDropdown
                     value={newOrderStatus} 
                     onChange={value => setNewOrderStatus(value as any)}
-                    className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all bg-white font-medium text-sm"
+                    className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition bg-white font-medium text-sm"
                     options={ORDER_STATUSES.map(status => ({
                       value: status,
                       label: status.charAt(0).toUpperCase() + status.slice(1),
@@ -412,7 +412,7 @@ export function OrderManageModal({
                   <SelectDropdown
                     value={newPaymentStatus} 
                     onChange={value => setNewPaymentStatus(value as any)}
-                    className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all bg-white font-medium text-sm"
+                    className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition bg-white font-medium text-sm"
                     options={PAYMENT_STATUSES.map(status => ({
                       value: status,
                       label: status.charAt(0).toUpperCase() + status.slice(1),
@@ -423,9 +423,9 @@ export function OrderManageModal({
                 <button 
                   onClick={handleStatusUpdate}
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-navy to-navy-dark text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition-all disabled:opacity-50 mt-1"
+                  className="w-full bg-navy text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition disabled:opacity-50 mt-1"
                 >
-                  {loading ? 'Updating...' : '✓ Update Status'}
+                  {loading ? 'Updating...' : 'Update status'}
                 </button>
               </div>
             </div>
@@ -443,7 +443,7 @@ export function OrderManageModal({
               {notes.length > 0 && (
                 <div className="space-y-2 max-h-40 overflow-y-auto">
                   {notes.map((note, idx) => (
-                    <div key={idx} className="bg-gradient-to-r from-blue-50 to-blue-100 p-3 sm:p-4 rounded-lg border-l-4 border-blue-500">
+                    <div key={idx} className="bg-blue-50 p-3 sm:p-4 rounded-lg border-l-4 border-blue-500">
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
                           <p className="font-semibold text-blue-900 text-xs sm:text-sm">{note.by}</p>
@@ -456,7 +456,7 @@ export function OrderManageModal({
                           href={(note as any).attachment} 
                           target="_blank" 
                           rel="noreferrer" 
-                          className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-800 bg-white px-2 py-1 rounded-lg hover:underline transition-all"
+                          className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-800 bg-white px-2 py-1 rounded-lg hover:underline transition"
                         >
                           <IconRenderer name="download" className="w-3 h-3" />
                           {(note as any).attachmentName || 'Download'}
@@ -468,12 +468,12 @@ export function OrderManageModal({
               )}
 
               {/* Add New Note */}
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
+              <div className="bg-slate-50 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
                 <textarea
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Add a note about this order..."
-                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none bg-white text-sm"
+                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border-2 border-slate-300 rounded-lg sm:rounded-xl focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none bg-white text-sm"
                   rows={2}
                 />
 
@@ -484,7 +484,7 @@ export function OrderManageModal({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploadingFile || loading}
-                      className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg border-2 border-slate-400 font-semibold text-slate-700 hover:border-navy hover:bg-slate-50 transition-all disabled:opacity-50 text-xs sm:text-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg border-2 border-slate-400 font-semibold text-slate-700 hover:border-navy hover:bg-slate-50 transition disabled:opacity-50 text-xs sm:text-sm"
                     >
                       <IconRenderer name="paperclip" className="w-3 h-3 sm:w-4 sm:h-4" />
                       {uploadingFile ? 'Uploading...' : 'Attach'}
@@ -509,7 +509,7 @@ export function OrderManageModal({
                 <button 
                   onClick={handleAddNote}
                   disabled={loading || uploadingFile || (!noteText.trim() && !noteFile)}
-                  className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  className="w-full bg-navy text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                 >
                   {loading || uploadingFile ? (
                     <>
@@ -534,7 +534,7 @@ export function OrderManageModal({
                 </div>
                 Order Information
               </h3>
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
+              <div className="bg-slate-50 p-4 sm:p-5 rounded-lg sm:rounded-xl border border-slate-200 space-y-2">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-300 text-sm">
                   <span className="text-slate-700 font-medium">Payment Method</span>
                   <span className="font-semibold text-navy capitalize text-xs sm:text-sm">{(order.paymentMethod || 'N/A').replace('_', ' ')}</span>
@@ -557,7 +557,7 @@ export function OrderManageModal({
           <button 
             onClick={handleDeleteOrder}
             disabled={loading}
-            className="w-full bg-gradient-to-r from-red-500 to-red-600 text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full bg-red-500 text-white py-2 sm:py-3 px-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-base hover:shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <IconRenderer name="trash" className="w-5 h-5" />
             Delete Order

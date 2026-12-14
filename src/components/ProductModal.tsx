@@ -182,7 +182,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
         ...prev,
         images: [...(prev.images || []), ...uploadedUrls]
       }));
-      showToast(`${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} uploaded successfully!`, 'success');
+      showToast(`${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} uploaded successfully`, 'success');
     } catch (error: any) {
       showToast(error, 'error', 'Unable to upload file. Please try again.');
     } finally {
@@ -360,7 +360,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
         sanitizedData.permalink = generateSlug(sanitizedData.name);
 
         await withClientTimeout(onSave(sanitizedData), 15000, 'Saving product timed out. Please try again.');
-        showToast(product ? 'Product updated successfully!' : 'Product added successfully!', 'success');
+        showToast(product ? 'Product updated successfully' : 'Product added successfully', 'success');
         await handleClose();
       });
     } catch (error: any) {
@@ -384,7 +384,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
             e.currentTarget.scrollLeft = 0;
           }
         }}
-        className="bg-white rounded-t-2xl sm:rounded-3xl shadow-2xl w-full max-w-2xl relative overflow-clip h-[92dvh] sm:h-auto sm:max-h-[90dvh] flex flex-col"
+        className="bg-white rounded-t-2xl sm:rounded-3xl shadow-lg w-full max-w-2xl relative overflow-clip h-[92dvh] sm:h-auto sm:max-h-[90dvh] flex flex-col"
       >
         <div className="px-4 py-3.5 sm:px-6 sm:py-5 bg-white border-b border-slate-200 rounded-t-2xl sm:rounded-t-3xl flex justify-between items-center z-10 flex-shrink-0">
           <h2 id="product-modal-title" className="text-lg sm:text-2xl font-bold text-navy pr-2 truncate">
@@ -395,7 +395,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
             aria-label="Close modal"
             onClick={() => void handleClose()}
             disabled={Boolean(uploadingResourceId)}
-            className="p-2 hover:bg-slate-100 rounded-full transition-all flex-shrink-0 disabled:opacity-50"
+            className="p-2 hover:bg-slate-100 rounded-full transition flex-shrink-0 disabled:opacity-50"
           >
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-500" />
           </button>
@@ -413,7 +413,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   productType: value as 'physical' | 'virtual',
                   ...(value === 'virtual' ? { paymentMethods: ['online'], deliveryCharges: 0, requiresCustomImage: false, turnaroundTime: '' } : {})
                 })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 options={[
                   { value: 'physical', label: 'Physical Product' },
                   { value: 'virtual', label: 'Virtual Product' },
@@ -428,7 +428,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 type="text"
                 value={formData.name}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="e.g., Custom T-Shirt Design"
               />
             </div>
@@ -438,7 +438,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
               <SelectDropdown
                 value={formData.category}
                 onChange={value => setFormData({ ...formData, category: value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="Select a category"
                 options={[
                   { value: '', label: 'Select a category' },
@@ -452,7 +452,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
               <textarea
                 value={formData.shortDescription}
                 onChange={e => setFormData({ ...formData, shortDescription: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none"
                 rows={2}
                 placeholder="Brief product description (appears in listings)"
               />
@@ -463,7 +463,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
               <textarea
                 value={formData.longDescription}
                 onChange={e => setFormData({ ...formData, longDescription: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none"
                 rows={3}
                 placeholder="Detailed product description (appears on product page)"
               />
@@ -481,7 +481,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   type="number"
                   value={formData.price}
                   onChange={e => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                   placeholder="0"
                   min="0"
                   step="0.01"
@@ -494,7 +494,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   type="number"
                   value={formData.discountedPrice}
                   onChange={e => setFormData({ ...formData, discountedPrice: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                   placeholder="0"
                   min="0"
                   step="0.01"
@@ -509,7 +509,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   type="number"
                   value={formData.deliveryCharges}
                   onChange={e => setFormData({ ...formData, deliveryCharges: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                   placeholder="0"
                   min="0"
                   step="0.01"
@@ -521,7 +521,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 <SelectDropdown
                   value={formData.inStock ? 'in' : 'out'}
                   onChange={value => setFormData({ ...formData, inStock: value === 'in' })}
-                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                   options={[
                     { value: 'in', label: 'In Stock' },
                     { value: 'out', label: 'Out of Stock' },
@@ -567,11 +567,11 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   <div key={resource.id} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-bold uppercase tracking-wide text-navy">
+                        <span className="text-xs font-bold text-navy">
                           Resource #{index + 1}
                         </span>
                         {fileHint && (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${fileHint.badgeClass}`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase ${fileHint.badgeClass}`}>
                             {fileHint.badge}
                           </span>
                         )}
@@ -664,7 +664,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                           <p role="status" className="text-xs font-medium text-slate-500">Uploading: {uploadPercent}%</p>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Supports MP3, MP4, audio, video, PDF, ZIP/RAR, Office docs, images, e-books &amp; more (up to 200 MB).
                       </p>
                       {failedResourceUpload?.resourceId === resource.id && (
@@ -704,7 +704,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 type="text"
                 value={formData.turnaroundTime}
                 onChange={e => setFormData({ ...formData, turnaroundTime: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="e.g., 3-5 days"
               />
             </div>
@@ -727,7 +727,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
               <textarea
                 value={formData.customImageInstructions}
                 onChange={e => setFormData({ ...formData, customImageInstructions: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none"
                 rows={2}
                 placeholder="Instructions for customer on what image to upload..."
               />
@@ -766,7 +766,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                       type="button"
                       aria-label={`Remove image ${idx + 1}`}
                       onClick={() => removeImage(idx)}
-                      className="absolute top-1.5 right-1.5 bg-red-500 text-white p-1.5 rounded-full shadow-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                      className="absolute top-1.5 right-1.5 bg-red-500 text-white p-1.5 rounded-full shadow-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
                     >
                       <IconRenderer name="x" className="w-3.5 h-3.5" />
                     </button>
@@ -786,7 +786,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 type="text"
                 value={formData.seoTitle}
                 onChange={e => setFormData({ ...formData, seoTitle: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="Page title for search engines"
                 maxLength={60}
               />
@@ -798,7 +798,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
               <textarea
                 value={formData.seoDescription}
                 onChange={e => setFormData({ ...formData, seoDescription: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all resize-none"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition resize-none"
                 rows={2}
                 placeholder="Page description for search engines"
                 maxLength={160}
@@ -812,21 +812,21 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                 type="text"
                 value={formData.seoKeywords}
                 onChange={e => setFormData({ ...formData, seoKeywords: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition"
                 placeholder="keyword1, keyword2, keyword3"
               />
             </div>
 
             {/* Payment Methods */}
-            {!isVirtual && <div className="bg-gradient-to-br from-slate-50 to-slate-100 p-4 rounded-2xl border-2 border-slate-200 space-y-3">
+            {!isVirtual && <div className="bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 space-y-3">
               <h3 className="font-bold text-navy text-lg flex items-center gap-2">
-                <span className="text-xl">💳</span>
+                <IconRenderer name="credit-card" className="w-5 h-5 text-slate-500" />
                 Payment Methods
               </h3>
               <p className="text-sm text-slate-600">Select which payment methods customers can use for this product</p>
               
               <div className="space-y-2">
-                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition-all">
+                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition">
                   <input
                     type="radio"
                     name="paymentMethods"
@@ -841,7 +841,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition-all">
+                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition">
                   <input
                     type="radio"
                     name="paymentMethods"
@@ -856,7 +856,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
                   </div>
                 </label>
 
-                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition-all">
+                <label className="flex items-center gap-2 p-2 sm:p-3 bg-white rounded-lg border-2 border-slate-200 cursor-pointer hover:border-navy transition">
                   <input
                     type="radio"
                     name="paymentMethods"
@@ -882,7 +882,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
           <button
             type="button"
             onClick={() => void handleClose()}
-            className="flex-1 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700 hover:bg-slate-50 transition-all text-sm sm:text-base"
+            className="flex-1 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700 hover:bg-slate-50 transition text-sm sm:text-base"
           >
             Cancel
           </button>
@@ -890,7 +890,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
             type="submit"
             form="product-modal-form"
             disabled={loading || uploadingImages || Boolean(uploadingResourceId) || !resourcesLoaded}
-            className="flex-1 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm sm:text-base"
+            className="flex-1 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm sm:text-base"
           >
             {loading ? (
               <>

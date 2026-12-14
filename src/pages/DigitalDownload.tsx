@@ -46,7 +46,7 @@ export function DigitalDownload({ authUser, authLoading }: DigitalDownloadProps)
       if (result.ok) {
         setFileName(result.fileName || 'your file');
         setStatus('success');
-        showToast('Download started!', 'success');
+        showToast('Download started', 'success');
       } else if (result.requiresAuth) {
         navigate(`/login?redirect=${encodeURIComponent(currentPath)}`, { replace: true });
       } else {
@@ -112,13 +112,13 @@ export function DigitalDownload({ authUser, authLoading }: DigitalDownloadProps)
               <IconRenderer name="check" className="w-9 h-9" />
             </div>
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-navy">Download Started!</h1>
+              <h1 className="text-2xl font-bold text-navy">Download Started</h1>
               {(() => {
                 const hint = fileName ? getDigitalFileTypeHint(fileName) : null;
                 return (
                   <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-slate-600">
                     {hint && (
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wider ${hint.badgeClass}`}>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase ${hint.badgeClass}`}>
                         {hint.badge}
                       </span>
                     )}

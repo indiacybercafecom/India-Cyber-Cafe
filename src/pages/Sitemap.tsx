@@ -82,13 +82,13 @@ export function Sitemap({ services = [], products = [], categories = [], documen
       />
 
       {/* Header Panel */}
-      <article className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6">
+      <article className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6">
         <div className="border-b border-slate-100 pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-600">
               <span className="w-2 h-2 rounded-full bg-orange-500"></span> Universal Directory &amp; Sitemap
             </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#07166b] mt-2">
+            <h1 className="text-3xl sm:text-4xl font-bold text-[#07166b] mt-2">
               India Cyber Cafe HTML Sitemap &amp; Directory
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-2 max-w-2xl leading-relaxed">
@@ -125,32 +125,32 @@ export function Sitemap({ services = [], products = [], categories = [], documen
               placeholder="Filter pages, services, products..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition"
             />
           </div>
 
           <div className="flex flex-wrap gap-2 text-xs">
-            <a href="#main-pages" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white font-semibold text-slate-700 transition-all">Main Portals</a>
-            <a href="#services-list" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white font-semibold text-slate-700 transition-all">Digital Services</a>
-            <a href="#store-products" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white font-semibold text-slate-700 transition-all">Store</a>
-            <a href="#forms-documents" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white font-semibold text-slate-700 transition-all">Documents</a>
-            <a href="#legal-policies" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-white font-semibold text-slate-700 transition-all">Legal</a>
+            <a href="#main-pages" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy font-semibold text-slate-700 transition">Main Portals</a>
+            <a href="#services-list" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy font-semibold text-slate-700 transition">Digital Services</a>
+            <a href="#store-products" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy font-semibold text-slate-700 transition">Store</a>
+            <a href="#forms-documents" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy font-semibold text-slate-700 transition">Documents</a>
+            <a href="#legal-policies" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-primary hover:text-navy font-semibold text-slate-700 transition">Legal</a>
           </div>
         </div>
       </article>
 
       {/* 1. Main Pages */}
-      <section id="main-pages" className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <section id="main-pages" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-xl font-extrabold text-[#07166b]">1. Core Portals &amp; Navigation Pages</h2>
+            <h2 className="text-xl font-bold text-[#07166b]">1. Core Portals &amp; Navigation Pages</h2>
             <p className="text-xs text-slate-500 mt-0.5">Primary entry points and key utility portals</p>
           </div>
           <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{filteredMainPages.length} Pages</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredMainPages.map((page) => (
-            <div key={page.path} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:bg-primary/5 transition-all">
+            <div key={page.path} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:bg-primary/5 transition">
               <Link to={page.path} className="text-sm font-bold text-[#07166b] hover:text-primary transition-colors flex items-center justify-between">
                 <span>{page.name}</span>
                 <span className="text-xs text-slate-400 font-mono">{page.path}</span>
@@ -162,10 +162,10 @@ export function Sitemap({ services = [], products = [], categories = [], documen
       </section>
 
       {/* 2. Digital Services */}
-      <section id="services-list" className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <section id="services-list" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-xl font-extrabold text-[#07166b]">2. Digital Government Services &amp; CSC Applications</h2>
+            <h2 className="text-xl font-bold text-[#07166b]">2. Digital Government Services &amp; CSC Applications</h2>
             <p className="text-xs text-slate-500 mt-0.5">Aadhaar UCL, GST, PAN, Driving License, fast-track forms, and official certificate services</p>
           </div>
           <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{filteredServices.length} Categories</span>
@@ -175,7 +175,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
             <div key={s.id} className="border border-slate-100 rounded-2xl p-5 bg-slate-50/50 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
                 <div>
-                  <Link to={`/services/${s.id}`} className="text-base font-extrabold text-[#07166b] hover:text-primary transition-colors">
+                  <Link to={`/services/${s.id}`} className="text-base font-bold text-[#07166b] hover:text-primary transition-colors">
                     {s.name}
                   </Link>
                   {s.description && <p className="text-xs text-slate-500 mt-0.5">{s.description}</p>}
@@ -192,10 +192,10 @@ export function Sitemap({ services = [], products = [], categories = [], documen
                       <Link
                         key={sub.name}
                         to={`/services/${s.id}/${subSlug}`}
-                        className="p-3 bg-white rounded-xl border border-slate-200 hover:border-primary/40 hover:shadow-xs transition-all flex flex-col justify-between group"
+                        className="p-3 bg-white rounded-xl border border-slate-200 hover:border-primary/40 hover:shadow-xs transition flex flex-col justify-between group"
                       >
                         <span className="text-xs font-bold text-slate-800 group-hover:text-primary transition-colors">{sub.name}</span>
-                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
                           <span className="font-bold text-[#07166b]">₹{sub.charge ?? 0}</span>
                           <span>{(sub as any).turnaroundTime || 'Fast Track'}</span>
                         </div>
@@ -212,19 +212,19 @@ export function Sitemap({ services = [], products = [], categories = [], documen
       </section>
 
       {/* 3. Products */}
-      <section id="store-products" className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <section id="store-products" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-xl font-extrabold text-[#07166b]">3. Online Store - PVC Smart Cards &amp; Print Products</h2>
+            <h2 className="text-xl font-bold text-[#07166b]">3. Online Store - PVC Smart Cards &amp; Print Products</h2>
             <p className="text-xs text-slate-500 mt-0.5">Smart ID card printing, biometric RD service scanners, and student medical reference guides</p>
           </div>
           <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{filteredProducts.length} Products</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredProducts.map((p) => (
-            <div key={p.id} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:shadow-xs transition-all flex flex-col justify-between">
+            <div key={p.id} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:shadow-xs transition flex flex-col justify-between">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{p.category || 'General'}</span>
+                <span className="text-xs font-bold text-slate-400">{p.category || 'General'}</span>
                 <Link to={`/store/${p.category}/${productUrlSlug(p)}`} className="block text-sm font-bold text-[#07166b] hover:text-primary transition-colors mt-0.5">
                   {p.name}
                 </Link>
@@ -241,10 +241,10 @@ export function Sitemap({ services = [], products = [], categories = [], documen
 
       {/* 4. Documents */}
       {filteredDocuments.length > 0 && (
-        <section id="forms-documents" className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+        <section id="forms-documents" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-xl font-extrabold text-[#07166b]">4. Government Forms &amp; PDF Document Downloads</h2>
+              <h2 className="text-xl font-bold text-[#07166b]">4. Government Forms &amp; PDF Document Downloads</h2>
               <p className="text-xs text-slate-500 mt-0.5">Verified application formats, legal declarations, and official state forms</p>
             </div>
             <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{filteredDocuments.length} Documents</span>
@@ -254,16 +254,16 @@ export function Sitemap({ services = [], products = [], categories = [], documen
               const catSlug = slugify(doc.category || 'general');
               const docSlug = slugify(doc.name);
               return (
-                <div key={doc.id || doc.name} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:shadow-xs transition-all flex flex-col justify-between">
+                <div key={doc.id || doc.name} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:shadow-xs transition flex flex-col justify-between">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{doc.category || 'Forms'}</span>
+                    <span className="text-xs font-bold text-slate-400">{doc.category || 'Forms'}</span>
                     <Link to={`/forms-documents/${catSlug}/${docSlug}`} className="block text-sm font-bold text-[#07166b] hover:text-primary transition-colors mt-0.5">
                       {doc.name}
                     </Link>
                     {doc.description && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{doc.description}</p>}
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                       PDF Document
                     </span>
                     <Link to={`/forms-documents/${catSlug}/${docSlug}`} className="text-primary font-semibold hover:underline">Download →</Link>
@@ -276,17 +276,17 @@ export function Sitemap({ services = [], products = [], categories = [], documen
       )}
 
       {/* 5. Legal */}
-      <section id="legal-policies" className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <section id="legal-policies" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-xl font-extrabold text-[#07166b]">5. Legal, Statutory &amp; Compliance Policies</h2>
+            <h2 className="text-xl font-bold text-[#07166b]">5. Legal, Statutory &amp; Compliance Policies</h2>
             <p className="text-xs text-slate-500 mt-0.5">Consumer protection and privacy framework strictly adhered to by India Cyber Cafe</p>
           </div>
           <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{filteredLegalPages.length} Policies</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredLegalPages.map((page) => (
-            <div key={page.path} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:bg-primary/5 transition-all">
+            <div key={page.path} className="p-4 rounded-2xl border border-slate-100 hover:border-primary/40 hover:bg-primary/5 transition">
               <Link to={page.path} className="text-sm font-bold text-[#07166b] hover:text-primary transition-colors flex items-center justify-between">
                 <span>{page.name}</span>
                 <span className="text-xs text-slate-400 font-mono">{page.path}</span>

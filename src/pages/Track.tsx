@@ -151,8 +151,8 @@ export function Track({
         onApplicationUpdated?.(rec.application);
         showToast(
           rec.transactionRef
-            ? `Payment confirmed! Ref: ${rec.transactionRef}`
-            : 'Your application payment has been confirmed!',
+            ? `Payment confirmed. Ref: ${rec.transactionRef}`
+            : 'Your application payment has been confirmed',
           'success'
         );
       }
@@ -242,7 +242,7 @@ export function Track({
     const wb = utils.book_new();
     utils.book_append_sheet(wb, ws, 'MyApplicationsAndOrders');
     writeFile(wb, `IndiaCyberCafe_Records_${Date.now()}.xlsx`);
-    showToast('Export successful!');
+    showToast('Export successful');
   };
 
   const handlePay = async (app: Application) => {
@@ -281,8 +281,8 @@ export function Track({
         } else {
           showToast(
             transactionRef
-              ? `Payment Successful! Transaction Ref: ${transactionRef}`
-              : 'Payment Successful!',
+              ? `Payment Successful. Transaction Ref: ${transactionRef}`
+              : 'Payment Successful',
             'success'
           );
         }
@@ -318,7 +318,7 @@ export function Track({
   };
 
   const guestTrackerCard = (
-    <div className="bg-white rounded-3xl shadow-md border border-slate-200 p-5 sm:p-8 space-y-6">
+    <div className="bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-xl sm:text-2xl font-bold text-navy flex items-center gap-2">
@@ -342,7 +342,7 @@ export function Track({
       {/* Quick chips for recent guest orders in browser */}
       {storedGuestOrders.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Guest Orders on This Device</p>
+          <p className="text-xs font-bold text-slate-400">Recent Guest Orders on This Device</p>
           <div className="flex flex-wrap gap-2">
             {storedGuestOrders.slice(0, 5).map(item => (
               <button
@@ -459,13 +459,13 @@ export function Track({
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${fileHint.badgeClass}`}>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase shrink-0 ${fileHint.badgeClass}`}>
                               {fileHint.badge}
                             </span>
                             <p className="text-xs sm:text-sm font-semibold text-slate-800 break-all">{resource.fileName}</p>
                           </div>
                           {resource.expiresAt && (
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-xs text-slate-500">
                               Available until {new Date(resource.expiresAt).toLocaleString('en-IN')}
                             </p>
                           )}
@@ -568,7 +568,7 @@ export function Track({
               type="button"
               onClick={onRetryOrders}
               disabled={ordersLoading}
-              className="flex-1 sm:flex-none bg-white border border-slate-200 text-navy px-4 py-2.5 sm:py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 transition-all shadow-sm text-sm"
+              className="flex-1 sm:flex-none bg-white border border-slate-200 text-navy px-4 py-2.5 sm:py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 transition shadow-sm text-sm"
             >
               <IconRenderer name="rotate-right" className={`w-4 h-4 ${ordersLoading ? 'animate-spin' : ''}`} />
               Refresh
@@ -576,7 +576,7 @@ export function Track({
           )}
           <button
             onClick={exportToExcel}
-            className="flex-1 sm:flex-none bg-green-600 text-white px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition-all shadow-lg text-sm sm:text-base"
+            className="flex-1 sm:flex-none bg-green-600 text-white px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition shadow-lg text-sm sm:text-base"
           >
             <IconRenderer name="excel" className="w-4 h-4 sm:w-5 sm:h-5" />
             Export Excel
@@ -592,7 +592,7 @@ export function Track({
           <input
             type="text"
             placeholder="Search ID, Service, or Product..."
-            className="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-sm sm:text-base"
+            className="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition text-sm sm:text-base"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -600,7 +600,7 @@ export function Track({
         <div className="flex gap-2 sm:gap-4">
           <div className="relative flex-1 sm:w-48">
             <SelectDropdown
-              className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none bg-white text-sm sm:text-base"
+              className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition appearance-none bg-white text-sm sm:text-base"
               leadingIcon="filter"
               value={filterType}
               onChange={value => setFilterType(value as 'all' | 'applications' | 'orders')}
@@ -613,7 +613,7 @@ export function Track({
           </div>
           <div className="relative flex-1 sm:w-48">
             <SelectDropdown
-              className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none bg-white text-sm sm:text-base"
+              className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition appearance-none bg-white text-sm sm:text-base"
               leadingIcon="filter"
               value={filterStatus}
               onChange={setFilterStatus}
@@ -660,7 +660,7 @@ export function Track({
         </div>
       )}
 
-      <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-md overflow-hidden">
         {/* Show Applications Table */}
         {(filterType === 'all' || filterType === 'applications') && (
           <>
@@ -668,7 +668,7 @@ export function Track({
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-linear-to-r from-navy to-navy-light text-white">
+                    <tr className="bg-navy text-white">
                       <th className="p-5 font-bold">Application</th>
                       <th className="p-5 font-bold">Service</th>
                       <th className="p-5 font-bold">Status</th>
@@ -702,11 +702,11 @@ export function Track({
                                   {formatPaymentStatusLabel(app)}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-xs text-slate-500">
                                 {formatPaymentMethodLabel(app.paymentMethod)}
                               </div>
                               {txRef && (
-                                <div className="text-[10px] font-mono text-green-700 truncate max-w-[170px]" title={txRef}>
+                                <div className="text-xs font-mono text-green-700 truncate max-w-[170px]" title={txRef}>
                                   Ref: {txRef}
                                 </div>
                               )}
@@ -723,7 +723,7 @@ export function Track({
                                   disabled={Boolean(payingAppId)}
                                   data-testid={`track-pay-now-${app.id}`}
                                   onClick={() => handlePay(app)}
-                                  className="bg-green-600 text-white py-2 px-4 text-sm rounded-lg font-bold hover:bg-green-700 transition-all flex items-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                                  className="bg-green-600 text-white py-2 px-4 text-sm rounded-lg font-bold hover:bg-green-700 transition flex items-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                                 >
                                   {isThisPaying ? (
                                     <>
@@ -766,7 +766,7 @@ export function Track({
                     <div key={app.id} className="p-5 space-y-3.5">
                       <div className="flex justify-between items-start gap-2">
                         <div className="min-w-0">
-                          <div className="text-[11px] text-slate-400 font-mono font-bold uppercase tracking-wider mb-1 break-all">{app.id}</div>
+                          <div className="text-xs text-slate-400 font-mono font-bold mb-1 break-all">{app.id}</div>
                           <div className="font-bold text-navy text-base">{app.serviceName}</div>
                           {app.subserviceName && <div className="text-xs text-slate-500">{app.subserviceName}</div>}
                         </div>
@@ -787,7 +787,7 @@ export function Track({
                       </div>
 
                       {txRef && (
-                        <div className="text-[11px] font-mono text-green-700 break-all">
+                        <div className="text-xs font-mono text-green-700 break-all">
                           Transaction Ref: {txRef}
                         </div>
                       )}
@@ -803,7 +803,7 @@ export function Track({
                               disabled={Boolean(payingAppId)}
                               data-testid={`track-mobile-pay-now-${app.id}`}
                               onClick={() => handlePay(app)}
-                              className="flex-1 sm:flex-none bg-green-600 text-white py-2.5 px-4 text-xs rounded-lg font-bold hover:bg-green-700 transition-all flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60"
+                              className="flex-1 sm:flex-none bg-green-600 text-white py-2.5 px-4 text-xs rounded-lg font-bold hover:bg-green-700 transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60"
                             >
                               {isThisPaying ? (
                                 <>
@@ -841,7 +841,7 @@ export function Track({
             <div className="overflow-x-auto hidden sm:block">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-linear-to-r from-green-600 to-green-700 text-white">
+                  <tr className="bg-green-600 text-white">
                     <th className="p-6 font-bold">Order ID</th>
                     <th className="p-6 font-bold">Product</th>
                     <th className="p-6 font-bold">Total</th>
@@ -911,7 +911,7 @@ export function Track({
                   <div key={order.id} className="p-6 space-y-4">
                     <div className="flex justify-between items-start">
                       <div>
-                        <div className="text-xs text-green-600 font-mono font-bold uppercase tracking-wider mb-1">{order.id}</div>
+                        <div className="text-xs text-green-600 font-mono font-bold mb-1">{order.id}</div>
                         <div className="font-bold text-navy text-lg">{items[0]?.productName || 'Store Product'}</div>
                         <div className="text-xs text-slate-500">{items.length} item{items.length !== 1 ? 's' : ''}</div>
                       </div>
@@ -980,8 +980,8 @@ export function Track({
 
       {/* Verification overlay while Razorpay payment is being confirmed */}
       {verifyingAppId && (
-        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" role="alert" aria-live="assertive">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8">
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6" role="alert" aria-live="assertive">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg sm:p-8">
             <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
             <p className="text-base font-semibold leading-relaxed text-navy">
               Verifying your payment securely. Please do not refresh or close this page.

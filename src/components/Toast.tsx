@@ -110,12 +110,12 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
       whileDrag={{ scale: 1.02, cursor: 'grabbing' }}
       role="status"
       aria-live="polite"
-      className={`pointer-events-auto select-none touch-pan-y cursor-grab active:cursor-grabbing rounded-xl shadow-xl flex items-center justify-between gap-3 font-medium border p-3.5 sm:p-4 text-sm backdrop-blur-md transition-shadow hover:shadow-2xl overflow-hidden ${
+      className={`pointer-events-auto select-none touch-pan-y cursor-grab active:cursor-grabbing rounded-xl shadow-md flex items-center justify-between gap-3 font-medium border p-3.5 sm:p-4 text-sm transition-shadow hover:shadow-lg overflow-hidden ${
         toast.type === 'success'
-          ? 'border-green-200 text-green-800 bg-white/95 shadow-green-900/5'
+          ? 'border-green-200 text-green-800 bg-white'
           : toast.type === 'error'
-          ? 'border-red-200 text-red-800 bg-white/95 shadow-red-900/5'
-          : 'border-blue-200 text-blue-800 bg-white/95 shadow-blue-900/5'
+          ? 'border-red-200 text-red-800 bg-white'
+          : 'border-blue-200 text-blue-800 bg-white'
       }`}
     >
       <div className="shrink-0 flex items-center">

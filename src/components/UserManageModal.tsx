@@ -54,7 +54,7 @@ export function UserManageModal({ user, onClose }: UserManageModalProps) {
           12000,
           'Updating user timed out.'
         );
-        showToast('User updated successfully!');
+        showToast('User updated successfully');
         onClose();
       });
     } catch (error: any) {
@@ -73,7 +73,7 @@ export function UserManageModal({ user, onClose }: UserManageModalProps) {
     try {
       await runSubmission(async () => {
         await withClientTimeout(remove(ref(rtdb, `users/${user.uid}`)), 12000, 'Deleting user timed out.');
-        showToast('User deleted successfully!');
+        showToast('User deleted successfully');
         onClose();
       });
     } catch (error: any) {
@@ -84,15 +84,15 @@ export function UserManageModal({ user, onClose }: UserManageModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl relative overflow-hidden shadow-2xl flex flex-col max-h-[98vh] sm:max-h-[95vh]"
+        className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-2xl relative overflow-hidden shadow-lg flex flex-col max-h-[98vh] sm:max-h-[95vh]"
       >
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center">
           <h3 className="text-xl sm:text-2xl font-bold text-navy">Manage User</h3>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all">
+          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition">
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
         </div>
@@ -168,7 +168,7 @@ export function UserManageModal({ user, onClose }: UserManageModalProps) {
               <button
                 onClick={() => setIsDeleteConfirmOpen(true)}
                 disabled={loading}
-                className="w-full py-2 sm:py-3 text-red-500 font-bold hover:bg-red-50 rounded-xl transition-all border border-red-100 text-xs sm:text-sm"
+                className="w-full py-2 sm:py-3 text-red-500 font-bold hover:bg-red-50 rounded-xl transition border border-red-100 text-xs sm:text-sm"
               >
                 Delete User
               </button>

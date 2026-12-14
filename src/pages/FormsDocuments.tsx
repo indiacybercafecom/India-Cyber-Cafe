@@ -185,7 +185,7 @@ export function FormsDocuments({ categorySlug }: FormsDocumentsProps) {
       <section className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">Browse Catalogue</p>
+            <p className="text-xs font-bold text-primary">Browse Catalogue</p>
             <h1 className="text-2xl font-bold text-navy sm:text-3xl">
               {selectedCategory === 'All' ? 'Government Forms & PDF Downloads' : `${selectedCategory} - PDF Forms & Documents`}
             </h1>
@@ -211,19 +211,19 @@ export function FormsDocuments({ categorySlug }: FormsDocumentsProps) {
               return (
                 <article
                   key={document.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-lg"
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:border-primary hover:shadow-lg"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-navy">
                         <IconRenderer name="file-text" className="h-6 w-6" />
                       </div>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-600">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold uppercase text-slate-600">
                         {document.fileType || 'PDF'}
                       </span>
                     </div>
 
-                    <p className="mt-4 text-xs font-bold uppercase tracking-wider text-primary">
+                    <p className="mt-4 text-xs font-bold text-primary">
                       {document.category}
                     </p>
 

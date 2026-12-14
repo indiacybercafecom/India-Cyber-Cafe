@@ -254,10 +254,10 @@ export function Admin({
     try {
       if (selectedGateway) {
         await onUpdateGateway(selectedGateway.id, gateway);
-        showToast('Gateway updated successfully!');
+        showToast('Gateway updated successfully');
       } else {
         await onAddGateway(gateway);
-        showToast('Gateway added successfully!');
+        showToast('Gateway added successfully');
       }
       setIsGatewayModalOpen(false);
       setSelectedGateway(null);
@@ -403,7 +403,7 @@ export function Admin({
       });
       
       const formatName = exportFormat === 'json' ? 'JSON' : 'Excel';
-      showToast(`Export ${type} as ${formatName} successful!`, 'success');
+      showToast(`Export ${type} as ${formatName} successful`, 'success');
     } catch (error: any) {
       showToast(error, 'error', 'Export failed. Please try again.');
     }
@@ -601,7 +601,7 @@ export function Admin({
               onClick={() => setIsSectionDropdownOpen(isOpen => !isOpen)}
               aria-expanded={isSectionDropdownOpen}
               aria-haspopup="listbox"
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all bg-white font-bold text-navy text-sm flex items-center justify-between gap-3"
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition bg-white font-bold text-navy text-sm flex items-center justify-between gap-3"
             >
               <span className="flex items-center gap-2">
                 <IconRenderer name={selectedSection.icon} className="w-4 h-4 text-primary" />
@@ -614,7 +614,7 @@ export function Admin({
               <div
                 role="listbox"
                 aria-label="Admin sections"
-                className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
               >
                 {sectionOptions.map(option => (
                   <button
@@ -642,7 +642,7 @@ export function Admin({
           </div>
           <button
             onClick={() => setIsExportModalOpen(true)}
-            className="bg-navy text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-navy-light transition-all shadow-lg whitespace-nowrap"
+            className="bg-navy text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-navy-light transition shadow-lg whitespace-nowrap"
           >
             <IconRenderer name="file-export" className="w-5 h-5" />
             Export
@@ -657,12 +657,12 @@ export function Admin({
             <input 
               type="text" 
               placeholder="Search applications (ID, Name, Email, Service)..." 
-              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
               value={searchApps}
               onChange={e => setSearchApps(e.target.value)}
             />
           </div>
-          <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-md overflow-hidden">
             <div className="overflow-x-auto hidden sm:block">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -702,7 +702,7 @@ export function Admin({
                                 {formatPaymentStatusLabel(app)}
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {formatPaymentMethodLabel(app.paymentMethod)}
                             </div>
                           </div>
@@ -710,7 +710,7 @@ export function Admin({
                         <td className="p-5 text-slate-500 font-medium">
                           <div>{app.assignedTo || 'Unassigned'}</div>
                           {app.assignedTo && !app.assignedToUid && (
-                            <div className="mt-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            <div className="mt-1 inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">
                               Needs UID Migration / Reassign
                             </div>
                           )}
@@ -727,7 +727,7 @@ export function Admin({
                         <td className="p-5">
                           <div className="flex gap-2">
                             <button onClick={() => onViewApp(app)} className="btn-primary py-2 px-4 text-sm">View</button>
-                            <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all">
+                            <button onClick={() => handleDeleteApp(app.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition">
                               <IconRenderer name="trash" className="w-4 h-4" />
                             </button>
                           </div>
@@ -737,7 +737,7 @@ export function Admin({
                   })}
                   {filteredApps.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-10 text-center text-slate-400 italic">No applications found.</td>
+                      <td colSpan={7} className="p-10 text-center text-slate-400">No applications found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -752,7 +752,7 @@ export function Admin({
                   <div key={app.id} className="p-6 space-y-3.5">
                     <div className="flex justify-between items-start gap-2">
                       <div>
-                        <div className="text-xs text-slate-400 font-mono font-bold uppercase tracking-wider mb-1">{app.id}</div>
+                        <div className="text-xs text-slate-400 font-mono font-bold mb-1">{app.id}</div>
                         <div className="font-bold text-navy">{app.name}</div>
                         <div className="text-xs text-slate-500">{app.serviceName}{app.subserviceName ? ` — ${app.subserviceName}` : ''}</div>
                       </div>
@@ -777,7 +777,7 @@ export function Admin({
                       </span>
                     </div>
                     <div className="flex justify-between items-center pt-1">
-                      <div className="text-xs text-slate-400 italic">
+                      <div className="text-xs text-slate-400">
                         <div>By: {app.assignedTo || 'Unassigned'}</div>
                         {app.assignedTo && !app.assignedToUid && (
                           <div className="mt-0.5 text-amber-700 font-bold not-italic">Needs UID Migration / Reassign</div>
@@ -794,7 +794,7 @@ export function Admin({
                 );
               })}
               {filteredApps.length === 0 && (
-                <div className="p-10 text-center text-slate-400 italic">No applications found.</div>
+                <div className="p-10 text-center text-slate-400">No applications found.</div>
               )}
             </div>
           </div>
@@ -809,7 +809,7 @@ export function Admin({
               <input 
                 type="text" 
                 placeholder="Search users (Name, Email, Phone)..." 
-                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
                 value={searchUsers}
                 onChange={e => setSearchUsers(e.target.value)}
               />
@@ -820,7 +820,7 @@ export function Admin({
                 onClick={() => setIsRoleDropdownOpen(isOpen => !isOpen)}
                 aria-expanded={isRoleDropdownOpen}
                 aria-haspopup="listbox"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all bg-white font-bold text-navy flex items-center justify-between gap-3"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition bg-white font-bold text-navy flex items-center justify-between gap-3"
               >
                 <span>{userRoleFilter === 'all' ? 'All Roles' : userRoleFilter === 'user' ? 'Users' : userRoleFilter === 'operator' ? 'Operators' : 'Admins'}</span>
                 <span
@@ -833,7 +833,7 @@ export function Admin({
                 <div
                   role="listbox"
                   aria-label="Filter users by role"
-                  className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                  className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
                 >
                   {[
                     { value: 'all', label: 'All Roles' },
@@ -864,7 +864,7 @@ export function Admin({
               )}
             </div>
           </div>
-          <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-md overflow-hidden">
             <div className="overflow-x-auto hidden sm:block">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -911,7 +911,7 @@ export function Admin({
                   ))}
                   {filteredUsers.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="p-10 text-center text-slate-400 italic">No users found.</td>
+                      <td colSpan={6} className="p-10 text-center text-slate-400">No users found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -950,7 +950,7 @@ export function Admin({
                 </div>
               ))}
               {filteredUsers.length === 0 && (
-                <div className="p-10 text-center text-slate-400 italic">No users found.</div>
+                <div className="p-10 text-center text-slate-400">No users found.</div>
               )}
             </div>
           </div>
@@ -966,7 +966,7 @@ export function Admin({
                 <input 
                   type="text" 
                   placeholder="Search services..." 
-                  className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
                   value={searchServices}
                   onChange={e => setSearchServices(e.target.value)}
                 />
@@ -978,10 +978,10 @@ export function Admin({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredServices.map(s => (
-                <div key={s.id} className="bg-white p-6 rounded-2xl shadow-md border-2 border-transparent hover:border-primary transition-all group relative">
-                  <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all">
-                    <button onClick={() => onEditService(s)} className="p-2 bg-primary text-white rounded-lg hover:scale-110 transition-all"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
-                    <button onClick={() => handleDeleteService(s.id)} className="p-2 bg-red-500 text-white rounded-lg hover:scale-110 transition-all"><IconRenderer name="trash" className="w-4 h-4" /></button>
+                <div key={s.id} className="bg-white p-6 rounded-2xl shadow-md border-2 border-transparent hover:border-primary transition group relative">
+                  <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition">
+                    <button onClick={() => onEditService(s)} className="p-2 bg-primary text-navy rounded-lg transition"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
+                    <button onClick={() => handleDeleteService(s.id)} className="p-2 bg-red-500 text-white rounded-lg transition"><IconRenderer name="trash" className="w-4 h-4" /></button>
                   </div>
                   <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-primary mb-4" />
                   <h3 className="text-lg font-bold text-navy">{s.name}</h3>
@@ -989,7 +989,7 @@ export function Admin({
                 </div>
               ))}
               {filteredServices.length === 0 && (
-                <div className="col-span-full p-10 text-center text-slate-400 italic">No services found.</div>
+                <div className="col-span-full p-10 text-center text-slate-400">No services found.</div>
               )}
             </div>
           </div>
@@ -1004,7 +1004,7 @@ export function Admin({
               <input 
                 type="text" 
                 placeholder="Search gateways..." 
-                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
                 value={searchPayments}
                 onChange={e => setSearchPayments(e.target.value)}
               />
@@ -1019,9 +1019,9 @@ export function Admin({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredGateways.map(g => (
-              <div key={g.id} className={`bg-white p-6 rounded-2xl shadow-md border-2 transition-all ${g.active ? 'border-green-500' : 'border-slate-100 opacity-60'}`}>
+              <div key={g.id} className={`bg-white p-6 rounded-2xl shadow-md border-2 transition ${g.active ? 'border-green-500' : 'border-slate-100 opacity-60'}`}>
                 <div className="flex justify-between items-start mb-4">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-1 rounded">{g.type}</span>
+                  <span className="text-xs font-bold text-slate-400 bg-slate-50 px-2 py-1 rounded">{g.type}</span>
                   <span className={`badge ${g.active ? 'bg-green-500' : 'bg-slate-400'}`}>{g.active ? 'Active' : 'Inactive'}</span>
                 </div>
                 <h3 className="text-xl font-bold text-navy mb-2">{g.name}</h3>
@@ -1035,7 +1035,7 @@ export function Admin({
                   </button>
                   <button 
                     onClick={() => handleDeleteGateway(g.id)}
-                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
                   >
                     <IconRenderer name="trash" className="w-4 h-4" />
                   </button>
@@ -1043,7 +1043,7 @@ export function Admin({
               </div>
             ))}
             {filteredGateways.length === 0 && (
-              <div className="col-span-full p-10 text-center text-slate-400 italic">No gateways found.</div>
+              <div className="col-span-full p-10 text-center text-slate-400">No gateways found.</div>
             )}
           </div>
         </div>
@@ -1057,7 +1057,7 @@ export function Admin({
               <input 
                 type="text" 
                 placeholder="Search products..." 
-                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
                 value={searchProducts}
                 onChange={e => setSearchProducts(e.target.value)}
               />
@@ -1086,20 +1086,20 @@ export function Admin({
               <h3 className="text-sm font-bold text-slate-700">Categories ({productCategories.length})</h3>
               <div className="flex gap-3 overflow-x-auto pb-2">
                 {productCategories.map(cat => (
-                  <div key={cat.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-navy">
+                  <div key={cat.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-navy">
                     <div className="flex items-start justify-between mb-3">
                       <IconRenderer name={cat.icon || 'layers'} className="w-6 h-6 text-navy" />
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
                         <button
                           onClick={() => { setSelectedCategory(cat); setIsCategoryModalOpen(true); }}
-                          className="p-1.5 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-all"
+                          className="p-1.5 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition"
                           title="Edit"
                         >
                           <IconRenderer name="user-pen" className="w-3 h-3" />
                         </button>
                         <button
                           onClick={() => handleDeleteCategory(cat.id)}
-                          className="p-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all"
+                          className="p-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition"
                           title="Delete"
                         >
                           <IconRenderer name="trash" className="w-3 h-3" />
@@ -1107,7 +1107,7 @@ export function Admin({
                       </div>
                     </div>
                     <p className="text-xs font-bold text-navy mb-1 line-clamp-2">{cat.name}</p>
-                    <p className="text-[10px] text-slate-500 line-clamp-1">{cat.description}</p>
+                    <p className="text-xs text-slate-500 line-clamp-1">{cat.description}</p>
                   </div>
                 ))}
               </div>
@@ -1115,12 +1115,12 @@ export function Admin({
           )}
           
           {filteredProducts.length === 0 ? (
-            <div className="bg-white rounded-3xl shadow-xl p-20 text-center">
+            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="shopping-bag" className="w-16 h-16 text-slate-300" />
               </div>
               <h3 className="text-2xl font-bold text-slate-700 mb-2">No Products Yet</h3>
-              <p className="text-slate-400 mb-6">Start adding products to your store to get started!</p>
+              <p className="text-slate-400 mb-6">Start adding products to your store to get started</p>
               <button 
                 onClick={() => { setSelectedProduct(null); setIsProductModalOpen(true); }}
                 className="btn-primary py-3 px-8 flex items-center justify-center gap-2 mx-auto"
@@ -1130,7 +1130,7 @@ export function Admin({
               </button>
             </div>
           ) : (
-            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1184,7 +1184,7 @@ export function Admin({
                             </button>
                             <button 
                               onClick={() => handleDeleteProduct(p.id)}
-                              className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                              className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
                             >
                               <IconRenderer name="trash" className="w-4 h-4" />
                             </button>
@@ -1250,11 +1250,11 @@ export function Admin({
       {tab === 'documents' && (
         <div className="space-y-4">
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-            <div className="relative w-full max-w-md"><IconRenderer name="magnifying-glass" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="text" placeholder="Search PDFs..." className="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-4 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20" value={searchDocuments} onChange={event => setSearchDocuments(event.target.value)} /></div>
+            <div className="relative w-full max-w-md"><IconRenderer name="magnifying-glass" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="text" placeholder="Search PDFs..." className="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" value={searchDocuments} onChange={event => setSearchDocuments(event.target.value)} /></div>
             <div className="flex flex-wrap gap-3"><button onClick={() => { setSelectedDocumentCategory(null); setIsDocumentCategoryModalOpen(true); }} className="btn-outline flex items-center justify-center gap-2 px-6 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add Category</button><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary flex items-center justify-center gap-2 px-8 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add PDF</button></div>
           </div>
-          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition-all group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-xs font-bold text-navy">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
-          {filteredDocuments.length === 0 ? <div className="rounded-3xl bg-white p-20 text-center shadow-xl"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-400">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-primary" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-xs font-bold uppercase tracking-wider text-primary">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard!', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
+          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-xs font-bold text-navy">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
+          {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center shadow-md"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-400">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-primary" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-xs font-bold text-primary">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
         </div>
       )}
 
@@ -1265,14 +1265,14 @@ export function Admin({
             <input 
               type="text" 
               placeholder="Search orders (ID, Email)..." 
-              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
               value={searchOrders}
               onChange={e => setSearchOrders(e.target.value)}
             />
           </div>
 
           {filteredOrders.length === 0 ? (
-            <div className="bg-white rounded-3xl shadow-xl p-20 text-center">
+            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="package" className="w-16 h-16 text-slate-300" />
               </div>
@@ -1280,7 +1280,7 @@ export function Admin({
               <p className="text-slate-400">Orders will appear here when customers place them in the store.</p>
             </div>
           ) : (
-            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
               <div className="overflow-x-auto hidden sm:block">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1350,7 +1350,7 @@ export function Admin({
                               </button>
                               <button 
                                 onClick={() => handleDeleteOrder(o.id)}
-                                className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                                className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
                               >
                                 <IconRenderer name="trash" className="w-4 h-4" />
                               </button>
@@ -1475,13 +1475,13 @@ export function Admin({
                 if (onUpdateCategory) {
                   const { id, ...dataToUpdate } = categoryData;
                   await onUpdateCategory(id, dataToUpdate);
-                  showToast('Category updated successfully!', 'success');
+                  showToast('Category updated successfully', 'success');
                 }
               } else {
                 // Add new category
                 if (onAddCategory) {
                   await onAddCategory(categoryData);
-                  showToast('Category added successfully!', 'success');
+                  showToast('Category added successfully', 'success');
                 }
               }
             } catch (error: any) {
@@ -1533,14 +1533,14 @@ export function Admin({
             <input 
               type="text" 
               placeholder="Search reviews (Product, User)..." 
-              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition"
               value={searchReviews}
               onChange={e => setSearchReviews(e.target.value)}
             />
           </div>
 
           {(productReviews || []).length === 0 ? (
-            <div className="bg-white rounded-3xl shadow-xl p-20 text-center">
+            <div className="bg-white rounded-2xl shadow-md p-20 text-center">
               <div className="flex justify-center mb-4">
                 <IconRenderer name="star" className="w-16 h-16 text-slate-300" />
               </div>
@@ -1548,7 +1548,7 @@ export function Admin({
               <p className="text-slate-400">Customer reviews will appear here.</p>
             </div>
           ) : (
-            <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-md overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1623,13 +1623,13 @@ export function Admin({
       )}
 
       {isExportModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-lg relative overflow-hidden shadow-2xl flex flex-col max-h-[98vh] sm:max-h-[95vh]">
+        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl sm:rounded-2xl w-full max-w-lg relative overflow-hidden shadow-lg flex flex-col max-h-[98vh] sm:max-h-[95vh]">
             <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center">
               <h3 className="text-xl sm:text-2xl font-bold text-navy">Export Data</h3>
               <button
                 onClick={() => setIsExportModalOpen(false)}
-                className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all"
+                className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition"
                 aria-label="Close export dialog"
               >
                 <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
@@ -1642,7 +1642,7 @@ export function Admin({
                 <SelectDropdown
                   value={exportFormat}
                   onChange={value => setExportFormat(value as 'excel' | 'json')}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all bg-white font-medium text-navy text-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition bg-white font-medium text-navy text-sm"
                   options={[
                     { value: 'excel', label: 'Excel (.xlsx)' },
                     { value: 'json', label: 'JSON (.json)' },
@@ -1653,7 +1653,7 @@ export function Admin({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   onClick={() => { exportToExcel('all'); setIsExportModalOpen(false); }}
-                  className="bg-navy text-white px-4 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-navy-light transition-all shadow-lg"
+                  className="bg-navy text-white px-4 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-navy-light transition shadow-lg"
                 >
                   <IconRenderer name="file-export" className="w-5 h-5" />
                   Export All Data
@@ -1669,7 +1669,7 @@ export function Admin({
                     }
                     setIsExportModalOpen(false);
                   }}
-                  className="bg-green-600 text-white px-4 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition-all shadow-lg shadow-green-600/20"
+                  className="bg-green-600 text-white px-4 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 transition shadow-lg"
                 >
                   <IconRenderer name="excel" className="w-5 h-5" />
                   Export {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -1691,24 +1691,24 @@ export function Admin({
           {/* Stats Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Inquiries</span>
-              <p className="text-2xl sm:text-3xl font-extrabold text-navy">{privacyRequests.length}</p>
+              <span className="text-xs font-semibold text-slate-400">Total Inquiries</span>
+              <p className="text-2xl sm:text-3xl font-bold text-navy">{privacyRequests.length}</p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider">New / Submitted</span>
-              <p className="text-2xl sm:text-3xl font-extrabold text-amber-600">
+              <span className="text-xs font-semibold text-amber-600">New / Submitted</span>
+              <p className="text-2xl sm:text-3xl font-bold text-amber-600">
                 {privacyRequests.filter(r => r.status === 'submitted').length}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">Under Investigation</span>
-              <p className="text-2xl sm:text-3xl font-extrabold text-blue-600">
+              <span className="text-xs font-semibold text-blue-600">Under Investigation</span>
+              <p className="text-2xl sm:text-3xl font-bold text-blue-600">
                 {privacyRequests.filter(r => r.status === 'in_review').length}
               </p>
             </div>
             <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-1">
-              <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Resolved</span>
-              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
+              <span className="text-xs font-semibold text-emerald-600">Resolved</span>
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-600">
                 {privacyRequests.filter(r => r.status === 'resolved').length}
               </p>
             </div>
@@ -1722,7 +1722,7 @@ export function Admin({
                 <input
                   type="text"
                   placeholder="Search Ticket, Name, Email, Reference..."
-                  className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-xs sm:text-sm"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition text-xs sm:text-sm"
                   value={searchPrivacy}
                   onChange={e => setSearchPrivacy(e.target.value)}
                 />
@@ -1763,7 +1763,7 @@ export function Admin({
           </div>
 
           {/* Table Container */}
-          <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
+          <div className="bg-white rounded-2xl shadow-md overflow-hidden border border-slate-100">
             {privacyLoading ? (
               <div className="p-12 text-center text-slate-400">Loading privacy and grievance records...</div>
             ) : filteredPrivacyRequests.length === 0 ? (
@@ -1808,7 +1808,7 @@ export function Admin({
                         <td className="p-4 sm:p-5">
                           <div className="font-bold text-navy">{item.name}</div>
                           <div className="text-xs text-slate-400">{item.email}</div>
-                          {item.phone && <div className="text-[11px] text-slate-400">{item.phone}</div>}
+                          {item.phone && <div className="text-xs text-slate-400">{item.phone}</div>}
                         </td>
                         <td className="p-4 sm:p-5">
                           <span
@@ -1846,8 +1846,8 @@ export function Admin({
 
       {/* Privacy Request Manage Modal */}
       {isPrivacyModalOpen && selectedPrivacyReq && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl sm:rounded-2xl shadow-lg w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between flex-shrink-0">
               <div>
@@ -1872,31 +1872,31 @@ export function Admin({
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-xs sm:text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div>
-                  <span className="font-bold text-slate-400 uppercase text-[11px] block">Requester Name</span>
+                  <span className="font-bold text-slate-400 uppercase text-xs block">Requester Name</span>
                   <span className="font-semibold text-navy text-sm">{selectedPrivacyReq.name}</span>
                 </div>
                 <div>
-                  <span className="font-bold text-slate-400 uppercase text-[11px] block">Email</span>
+                  <span className="font-bold text-slate-400 uppercase text-xs block">Email</span>
                   <a href={`mailto:${selectedPrivacyReq.email}`} className="text-primary font-medium hover:underline">
                     {selectedPrivacyReq.email}
                   </a>
                 </div>
                 {selectedPrivacyReq.phone && (
                   <div>
-                    <span className="font-bold text-slate-400 uppercase text-[11px] block">Phone</span>
+                    <span className="font-bold text-slate-400 uppercase text-xs block">Phone</span>
                     <span>{selectedPrivacyReq.phone}</span>
                   </div>
                 )}
                 {selectedPrivacyReq.referenceId && (
                   <div>
-                    <span className="font-bold text-slate-400 uppercase text-[11px] block">Reference ID</span>
+                    <span className="font-bold text-slate-400 uppercase text-xs block">Reference ID</span>
                     <span className="font-mono">{selectedPrivacyReq.referenceId}</span>
                   </div>
                 )}
               </div>
 
               <div>
-                <span className="font-bold text-slate-700 block mb-1 uppercase tracking-wider text-xs">
+                <span className="font-bold text-slate-700 block mb-1 text-xs">
                   User Submitted Description:
                 </span>
                 <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-slate-700 whitespace-pre-line leading-relaxed">
@@ -1905,7 +1905,7 @@ export function Admin({
               </div>
 
               <div className="space-y-2">
-                <label className="font-bold text-slate-700 block uppercase tracking-wider text-xs">
+                <label className="font-bold text-slate-700 block text-xs">
                   Official Grievance Redressal / Communication Note:
                 </label>
                 <textarea
@@ -1918,7 +1918,7 @@ export function Admin({
               </div>
 
               <div className="space-y-2">
-                <span className="font-bold text-slate-700 block uppercase tracking-wider text-xs">
+                <span className="font-bold text-slate-700 block text-xs">
                   Update Request Status:
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -1973,8 +1973,8 @@ export function Admin({
 
       {/* Review Details Modal */}
       {isReviewModalOpen && selectedReview && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4">
-          <div className="bg-white rounded-xl sm:rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex items-start justify-between flex-shrink-0">
               <div className="flex-1">
@@ -1987,12 +1987,12 @@ export function Admin({
                       </span>
                     ))}
                   </div>
-                  <span className="font-bold text-navy bg-white/80 px-2.5 py-0.5 rounded-lg text-sm sm:text-base">{selectedReview.rating}/5</span>
+                  <span className="font-bold text-navy bg-white px-2.5 py-0.5 rounded-lg text-sm sm:text-base">{selectedReview.rating}/5</span>
                 </div>
               </div>
               <button 
                 onClick={() => { setIsReviewModalOpen(false); setSelectedReview(null); }}
-                className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition-all flex-shrink-0"
+                className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition flex-shrink-0"
               >
                 <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
               </button>
@@ -2002,7 +2002,7 @@ export function Admin({
             <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
               {/* User Info */}
               <div className="bg-slate-50 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-slate-200">
-                <p className="text-xs text-slate-500 uppercase font-bold tracking-widest mb-2">Reviewed By</p>
+                <p className="text-xs text-slate-500 font-bold mb-2">Reviewed By</p>
                 <h3 className="text-base sm:text-lg font-bold text-navy mb-1">{selectedReview.userName}</h3>
                 <div className="space-y-0.5 text-xs sm:text-sm text-slate-600">
                   <p><span className="font-semibold">Email:</span> {selectedReview.userEmail || selectedReview.uid}</p>
@@ -2013,7 +2013,7 @@ export function Admin({
 
               {/* Review Text */}
               <div>
-                <h4 className="text-xs sm:text-sm font-bold text-slate-700 mb-2 uppercase tracking-widest">Review</h4>
+                <h4 className="text-xs sm:text-sm font-bold text-slate-700 mb-2">Review</h4>
                 <div className="bg-blue-50 border-l-4 border-blue-500 p-3 sm:p-4 rounded-lg">
                   <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap break-words">
                     {selectedReview.text}
@@ -2024,7 +2024,7 @@ export function Admin({
               {/* Images */}
               {selectedReview.images && selectedReview.images.length > 0 && (
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-700 mb-2 uppercase tracking-widest">
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-700 mb-2">
                     Images ({selectedReview.images.length})
                   </h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
@@ -2033,7 +2033,7 @@ export function Admin({
                         <img 
                           src={img} 
                           alt={`Review image ${idx + 1}`}
-                          className="w-full h-24 sm:h-32 object-cover rounded-lg shadow-md group-hover:shadow-lg transition-all group-hover:scale-105"
+                          className="w-full h-24 sm:h-32 object-cover rounded-lg shadow-md group-hover:shadow-lg transition"
                           onClick={() => window.open(img, '_blank')}
                           title="Click to view full size"
                         />
@@ -2048,7 +2048,7 @@ export function Admin({
               <div className="grid grid-cols-2 gap-2 sm:gap-3 bg-slate-50 p-3 sm:p-4 rounded-lg sm:rounded-xl border border-slate-200">
                 <div>
                   <p className="text-xs text-slate-500 uppercase font-bold mb-1">Helpfulness</p>
-                  <p className="text-lg sm:text-xl font-bold text-navy">👍 {selectedReview.helpful || 0}</p>
+                  <p className="text-lg sm:text-xl font-bold text-navy">{selectedReview.helpful || 0}</p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-500 uppercase font-bold mb-1">Posted</p>
@@ -2068,12 +2068,12 @@ export function Admin({
                       helpfulBy: [...(selectedReview.helpfulBy || []), currentUser?.uid || 'admin']
                     });
                     setSelectedReview({ ...selectedReview, helpful: currentHelpful + 1 });
-                    showToast('Marked as helpful!', 'success');
+                    showToast('Marked as helpful', 'success');
                   }
                 }}
                 className="flex-1 btn-outline py-2 sm:py-3 text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-blue-100"
               >
-                <span>👍</span>
+                <IconRenderer name="thumbs-up" className="w-4 h-4" />
                 <span className="hidden sm:inline">Mark Helpful</span>
                 <span className="sm:hidden">Helpful</span>
               </button>

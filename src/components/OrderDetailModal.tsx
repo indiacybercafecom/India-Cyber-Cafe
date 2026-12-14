@@ -36,7 +36,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
     try {
       const result = await downloadProtectedDigitalFile(downloadUrl, fileName);
       if (result.ok) {
-        showToast('Download started!', 'success');
+        showToast('Download started', 'success');
       } else {
         showToast(result.error || 'Could not download this file.', 'error');
       }
@@ -134,7 +134,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 bg-black/50 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <motion.div
@@ -145,12 +145,12 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
         className="bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] flex flex-col"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-gradient-to-r from-navy to-blue-700 text-white px-4 sm:px-6 py-4 sm:py-6 flex justify-between items-center z-10 flex-shrink-0">
+        <div className="sticky top-0 bg-navy text-white px-4 sm:px-6 py-4 sm:py-6 flex justify-between items-center z-10 flex-shrink-0">
           <div>
             <h2 className="text-lg sm:text-2xl font-bold">Order Details</h2>
             <p className="text-sm text-blue-100 mt-1">{order.id}</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-all flex-shrink-0">
+          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition flex-shrink-0">
             <IconRenderer name="x" className="w-5 sm:w-6 h-5 sm:h-6" />
           </button>
         </div>
@@ -200,7 +200,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                           Qty: {item.quantity} × ₹{item.discountedPrice || item.price}
                         </p>
                         {item.specialInstructions && (
-                          <p className="text-xs text-slate-600 mt-2 italic">"{item.specialInstructions}"</p>
+                          <p className="text-xs text-slate-600 mt-2">"{item.specialInstructions}"</p>
                         )}
                         {item.customImageUrl && (
                           <img src={item.customImageUrl} alt="Custom" className="w-20 h-20 rounded-lg mt-2 object-cover" />
@@ -231,7 +231,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                       return (
                         <div key={`${resource.fileName}-${resourceIndex}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3">
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${fileHint.badgeClass}`}>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase shrink-0 ${fileHint.badgeClass}`}>
                               {fileHint.badge}
                             </span>
                             <span className="min-w-0 break-all text-sm text-slate-700">{resource.fileName}</span>
@@ -311,7 +311,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                     <button
                       onClick={handleUpdateStatus}
                       disabled={loading || !newStatus}
-                      className="px-4 py-2 rounded-lg bg-navy text-white font-bold hover:bg-navy-dark disabled:opacity-50 transition-all text-sm"
+                      className="px-4 py-2 rounded-lg bg-navy text-white font-bold hover:bg-navy-dark disabled:opacity-50 transition text-sm"
                     >
                       Update
                     </button>
@@ -335,7 +335,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                     <button
                       onClick={handleUpdatePaymentStatus}
                       disabled={loading || !newPaymentStatus}
-                      className="px-4 py-2 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-50 transition-all text-sm"
+                      className="px-4 py-2 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-50 transition text-sm"
                     >
                       Update
                     </button>
@@ -355,7 +355,7 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                   <button
                     onClick={handleAddNote}
                     disabled={loading || !noteText.trim()}
-                    className="mt-2 px-4 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50 transition-all text-sm"
+                    className="mt-2 px-4 py-2 rounded-lg bg-navy text-white font-bold hover:bg-navy-light disabled:opacity-50 transition text-sm"
                   >
                     Add Note
                   </button>
@@ -381,10 +381,10 @@ export function OrderDetailModal({ order, onClose, currentUser }: OrderDetailMod
                           target="_blank" 
                           rel="noreferrer" 
                           download={(note as any).attachmentName || 'download'}
-                          className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-2 rounded-lg hover:underline transition-all border border-blue-200"
+                          className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-2 rounded-lg hover:underline transition border border-blue-200"
                         >
                           <IconRenderer name="download" className="w-4 h-4" />
-                          📎 {(note as any).attachmentName || 'Download Attachment'}
+                          {(note as any).attachmentName || 'Download Attachment'}
                         </a>
                       )}
                     </div>

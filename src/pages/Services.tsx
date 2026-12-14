@@ -50,7 +50,7 @@ export function Services({ services }: ServicesProps) {
       />
       <div className="text-center space-y-1 sm:space-y-2 md:space-y-3 px-2 sm:px-4">
         <h2 className="text-lg sm:text-2xl md:text-4xl font-bold text-navy line-clamp-2">Select Service</h2>
-        <p className="text-[11px] sm:text-xs md:text-base text-slate-500">Choose the service you want</p>
+        <p className="text-xs md:text-base text-slate-500">Choose the service you want</p>
       </div>
 
       <div className="max-w-xl mx-auto relative px-2 sm:px-4">
@@ -78,10 +78,10 @@ export function Services({ services }: ServicesProps) {
                 title={`Share ${service.name}`} 
               />
             </div>
-            <div className={`flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition-all ${
+            <div className={`flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition ${
               service.iconType === 'url' && service.icon
                 ? 'w-full aspect-[7/4] bg-slate-100 rounded-xl sm:rounded-2xl border border-slate-200 overflow-hidden'
-                : 'w-12 h-12 sm:w-16 sm:h-16 bg-linear-to-br from-primary/10 to-navy/10 rounded-full group-hover:rotate-12 active:rotate-12 overflow-hidden'
+                : 'w-12 h-12 sm:w-16 sm:h-16 bg-primary/10 rounded-full group-hover:rotate-12 active:rotate-12 overflow-hidden'
             }`}>
               {service.iconType === 'url' && service.icon ? (
                 (service.icon || '').toLowerCase().endsWith('.mp4') ? (
@@ -90,7 +90,7 @@ export function Services({ services }: ServicesProps) {
                   <img src={secureUrl(service.icon)} alt={service.name || 'Service'} className="w-full h-full object-contain" />
                 )
               ) : (
-                <IconRenderer name={service.icon || 'layers'} className="w-5 h-5 sm:w-8 sm:h-8 text-navy group-hover:text-primary active:text-primary transition-all" />
+                <IconRenderer name={service.icon || 'layers'} className="w-5 h-5 sm:w-8 sm:h-8 text-navy group-hover:text-primary active:text-primary transition" />
               )}
             </div>
             <h3 className="text-base sm:text-lg font-bold text-navy mb-1 sm:mb-2 line-clamp-2">{service.name}</h3>
@@ -100,7 +100,7 @@ export function Services({ services }: ServicesProps) {
       </div>
 
       {filteredServices.length === 0 && (
-        <div className="text-center py-12 sm:py-16 md:py-20 bg-white rounded-2xl sm:rounded-3xl shadow-sm border-2 border-dashed border-slate-200 mx-2 sm:mx-4">
+        <div className="text-center py-12 sm:py-16 md:py-20 bg-white rounded-2xl sm:rounded-2xl shadow-sm border-2 border-dashed border-slate-200 mx-2 sm:mx-4">
           <IconRenderer name="search" className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 text-slate-300 mx-auto mb-3 sm:mb-4" />
           <p className="text-xs sm:text-sm md:text-base text-slate-500 font-medium">No services found matching your search.</p>
         </div>

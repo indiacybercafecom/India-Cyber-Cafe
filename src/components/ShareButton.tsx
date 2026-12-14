@@ -75,7 +75,7 @@ export function ShareButton({
         <button
           type="button"
           onClick={handleShare}
-          className={`w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-primary shadow-sm hover:shadow-md backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer ${className}`}
+          className={`w-8 h-8 rounded-full bg-white hover:bg-white text-slate-700 hover:text-primary shadow-sm hover:shadow-md flex items-center justify-center transition cursor-pointer ${className}`}
           title={title}
           aria-label={title}
         >
@@ -92,7 +92,7 @@ export function ShareButton({
         : 'px-3.5 py-2 text-sm gap-2';
 
     const variantClasses = {
-      primary: 'bg-primary text-white hover:bg-primary-hover shadow-xs',
+      primary: 'bg-primary text-navy hover:bg-primary-hover shadow-xs',
       secondary: 'bg-navy text-white hover:bg-slate-800 shadow-xs',
       outline: 'bg-white border border-slate-200 hover:border-primary text-slate-700 hover:text-primary shadow-xs',
       ghost: 'bg-transparent hover:bg-slate-100 text-slate-600 hover:text-primary',
@@ -102,7 +102,7 @@ export function ShareButton({
       <button
         type="button"
         onClick={handleShare}
-        className={`inline-flex items-center justify-center font-bold rounded-xl transition-all cursor-pointer select-none ${sizeClasses} ${variantClasses} ${className}`}
+        className={`inline-flex items-center justify-center font-bold rounded-xl transition cursor-pointer select-none ${sizeClasses} ${variantClasses} ${className}`}
         title={title}
       >
         <IconRenderer name="share" className="w-4 h-4 shrink-0" />

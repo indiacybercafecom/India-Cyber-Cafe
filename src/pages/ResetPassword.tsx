@@ -110,7 +110,7 @@ export function ResetPassword() {
       const res = await confirmPasswordUpdate(oobCode, password);
       if (res.success) {
         setResetSuccess(true);
-        showToast('Password updated successfully!');
+        showToast('Password updated successfully');
       } else {
         showToast(res.error || 'Failed to update password. Please try again.', 'error');
       }
@@ -135,7 +135,7 @@ export function ResetPassword() {
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="bg-white rounded-3xl w-full max-w-[440px] shadow-2xl border-t-8 border-primary overflow-hidden"
+          className="bg-white rounded-2xl w-full max-w-[440px] shadow-lg overflow-hidden"
         >
           <div className="p-8 sm:p-10">
             {/* Header */}
@@ -177,7 +177,7 @@ export function ResetPassword() {
                 <div className="space-y-3">
                   <Link
                     to="/forgot-password"
-                    className="block text-center w-full bg-linear-to-br from-navy to-navy-light text-white py-3.5 rounded-xl font-bold text-sm shadow-md hover:-translate-y-0.5 transition-all"
+                    className="block text-center w-full bg-navy text-white py-3.5 rounded-xl font-bold text-sm shadow-md transition"
                   >
                     Request a New Reset Link
                   </Link>
@@ -198,7 +198,7 @@ export function ResetPassword() {
                   <div className="flex items-start gap-3">
                     <IconRenderer name="check" className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold mb-1">Success!</p>
+                      <p className="font-semibold mb-1">Success</p>
                       <p className="text-xs sm:text-sm leading-relaxed">
                         Your password has been changed. You will be automatically redirected to the login page in{' '}
                         <span className="font-bold text-emerald-700">{redirectCountdown} seconds</span>.
@@ -210,7 +210,7 @@ export function ResetPassword() {
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
-                  className="w-full bg-linear-to-br from-navy to-navy-light text-white py-4 rounded-xl font-bold shadow-lg shadow-navy/25 hover:-translate-y-0.5 transition-all text-sm sm:text-base cursor-pointer"
+                  className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition text-sm sm:text-base cursor-pointer"
                 >
                   Sign In Now
                 </button>
@@ -231,10 +231,10 @@ export function ResetPassword() {
 
                 {/* New Password */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
                     New Password
                   </label>
-                  <div className="relative border-b-2 border-slate-200 focus-within:border-primary transition-all">
+                  <div className="relative border-b-2 border-slate-200 focus-within:border-primary transition">
                     <IconRenderer name="lock" className="absolute left-2 top-3 text-slate-400 w-4 h-4" />
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -258,10 +258,10 @@ export function ResetPassword() {
 
                 {/* Confirm Password */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
                     Confirm New Password
                   </label>
-                  <div className="relative border-b-2 border-slate-200 focus-within:border-primary transition-all">
+                  <div className="relative border-b-2 border-slate-200 focus-within:border-primary transition">
                     <IconRenderer name="lock" className="absolute left-2 top-3 text-slate-400 w-4 h-4" />
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
@@ -303,7 +303,7 @@ export function ResetPassword() {
                 <button
                   type="submit"
                   disabled={submitting || !isFormValid}
-                  className="w-full bg-linear-to-br from-navy to-navy-light text-white py-4 rounded-xl font-bold shadow-lg shadow-navy/25 transition-all hover:-translate-y-0.5 disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full bg-navy text-white py-4 rounded-xl font-bold shadow-lg transition disabled:opacity-50 text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
                 >
                   {submitting ? 'Updating Password...' : 'Save New Password'}
                 </button>
@@ -311,7 +311,7 @@ export function ResetPassword() {
                 <div className="text-center pt-2">
                   <Link
                     to="/login"
-                    className="text-primary font-bold hover:text-primary-dark text-xs sm:text-sm inline-flex items-center gap-1 transition-all"
+                    className="text-primary font-bold hover:text-primary-dark text-xs sm:text-sm inline-flex items-center gap-1 transition"
                   >
                     <span>← Cancel and return to Login</span>
                   </Link>

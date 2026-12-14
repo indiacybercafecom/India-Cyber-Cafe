@@ -94,7 +94,7 @@ export function PaymentMethodSelector({
 
   return (
     <div
-      className="fixed inset-0 z-[2500] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[2500] bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-selector-title"
@@ -104,7 +104,7 @@ export function PaymentMethodSelector({
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.18 }}
-        className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+        className="bg-white rounded-2xl sm:rounded-2xl w-full max-w-lg shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
       >
         {/* Header */}
         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-50/70">
@@ -133,7 +133,7 @@ export function PaymentMethodSelector({
           {/* Service Charge Summary */}
           <div className="rounded-xl bg-navy/5 border border-navy/10 px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-bold text-slate-500">
                 Service Charge
               </div>
               <div className="text-xs sm:text-sm text-navy font-semibold truncate mt-0.5">
@@ -141,7 +141,7 @@ export function PaymentMethodSelector({
               </div>
             </div>
             <div
-              className="text-xl sm:text-2xl font-extrabold text-primary shrink-0"
+              className="text-xl sm:text-2xl font-bold text-primary shrink-0"
               data-testid="payment-selector-charge"
             >
               {formatRupees(charge)}
@@ -166,7 +166,7 @@ export function PaymentMethodSelector({
                   disabled={submitting}
                   data-testid={`payment-option-${method}`}
                   onClick={() => onSelectMethod(method)}
-                  className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-start gap-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                  className={`w-full text-left p-4 rounded-xl border-2 transition flex items-start gap-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                     isSelected
                       ? 'border-primary bg-primary/5 shadow-sm ring-2 ring-primary/15'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
@@ -190,7 +190,7 @@ export function PaymentMethodSelector({
                         <span>{meta.title}</span>
                       </span>
                       <span
-                        className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded-md border ${
                           isSelected
                             ? 'bg-primary/15 text-primary border-primary/30'
                             : 'bg-slate-100 text-slate-600 border-slate-200'

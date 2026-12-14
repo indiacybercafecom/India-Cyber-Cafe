@@ -76,7 +76,7 @@ export function Profile({ user }: ProfileProps) {
           { signal }
         );
         setAvatar(url);
-        showToast('Profile picture updated!');
+        showToast('Profile picture updated');
       });
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -119,11 +119,11 @@ export function Profile({ user }: ProfileProps) {
           if (currentUser) {
             await updatePassword(currentUser, sanitizedNewPass);
             setNewPass('');
-            showToast('Password updated successfully!');
+            showToast('Password updated successfully');
           }
         }
 
-        showToast('Profile updated successfully!');
+        showToast('Profile updated successfully');
       });
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -144,7 +144,7 @@ export function Profile({ user }: ProfileProps) {
         keywords="profile, account settings, user profile, personal information, delivery address"
         ogType="website"
       />
-      <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-3xl shadow-xl space-y-6 sm:space-y-8">
+      <div className="max-w-xl mx-auto bg-white p-6 sm:p-10 rounded-2xl shadow-md space-y-6 sm:space-y-8">
         <div className="text-center space-y-4 sm:space-y-6">
           <div className="relative inline-block group">
             <div className="relative">
@@ -152,7 +152,7 @@ export function Profile({ user }: ProfileProps) {
                 src={avatar}
                 user={user}
                 authUser={auth.currentUser}
-                className={`w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-primary shadow-2xl object-cover transition-opacity ${
+                className={`w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-primary shadow-lg object-cover transition-opacity ${
                   loading ? 'opacity-50' : 'opacity-100'
                 }`}
                 alt={user.name}
@@ -165,7 +165,7 @@ export function Profile({ user }: ProfileProps) {
             </div>
             <label
               htmlFor="avatar-upload"
-              className="absolute bottom-0 right-0 bg-navy text-white w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center cursor-pointer border-4 border-white hover:scale-110 transition-all shadow-lg"
+              className="absolute bottom-0 right-0 bg-navy text-white w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center cursor-pointer border-4 border-white transition shadow-lg"
               title="Change profile picture"
             >
               <IconRenderer name="camera" className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -183,7 +183,7 @@ export function Profile({ user }: ProfileProps) {
             <div className="flex items-center justify-center gap-2">
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">{user.name}</h2>
               {isGoogleUser && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">
                   Google
                 </span>
               )}
@@ -245,7 +245,7 @@ export function Profile({ user }: ProfileProps) {
           </div>
 
           {/* Address Section */}
-          <div className="p-4 sm:p-6 bg-linear-to-br from-blue-50 to-indigo-50 rounded-2xl border border-blue-200 space-y-4 sm:space-y-5">
+          <div className="p-4 sm:p-6 bg-blue-50 rounded-2xl border border-blue-200 space-y-4 sm:space-y-5">
             <h3 className="font-bold text-navy flex items-center gap-2 text-sm sm:text-base">
               <IconRenderer name="map-pin" className="w-4 h-4" />
               Delivery Address
@@ -353,7 +353,7 @@ export function Profile({ user }: ProfileProps) {
             </div>
           </div>
 
-          <div className="p-4 sm:p-6 bg-linear-to-br from-primary/5 to-navy/5 rounded-2xl border border-primary/10 space-y-3 sm:space-y-4">
+          <div className="p-4 sm:p-6 bg-primary/5 rounded-2xl border border-primary/10 space-y-3 sm:space-y-4">
             <h3 className="font-bold text-navy flex items-center gap-2 text-sm sm:text-base">
               <IconRenderer name="lock" className="w-4 h-4" />
               {isGoogleUser ? 'Set Account Password (Optional)' : 'Change Password (Optional)'}

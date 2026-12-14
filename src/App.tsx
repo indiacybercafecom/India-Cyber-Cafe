@@ -402,7 +402,7 @@ function AppContent() {
       }
       setIsServiceBuilderOpen(false);
       setEditingService(null);
-      showToast('Service saved successfully!');
+      showToast('Service saved successfully');
     } catch (error: any) {
       showToast(error, 'error', 'Failed to save service. Please try again.');
     }
@@ -464,7 +464,7 @@ function AppContent() {
         onClose={() => setIsAuthModalOpen(false)}
       />
 
-      <main className="pt-[100px] pb-20 px-[3%] sm:px-[5%] w-full max-w-[1440px] mx-auto">
+      <main className={`pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8 w-full mx-auto ${/^\/(admin|operator)/.test(location.pathname) ? 'max-w-[1600px]' : 'max-w-[1200px]'}`}>
         <ErrorBoundary>
           <Suspense fallback={<PageSkeleton />}>
             <Routes>

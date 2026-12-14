@@ -48,7 +48,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 bg-slate-900/60"
         />
 
         {/* Modal Window */}
@@ -57,7 +57,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-100 p-6 sm:p-8 z-10"
+          className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-lg border border-slate-100 p-6 sm:p-8 z-10"
           role="dialog"
           aria-labelledby="cookie-preferences-title"
         >
@@ -110,7 +110,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm sm:text-base text-navy">Strictly Necessary & Essential</span>
-                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
                       Always Active
                     </span>
                   </div>
@@ -141,7 +141,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
                     className="sr-only peer"
                     aria-label="Toggle Analytics cookies"
                   />
-                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition peer-checked:bg-primary"></div>
                 </label>
               </div>
             </div>
@@ -163,7 +163,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
                     className="sr-only peer"
                     aria-label="Toggle Marketing updates"
                   />
-                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition peer-checked:bg-primary"></div>
                 </label>
               </div>
             </div>
@@ -189,7 +189,7 @@ export function ConsentPreferencesModal({ isOpen, onClose }: ConsentPreferencesM
               <button
                 type="button"
                 onClick={handleAcceptAll}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-navy text-xs sm:text-sm font-semibold hover:bg-primary/90 transition shadow-sm"
               >
                 Accept All
               </button>

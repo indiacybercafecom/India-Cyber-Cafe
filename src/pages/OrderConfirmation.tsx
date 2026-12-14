@@ -48,7 +48,7 @@ export function OrderConfirmation() {
     try {
       const result = await downloadProtectedDigitalFile(downloadUrl, fileName);
       if (result.ok) {
-        showToast('Download started!', 'success');
+        showToast('Download started', 'success');
       } else if (result.requiresAuth) {
         const token = extractDownloadToken(downloadUrl);
         const redirectTarget = token ? `/store/download/${encodeURIComponent(token)}` : '/store/order-confirmation';
@@ -67,7 +67,7 @@ export function OrderConfirmation() {
   const copyText = async (value: string, label: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      showToast(`${label} copied to clipboard!`, 'success');
+      showToast(`${label} copied to clipboard`, 'success');
     } catch {
       showToast(`${label}: ${value}`, 'info');
     }
@@ -130,7 +130,7 @@ export function OrderConfirmation() {
 
         <div>
           <h1 className="text-3xl sm:text-4xl font-bold text-navy mb-2">
-            {isPaidOnline ? 'Payment Verified & Order Confirmed!' : 'Order Placed Successfully!'}
+            {isPaidOnline ? 'Payment Verified & Order Confirmed' : 'Order Placed Successfully'}
           </h1>
           <p className="text-slate-600 text-sm sm:text-base">
             Thank you for ordering with India Cyber Cafe. Confirmation details have been sent to <br />
@@ -141,7 +141,7 @@ export function OrderConfirmation() {
         {/* Order ID Highlight Pill */}
         {order.id && (
           <div className="inline-flex flex-wrap items-center justify-center gap-2 bg-white border border-slate-200 shadow-sm rounded-xl px-4 py-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Order ID:</span>
+            <span className="text-xs font-bold text-slate-500">Order ID:</span>
             <span className="font-mono font-bold text-sm sm:text-base text-navy">{order.id}</span>
             <button
               type="button"
@@ -178,7 +178,7 @@ export function OrderConfirmation() {
                   <div key={`${resource.fileName}-${resourceIndex}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-white border border-green-200 p-3.5 shadow-xs">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 ${fileHint.badgeClass}`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase shrink-0 ${fileHint.badgeClass}`}>
                           {fileHint.badge}
                         </span>
                         <p className="font-semibold text-sm text-slate-800 break-all">{resource.fileName}</p>
@@ -247,7 +247,7 @@ export function OrderConfirmation() {
           <div className="bg-slate-50 rounded-lg p-4 space-y-2 border border-slate-200">
             {order.deliveryAddress.addressLine1 || order.deliveryAddress.city || order.deliveryAddress.state || order.deliveryAddress.pincode ? (
               <>
-                <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-3">Delivery Address</p>
+                <p className="text-xs font-semibold text-slate-700 mb-3">Delivery Address</p>
                 <div className="text-xs sm:text-sm text-slate-600 space-y-1">
                   <p className="font-semibold text-navy">{order.deliveryAddress.name}</p>
                   {order.deliveryAddress.addressLine1 && <p>{order.deliveryAddress.addressLine1}</p>}
@@ -262,7 +262,7 @@ export function OrderConfirmation() {
               </>
             ) : (
               <>
-                <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-3">Digital Delivery Contact</p>
+                <p className="text-xs font-semibold text-slate-700 mb-3">Digital Delivery Contact</p>
                 <div className="text-xs sm:text-sm text-slate-600 space-y-1">
                   <p className="font-semibold text-navy">{order.deliveryAddress.name}</p>
                   {order.deliveryAddress.email && <p>Email: {order.deliveryAddress.email}</p>}
@@ -374,7 +374,7 @@ export function OrderConfirmation() {
           <p className="text-xs sm:text-sm font-semibold text-slate-700">
             {Array.isArray(order.digitalDownloads) && order.digitalDownloads.length > 0 ? 'Instant Download' : 'Fast Processing'}
           </p>
-          <p className="text-[10px] sm:text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             {Array.isArray(order.digitalDownloads) && order.digitalDownloads.length > 0
               ? 'Download directly here or from your email link'
               : 'Your order will be processed within 24 hours'}
@@ -384,13 +384,13 @@ export function OrderConfirmation() {
         <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
           <IconRenderer name="truck" className="w-6 h-6 text-primary mx-auto mb-2" />
           <p className="text-xs sm:text-sm font-semibold text-slate-700">Quick Delivery</p>
-          <p className="text-[10px] sm:text-xs text-slate-500 mt-1">Delivered to your doorstep soon</p>
+          <p className="text-xs text-slate-500 mt-1">Delivered to your doorstep soon</p>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
           <IconRenderer name="shield-check" className="w-6 h-6 text-primary mx-auto mb-2" />
           <p className="text-xs sm:text-sm font-semibold text-slate-700">Secure & Safe</p>
-          <p className="text-[10px] sm:text-xs text-slate-500 mt-1">Your order & payment are protected</p>
+          <p className="text-xs text-slate-500 mt-1">Your order & payment are protected</p>
         </div>
       </div>
     </div>

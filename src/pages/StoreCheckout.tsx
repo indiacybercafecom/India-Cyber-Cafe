@@ -465,7 +465,7 @@ export function StoreCheckout({
         }
       } catch {}
 
-      showToast('Account verified! Your saved details have been auto-filled.', 'success');
+      showToast('Account verified. Your saved details have been auto-filled.', 'success');
     } catch (error: any) {
       showToast(error, 'error', 'Incorrect password. Please try again.');
       setPasswordInput('');
@@ -818,7 +818,7 @@ export function StoreCheckout({
           throw new Error(data.error || 'Failed to place COD order.');
         }
 
-        showToast('Order placed with Cash on Delivery!', 'success');
+        showToast('Order placed with Cash on Delivery', 'success');
         await handlePostOrderSuccess(data.order, sanitizedAddress, data.guestTrackingToken);
       } else {
         // Server-authoritative Razorpay pending order creation + concurrent SDK script preload
@@ -901,7 +901,7 @@ export function StoreCheckout({
               }
 
               const confirmedOrder = await executeVerifyPaymentWithRetry(verifyPayload);
-              showToast('Payment successful! Order confirmed.', 'success');
+              showToast('Payment successful. Order confirmed.', 'success');
               await handlePostOrderSuccess(confirmedOrder, sanitizedAddress, pendingPayloadBase.guestTrackingToken);
             } catch (err: any) {
               const msg = err?.message || 'Payment confirmation timed out. Please click Retry Payment Verification — do NOT pay again.';
@@ -930,7 +930,7 @@ export function StoreCheckout({
               // Check quietly if Razorpay completed right as modal closed
               const recovered = await recoverOrderFromServer(pendingPayloadBase.orderId, pendingPayloadBase.guestTrackingToken);
               if (recovered && isMountedRef.current) {
-                showToast('Payment detected! Confirming your order.', 'success');
+                showToast('Payment detected. Confirming your order.', 'success');
                 await handlePostOrderSuccess(recovered, sanitizedAddress, pendingPayloadBase.guestTrackingToken);
                 return;
               }
@@ -991,8 +991,8 @@ export function StoreCheckout({
   return (
     <div className="space-y-6 sm:space-y-10 pb-12">
       {paymentProcessing && (
-        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm" role="alert" aria-live="assertive">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl sm:p-8">
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6" role="alert" aria-live="assertive">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg sm:p-8">
             <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
             <p className="text-base font-semibold leading-relaxed text-navy">
               Payment received. Please wait while we confirm your payment and place your order. Do not refresh or go back.
@@ -1014,7 +1014,7 @@ export function StoreCheckout({
         <button
           type="button"
           onClick={() => navigate(`/store/${categoryId}/${productId}`)}
-          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition-all mb-4"
+          className="flex items-center gap-2 text-primary font-semibold hover:gap-3 transition mb-4"
         >
           <IconRenderer name="arrow-left" className="w-4 h-4" />
           Back
@@ -1026,7 +1026,7 @@ export function StoreCheckout({
       {isVirtualLoginLocked && (
         <div
           data-testid="virtual-checkout-login-banner"
-          className="p-4 sm:p-5 bg-linear-to-r from-navy/5 via-primary/5 to-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="p-4 sm:p-5 bg-navy/5 border border-primary/25 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
@@ -1126,7 +1126,7 @@ export function StoreCheckout({
                 </div>
               ) : (
                 <label className="block">
-                  <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 sm:p-8 text-center cursor-pointer hover:border-primary hover:bg-slate-50 transition-all">
+                  <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 sm:p-8 text-center cursor-pointer hover:border-primary hover:bg-slate-50 transition">
                     <IconRenderer name="upload" className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700 mb-1">Click to upload your image</p>
                     <p className="text-xs sm:text-sm text-slate-500">Max 5MB • JPG, PNG, WEBP</p>
@@ -1176,18 +1176,18 @@ export function StoreCheckout({
 
             {existingUserFound && passwordVerified && (
               <div className="bg-green-50 border-2 border-green-400 rounded-lg p-3 flex items-center gap-2 mb-4">
-                <span className="text-lg">✅</span>
+                <IconRenderer name="check-circle" className="w-5 h-5 text-green-700 shrink-0" />
                 <div>
-                  <p className="font-semibold text-green-900 text-sm">Account Verified!</p>
+                  <p className="font-semibold text-green-900 text-sm">Account verified</p>
                   <p className="text-xs text-green-800">Your saved profile details have been loaded.</p>
                 </div>
               </div>
             )}
 
             {requiresPassword && !passwordVerified && !user?.uid && (
-              <div className="bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-300 rounded-lg p-4 space-y-3 mb-4">
+              <div className="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-4 space-y-3 mb-4">
                 <div className="flex items-start gap-2">
-                  <span className="text-xl">🔐</span>
+                  <IconRenderer name="lock" className="w-5 h-5 text-amber-700 shrink-0" />
                   <div>
                     <p className="font-bold text-slate-900 text-base">Existing Account Found</p>
                     <p className="text-xs text-slate-700 mt-1 leading-relaxed">
@@ -1218,7 +1218,7 @@ export function StoreCheckout({
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 transition-colors"
                   >
-                    {showPassword ? '👁️' : '👁️‍🗨️'}
+                    <IconRenderer name={showPassword ? 'eye' : 'eye-slash'} className="w-5 h-5" />
                   </button>
                 </div>
 
@@ -1227,9 +1227,9 @@ export function StoreCheckout({
                     type="button"
                     onClick={handlePasswordVerify}
                     disabled={verifyingPassword || !passwordInput.trim()}
-                    className="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm disabled:opacity-50"
+                    className="flex-1 bg-primary hover:bg-primary-dark text-navy font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm disabled:opacity-50"
                   >
-                    {verifyingPassword ? 'Verifying...' : '✓ Sign In & Auto-Fill'}
+                    {verifyingPassword ? 'Verifying...' : 'Sign in and auto-fill'}
                   </button>
                   <button
                     type="button"
@@ -1361,13 +1361,13 @@ export function StoreCheckout({
 
           {/* Guest Checkout Account Option */}
           {!user?.uid && emailChecked && !existingUserFound && (
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 border border-slate-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-3">
+            <div className="bg-blue-50 border border-slate-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-3">
               <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
                 <IconRenderer name="user-plus" className="w-5 h-5 text-primary" />
                 Save Your Order History (Optional)
               </h2>
 
-              <label className="flex items-start gap-3 cursor-pointer p-3 bg-white rounded-lg border-2 border-slate-200 hover:border-navy transition-all">
+              <label className="flex items-start gap-3 cursor-pointer p-3 bg-white rounded-lg border-2 border-slate-200 hover:border-navy transition">
                 <input
                   type="checkbox"
                   checked={createGuestAccount}
@@ -1427,7 +1427,7 @@ export function StoreCheckout({
 
               {supportsBoth ? (
                 <>
-                  <label className="flex items-center gap-3 p-3 bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-navy transition-all">
+                  <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-navy transition">
                     <input
                       type="radio"
                       name="paymentMethod"
@@ -1437,12 +1437,12 @@ export function StoreCheckout({
                       className="w-4 h-4 accent-navy cursor-pointer"
                     />
                     <div className="flex-1">
-                      <p className="text-xs sm:text-sm font-bold text-navy">💳 Online Payment (Razorpay)</p>
+                      <p className="text-xs sm:text-sm font-bold text-navy">Online payment (Razorpay)</p>
                       <p className="text-xs text-slate-600">Pay instantly with card/UPI</p>
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-3 p-3 bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-navy transition-all">
+                  <label className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-navy transition">
                     <input
                       type="radio"
                       name="paymentMethod"
@@ -1452,19 +1452,19 @@ export function StoreCheckout({
                       className="w-4 h-4 accent-navy cursor-pointer"
                     />
                     <div className="flex-1">
-                      <p className="text-xs sm:text-sm font-bold text-navy">🚚 Cash on Delivery</p>
+                      <p className="text-xs sm:text-sm font-bold text-navy">Cash on delivery</p>
                       <p className="text-xs text-slate-600">Pay when order arrives</p>
                     </div>
                   </label>
                 </>
               ) : supportsOnlineOnly ? (
                 <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
-                  <p className="text-sm font-bold text-navy">💳 Online Payment (Razorpay)</p>
+                  <p className="text-sm font-bold text-navy">Online payment (Razorpay)</p>
                   <p className="text-xs text-slate-600 mt-1">Only online payment available for this product</p>
                 </div>
               ) : supportsCodOnly ? (
                 <div className="p-3 bg-green-50 rounded-xl border border-green-200">
-                  <p className="text-sm font-bold text-navy">🚚 Cash on Delivery</p>
+                  <p className="text-sm font-bold text-navy">Cash on delivery</p>
                   <p className="text-xs text-slate-600 mt-1">Only cash on delivery available for this product</p>
                 </div>
               ) : null}
@@ -1490,12 +1490,12 @@ export function StoreCheckout({
                   : submitting
                     ? 'Processing Order...'
                     : paymentMethod === 'cod'
-                      ? '🚚 Place COD Order'
-                      : '💳 Pay Now'}
+                      ? 'Place COD order'
+                      : 'Pay now'}
               </button>
 
               {isVirtualLoginLocked && !authLoading && (
-                <p className="text-center text-[11px] sm:text-xs text-slate-500">
+                <p className="text-center text-xs text-slate-500">
                   Please{' '}
                   <button
                     type="button"
@@ -1509,7 +1509,7 @@ export function StoreCheckout({
               )}
             </div>
 
-            <p className="text-[11px] text-slate-500 text-center leading-normal">
+            <p className="text-xs text-slate-500 text-center leading-normal">
               By placing this order, you agree to our{' '}
               <Link to="/legal/terms" target="_blank" className="text-primary underline">Terms</Link>,{' '}
               <Link to="/legal/privacy" target="_blank" className="text-primary underline">Privacy Policy</Link>, and{' '}
@@ -1521,7 +1521,7 @@ export function StoreCheckout({
                 <IconRenderer name="shield-check" className="w-4 h-4 text-primary shrink-0" />
                 <span>PCI-DSS Compliant 256-bit Secure Payment</span>
               </div>
-              <div className="pt-2 text-[10px] text-slate-400 border-t border-slate-100">
+              <div className="pt-2 text-xs text-slate-400 border-t border-slate-100">
                 <p className="font-semibold text-slate-500">Seller / Service Provider:</p>
                 <p>India Cyber Cafe, Village Jobgarh, Bargawan, Singrauli, MP - 486886</p>
                 <p>Grievance Officer: icc@indiacybercafe.com</p>

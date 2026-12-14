@@ -46,7 +46,7 @@ export function Legal() {
             <Link
               key={tab.id}
               to={`/legal/${tab.id}`}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
                 activeType === tab.id
                   ? 'bg-white text-navy shadow-sm'
                   : 'text-slate-600 hover:text-navy hover:bg-white/50'
@@ -63,7 +63,7 @@ export function Legal() {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="bg-white rounded-3xl shadow-xl p-6 sm:p-12 border border-slate-100"
+          className="bg-white rounded-2xl shadow-md p-6 sm:p-12 border border-slate-100"
         >
           {/* PRIVACY POLICY & DPDP NOTICE */}
           {activeType === 'privacy' && (
@@ -73,7 +73,7 @@ export function Legal() {
                   <IconRenderer name="shield-check" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     Privacy Notice & DPDP Compliance
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -83,7 +83,7 @@ export function Legal() {
               </div>
 
               {/* Grievance & Privacy Portal Quick Action */}
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -315,7 +315,7 @@ export function Legal() {
                     <div>
                       <p className="font-semibold text-navy">Official Email:</p>
                       <p className="text-primary font-medium">icc@indiacybercafe.com</p>
-                      <p className="text-slate-500 text-[11px]">indiacybercafe.com@gmail.com</p>
+                      <p className="text-slate-500 text-xs">indiacybercafe.com@gmail.com</p>
                     </div>
                     <div>
                       <p className="font-semibold text-navy">Office Address:</p>
@@ -414,7 +414,7 @@ export function Legal() {
                   <IconRenderer name="document-text" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     Terms & Conditions of Service
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -527,7 +527,7 @@ export function Legal() {
                   <IconRenderer name="currency-rupee" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     Refund & Cancellation Policy
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -605,7 +605,7 @@ export function Legal() {
                   <IconRenderer name="exclamation-circle" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     Disclaimer & Non-Affiliation Notice
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -660,7 +660,7 @@ export function Legal() {
                   <IconRenderer name="phone" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     Contact Us & Grievance Redressal
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -739,7 +739,7 @@ export function Legal() {
                   <IconRenderer name="information-circle" className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-navy">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
                     About India Cyber Cafe
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -767,7 +767,7 @@ export function Legal() {
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <p className="font-bold text-navy mb-1">🔒 Absolute Data Respect</p>
+                    <p className="font-bold text-navy mb-1">Absolute Data Respect</p>
                     <p className="text-slate-600">Strict adherence to India's DPDP Act, no selling of user profiles, zero tampering with credentials.</p>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -775,7 +775,7 @@ export function Legal() {
                     <p className="text-slate-600">Rigorous document verification to ensure accurate filing without clerical errors.</p>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <p className="font-bold text-navy mb-1">💬 Transparent Redressal</p>
+                    <p className="font-bold text-navy mb-1">Transparent Redressal</p>
                     <p className="text-slate-600">Guaranteed 48-hour response for customer and privacy inquiries.</p>
                   </div>
                 </div>

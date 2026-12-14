@@ -110,7 +110,7 @@ export function PrivacyRequestPage() {
   const copyTicket = () => {
     if (submittedTicket) {
       navigator.clipboard.writeText(submittedTicket);
-      showToast('Ticket ID copied to clipboard!', 'success');
+      showToast('Ticket ID copied to clipboard', 'success');
     }
   };
 
@@ -139,11 +139,11 @@ export function PrivacyRequestPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8 space-y-3"
         >
-          <div className="inline-flex items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-primary">
+          <div className="inline-flex items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary">
             <IconRenderer name="shield-check" className="h-4 w-4" />
             <span>DPDP Act & E-Commerce Compliance</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-navy">
+          <h1 className="text-3xl sm:text-4xl font-bold text-navy">
             Privacy Rights & Grievance Cell
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
@@ -183,7 +183,7 @@ export function PrivacyRequestPage() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="lg:col-span-2 rounded-3xl bg-white p-6 sm:p-10 shadow-xl border border-slate-100"
+              className="lg:col-span-2 rounded-2xl bg-white p-6 sm:p-10 shadow-md border border-slate-100"
             >
               {submittedTicket ? (
                 <div className="space-y-6 text-center py-6">
@@ -198,7 +198,7 @@ export function PrivacyRequestPage() {
                   </div>
 
                   <div className="rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 p-5 max-w-md mx-auto space-y-2">
-                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-slate-500">
                       Your Unique Ticket ID
                     </span>
                     <div className="flex items-center justify-center gap-3">
@@ -240,7 +240,7 @@ export function PrivacyRequestPage() {
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <label className="block text-xs font-bold text-slate-700">
                       Request Category *
                     </label>
                     <select
@@ -255,14 +255,14 @@ export function PrivacyRequestPage() {
                         </option>
                       ))}
                     </select>
-                    <p className="text-[11px] text-slate-500 pt-0.5">
+                    <p className="text-xs text-slate-500 pt-0.5">
                       {PRIVACY_REQUEST_CATEGORIES.find((c) => c.value === category)?.description}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <label className="block text-xs font-bold text-slate-700">
                         Full Name *
                       </label>
                       <input
@@ -276,7 +276,7 @@ export function PrivacyRequestPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <label className="block text-xs font-bold text-slate-700">
                         Email Address *
                       </label>
                       <input
@@ -293,7 +293,7 @@ export function PrivacyRequestPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <label className="block text-xs font-bold text-slate-700">
                         Phone Number (Optional)
                       </label>
                       <input
@@ -306,7 +306,7 @@ export function PrivacyRequestPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <label className="block text-xs font-bold text-slate-700">
                         Reference Number (Optional)
                       </label>
                       <input
@@ -321,7 +321,7 @@ export function PrivacyRequestPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <label className="block text-xs font-bold text-slate-700">
                       Description & Details *
                     </label>
                     <textarea
@@ -334,13 +334,13 @@ export function PrivacyRequestPage() {
                       minLength={10}
                       maxLength={4000}
                     />
-                    <p className="text-[11px] text-slate-400 text-right">
+                    <p className="text-xs text-slate-400 text-right">
                       {description.length} / 4000 characters
                     </p>
                   </div>
 
                   <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 text-xs text-slate-600 space-y-1.5">
-                    <p className="font-semibold text-navy">📌 Statutory Redressal Timelines:</p>
+                    <p className="font-semibold text-navy">Statutory redressal timelines</p>
                     <p>
                       Acknowledgment is provided within <strong>48 hours</strong>. Complete investigation and formal resolution will be delivered within <strong>15 to 30 days</strong> in compliance with the Consumer Protection (E-Commerce) Rules and DPDP Act provisions.
                     </p>
@@ -359,7 +359,7 @@ export function PrivacyRequestPage() {
 
             {/* Officer Sidebar */}
             <div className="space-y-6">
-              <div className="rounded-3xl bg-white p-6 shadow-xl border border-slate-100 space-y-4">
+              <div className="rounded-2xl bg-white p-6 shadow-md border border-slate-100 space-y-4">
                 <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <IconRenderer name="user-check" className="h-5 w-5" />
@@ -400,7 +400,7 @@ export function PrivacyRequestPage() {
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-linear-to-br from-navy to-slate-900 text-white p-6 shadow-xl space-y-3">
+              <div className="rounded-2xl bg-navy text-white p-6 shadow-md space-y-3">
                 <h4 className="font-bold text-sm sm:text-base flex items-center gap-2">
                   <IconRenderer name="lock" className="h-4 w-4 text-primary" />
                   <span>No Password Requests</span>
@@ -418,7 +418,7 @@ export function PrivacyRequestPage() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="rounded-3xl bg-white p-6 sm:p-10 shadow-xl border border-slate-100 max-w-2xl mx-auto space-y-6"
+            className="rounded-2xl bg-white p-6 sm:p-10 shadow-md border border-slate-100 max-w-2xl mx-auto space-y-6"
           >
             <div className="space-y-1">
               <h2 className="text-xl font-bold text-navy">Track Request Status</h2>
@@ -429,7 +429,7 @@ export function PrivacyRequestPage() {
 
             <form onSubmit={handleTrack} className="space-y-4">
               <div className="space-y-1">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="block text-xs font-bold text-slate-700">
                   Ticket ID *
                 </label>
                 <input
@@ -443,7 +443,7 @@ export function PrivacyRequestPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="block text-xs font-bold text-slate-700">
                   Verification Email *
                 </label>
                 <input
@@ -505,7 +505,7 @@ export function PrivacyRequestPage() {
                   )}
                   {trackedRecord.adminNotes && (
                     <div className="rounded-xl bg-white p-3 border border-slate-200 mt-2 space-y-1">
-                      <span className="font-bold text-navy text-xs uppercase tracking-wider text-slate-400">
+                      <span className="font-bold text-navy text-xs text-slate-400">
                         Official Redressal Note:
                       </span>
                       <p className="text-slate-700 whitespace-pre-line">{trackedRecord.adminNotes}</p>

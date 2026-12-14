@@ -88,7 +88,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
             className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[9991] w-full max-w-[420px] p-4 max-h-[92vh] overflow-y-auto"
           >
-            <div className="bg-white rounded-2xl shadow-2xl overflow-hidden relative border border-gray-100">
+            <div className="bg-white rounded-2xl shadow-lg overflow-hidden relative border border-gray-100">
               {/* Close Button */}
               <button
                 onClick={onClose}
@@ -99,7 +99,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
               </button>
 
               {/* App Install Banner */}
-              <div className="bg-gradient-to-br from-blue-50/80 via-orange-50/50 to-amber-50/70 p-5 border-b border-gray-100">
+              <div className="bg-blue-50/80 p-5 border-b border-gray-100">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-white shadow-sm p-1.5 flex-shrink-0 border border-orange-100/80 flex items-center justify-center">
                     <img
@@ -111,7 +111,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
                   </div>
                   <div className="flex-1 min-w-0 pr-6">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-500 text-white px-1.5 py-0.5 rounded leading-none">
+                      <span className="text-xs font-bold bg-primary text-navy px-1.5 py-0.5 rounded leading-none">
                         Android App
                       </span>
                       <span className="text-xs font-semibold text-amber-700 flex items-center">
@@ -132,7 +132,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
                   href="https://play.google.com/store/apps/details?id=com.indiacybercafe.app"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3.5 w-full flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-gray-900 to-gray-800 hover:from-black hover:to-gray-900 text-white rounded-xl shadow-md hover:shadow-lg transition-all duration-200 group active:scale-[0.99]"
+                  className="mt-3.5 w-full flex items-center justify-between px-4 py-2.5 bg-gray-900 text-white rounded-xl shadow-md hover:shadow-lg transition duration-200 group active:scale-[0.99]"
                 >
                   <div className="flex items-center gap-2.5">
                     {/* Official Google Play Logo */}
@@ -143,7 +143,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
                       <path fill="#34A853" d="M379 160.5L90.5 28.5C73.2 18.7 57.9 19.8 48.7 29.6L295.3 276.2 379 160.5z"/>
                     </svg>
                     <div className="text-left leading-tight">
-                      <div className="text-[10px] text-gray-300 uppercase tracking-wide">Get it on</div>
+                      <div className="text-xs text-gray-300">Get it on</div>
                       <div className="text-sm font-semibold text-white">Google Play</div>
                     </div>
                   </div>
@@ -159,8 +159,8 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
                 <div className="absolute inset-0 flex items-center px-6">
                   <div className="w-full border-t border-gray-200"></div>
                 </div>
-                <div className="relative flex justify-center text-[11px] uppercase">
-                  <span className="bg-white px-3 text-gray-400 font-semibold tracking-wider">
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-white px-3 text-gray-400 font-semibold">
                     Or Get Instant Call Back
                   </span>
                 </div>
@@ -190,27 +190,27 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
                       inputMode="numeric"
                       required
                       disabled={loading}
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all disabled:opacity-50"
+                      className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition disabled:opacity-50"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-2.5 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-semibold text-sm rounded-xl hover:shadow-md transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="w-full btn-primary"
                   >
                     {loading ? 'Processing...' : 'Request Call Back'}
                   </button>
                 </form>
 
                 {/* Short Form Privacy Notice */}
-                <p className="text-[11px] text-slate-500 text-center leading-normal mb-3">
+                <p className="text-xs text-slate-500 text-center leading-normal mb-3">
                   We use your mobile number solely to return your call and provide service assistance. Never shared or sold for marketing.
                 </p>
 
                 {/* Trust Line */}
-                <div className="text-center text-[11px] text-gray-500 mb-3">
-                  <span className="text-green-600 font-semibold">✓ 100% Secure</span>
+                <div className="text-center text-xs text-gray-500 mb-3">
+                  <span className="text-green-600 font-semibold">100% secure</span>
                   {' '}• Free Support • Instant Assistance
                 </div>
 

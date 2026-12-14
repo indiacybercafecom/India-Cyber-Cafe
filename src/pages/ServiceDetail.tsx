@@ -83,12 +83,12 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
           }
         }}
       />
-      <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-white p-6 sm:p-10 rounded-3xl shadow-xl border border-slate-100">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-white p-6 sm:p-10 rounded-2xl shadow-md border border-slate-100">
         <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left w-full md:flex-1 min-w-0">
           <div className={`flex items-center justify-center shrink-0 overflow-hidden ${
             service.iconType === 'url' && service.icon
               ? 'w-full sm:w-64 md:w-72 lg:w-80 aspect-[7/4] bg-slate-100 rounded-2xl border border-slate-200'
-              : 'w-20 h-20 sm:w-24 sm:h-24 bg-linear-to-br from-primary/10 to-navy/10 rounded-full'
+              : 'w-20 h-20 sm:w-24 sm:h-24 bg-primary/10 rounded-full'
           }`}>
             {service.iconType === 'url' && service.icon ? (
               (service.icon || '').toLowerCase().endsWith('.mp4') ? (
@@ -121,7 +121,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
           {(service.subservices || []).map((ss, i) => (
             <div 
               key={i} 
-              className="bg-white rounded-2xl shadow-md border border-slate-100 hover:border-primary hover:shadow-xl transition-all cursor-pointer group overflow-hidden flex flex-col h-full relative"
+              className="bg-white rounded-2xl shadow-md border border-slate-100 hover:border-primary hover:shadow-md transition cursor-pointer group overflow-hidden flex flex-col h-full relative"
               onClick={() => navigate(`/services/${service.id}/${slugify(ss.name)}`)}
             >
               {/* Sub-Service Image/Icon Display */}
@@ -164,7 +164,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
                       <span className="text-lg font-bold text-primary">₹{ss.charge}</span>
                     </div>
                     {ss.originalCharge && ss.originalCharge > ss.charge && (
-                      <span className="inline-block bg-green-100 text-green-600 text-[10px] font-bold px-2 py-0.5 rounded-full mt-1">
+                      <span className="inline-block bg-green-100 text-green-600 text-xs font-bold px-2 py-0.5 rounded-full mt-1">
                         {Math.round(((ss.originalCharge - ss.charge) / ss.originalCharge) * 100)}% OFF
                       </span>
                     )}
@@ -174,7 +174,7 @@ export function ServiceDetail({ services, isLoading = false, error = null, onRet
                 <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-slate-100">
                   <div className="flex flex-wrap gap-1.5">
                     {(ss.paymentMethods || []).map((pm, idx) => (
-                      <span key={idx} className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-1 rounded">
+                      <span key={idx} className="text-xs font-bold bg-slate-100 text-slate-500 px-2 py-1 rounded">
                         {pm.replace(/_/g, ' ')}
                       </span>
                     ))}

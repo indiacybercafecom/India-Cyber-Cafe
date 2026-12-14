@@ -44,14 +44,14 @@ export function ConfirmationModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50"
           />
           
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100"
+            className="relative w-full max-w-md bg-white rounded-3xl shadow-lg overflow-hidden border border-slate-100"
           >
             <div className="p-6 sm:p-8 space-y-6">
               <div className="flex flex-col items-center text-center space-y-4">
@@ -70,7 +70,7 @@ export function ConfirmationModal({
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   onClick={onClose}
-                  className="flex-1 px-6 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all order-2 sm:order-1"
+                  className="flex-1 px-6 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition order-2 sm:order-1"
                 >
                   {cancelText}
                 </button>
@@ -79,10 +79,10 @@ export function ConfirmationModal({
                     onConfirm();
                     onClose();
                   }}
-                  className={`flex-1 px-6 py-3 rounded-2xl font-bold text-white transition-all order-1 sm:order-2 shadow-lg hover:shadow-xl active:scale-95 ${
-                    type === 'danger' ? 'bg-red-500 hover:bg-red-600 shadow-red-200' : 
-                    type === 'warning' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' : 
-                    'bg-primary hover:bg-primary/90 shadow-primary/20'
+                  className={`flex-1 px-6 py-3 rounded-2xl font-bold text-white transition order-1 sm:order-2 shadow-lg hover:shadow-md active:scale-[0.98] ${
+                    type === 'danger' ? 'bg-red-500 hover:bg-red-600' : 
+                    type === 'warning' ? 'bg-amber-500 hover:bg-amber-600' : 
+                    'bg-primary hover:bg-primary/90'
                   }`}
                 >
                   {confirmText}
@@ -135,7 +135,7 @@ export function LogoutChoiceModal({ isOpen, onClose, onChoice }: LogoutChoiceMod
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[2000] overflow-y-auto bg-white sm:bg-slate-900/45 sm:backdrop-blur-xs flex justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-[2000] overflow-y-auto bg-white sm:bg-slate-900/45 flex justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-success-heading"
@@ -145,7 +145,7 @@ export function LogoutChoiceModal({ isOpen, onClose, onChoice }: LogoutChoiceMod
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="relative my-auto w-full max-w-[480px] bg-white sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl px-2 py-4 sm:p-8"
+            className="relative my-auto w-full max-w-[480px] bg-white sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-md px-2 py-4 sm:p-8"
           >
             <div className="text-center">
               <div
