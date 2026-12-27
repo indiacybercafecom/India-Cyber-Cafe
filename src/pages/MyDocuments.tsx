@@ -1216,7 +1216,7 @@ export function MyDocuments() {
       )}
 
       {/* 3. FLOATING PLUS BUTTON: OPENS EXACT SAME ACTION MENU AS THREE-DOT BUTTON */}
-      <div className="fixed bottom-6 right-6 z-40">
+      <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-40">
         <button
           type="button"
           onClick={() => setIsActionMenuOpen(true)}

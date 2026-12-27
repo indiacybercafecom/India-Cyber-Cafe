@@ -49,7 +49,7 @@ export function ConsentBanner() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 100, opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-3 left-3 right-3 sm:bottom-6 sm:left-auto sm:right-6 z-[9990] max-w-xl rounded-2xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg border border-slate-200/80"
+            className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))] sm:left-auto sm:right-6 z-[9990] max-w-xl rounded-2xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg border border-slate-200/80"
             role="region"
             aria-label="Privacy and Cookie Consent"
           >

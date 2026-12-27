@@ -121,24 +121,22 @@
    status bar and the navigation bar. env() is 0 in normal browsers, so nothing changes there. */
 .app-safe-inset {
   top: env(safe-area-inset-top) !important;
-  bottom: env(safe-area-inset-bottom) !important;
+  /* Fill to the very bottom edge (behind the gesture/nav bar). Works for every overlay,
+     including scrolling full-screen ones (overflow-y-auto) where a pseudo-element would be clipped. */
+  bottom: 0 !important;
   height: auto !important;
 }
-/* Extend the overlay's backdrop behind the gesture/nav bar so the screen is filled to the bottom
-   edge, without moving the popup itself. Height is 0 in normal browsers. */
-.app-safe-inset::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: env(safe-area-inset-bottom);
-  background: inherit;
-  pointer-events: none;
-}
-/* The popup panel itself (max-h-[95vh], h-[80vh], ...) must never be taller than the safe area,
-   otherwise a vertically-centred panel overflows up under the status bar. vh ignores insets,
-   100% of the inset overlay does not. */
+/* The popup panel never grows taller than the area between the status bar and the nav bar
+   (vh units ignore both), so a centred panel can't slide under either bar. */
 .app-safe-inset > *:not(.absolute):not(.fixed) {
-  max-height: 100% !important;
+  max-height: calc(100% - env(safe-area-inset-bottom)) !important;
+}
+/* Lift the panel by the nav-bar height so it sits exactly where it did before (centred popups
+   and bottom sheets stay clear of the gesture bar), while the backdrop fills the whole screen. */
+.app-safe-inset > *:not(.absolute):not(.fixed):not([class*="m-auto"]):not([class*="my-auto"]):not([class*="mb-"]) {
+  margin-bottom: env(safe-area-inset-bottom);
+}
+/* Full-screen pages rendered as overlays (e.g. logout screen) keep their last content clear of the nav bar. */
+.app-safe-inset.overflow-y-auto {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
 }
