@@ -940,7 +940,7 @@ export function StoreCheckout({
           theme: { color: '#001A57' }
         };
 
-        const rzp = new (window as any).Razorpay(options);
+        const rzp = new (window as any).Razorpay({ ...options, webview_intent: true });
         if (typeof rzp?.on === 'function') {
           rzp.on('payment.failed', (failureResp: any) => {
             razorpayOpenRef.current = false;

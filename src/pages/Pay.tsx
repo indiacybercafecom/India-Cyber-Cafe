@@ -133,6 +133,7 @@ export function Pay() {
 
       // 2. Open Razorpay Checkout using server-provided Order ID and Amount
       const razorpay = new window.Razorpay({
+        webview_intent: true,
         key: orderData.keyId || getRazorpayKeyId(),
         amount: orderData.amount, // Server-created exact paise
         currency: orderData.currency || 'INR',

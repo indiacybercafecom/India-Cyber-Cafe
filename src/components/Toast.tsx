@@ -200,7 +200,7 @@ export function ToastContainer() {
 
   return (
     <div
-      className="fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-[90%] sm:w-[350px] max-w-sm px-4 sm:px-0 pointer-events-none"
+      className="fixed top-[calc(1rem+env(safe-area-inset-top))] sm:top-[calc(1.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-[90%] sm:w-[350px] max-w-sm px-4 sm:px-0 pointer-events-none"
       role="region"
       aria-live="polite"
     >

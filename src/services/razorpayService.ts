@@ -7,6 +7,8 @@ import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 const RAZORPAY_KEY_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_RAZORPAY_KEY_ID) || (typeof process !== 'undefined' && process.env?.VITE_RAZORPAY_KEY_ID) || 'rzp_live_SO0ZFBCZTJT9Tu';
 
 export interface RazorpayOptions {
+  /** Enables UPI intent (installed UPI apps) inside the Android app WebView. */
+  webview_intent?: boolean;
   key: string;
   amount: number;
   currency: string;
@@ -119,7 +121,7 @@ export const initiateRazorpayPayment = async (
       throw new Error('Currency is required');
     }
 
-    const razorpay = new window.Razorpay(finalOptions);
+    const razorpay = new window.Razorpay({ ...finalOptions, webview_intent: true });
     if (typeof razorpay?.on === 'function' && onPaymentFailed) {
       razorpay.on('payment.failed', onPaymentFailed);
     }

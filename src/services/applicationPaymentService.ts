@@ -407,7 +407,7 @@ export async function startExistingApplicationOnlinePayment(
       theme: { color: '#FF9933' },
     };
 
-    const rzp = new (window as any).Razorpay(options);
+    const rzp = new (window as any).Razorpay({ ...options, webview_intent: true });
     if (typeof rzp?.on === 'function') {
       rzp.on('payment.failed', (failureResp: any) => {
         if (verifying) return;
@@ -577,7 +577,7 @@ export async function startNewApplicationOnlinePayment(
     theme: { color: '#FF9933' },
   };
 
-  const rzp = new (window as any).Razorpay(options);
+  const rzp = new (window as any).Razorpay({ ...options, webview_intent: true });
   if (typeof rzp?.on === 'function') {
     rzp.on('payment.failed', (failureResp: any) => {
       verifying = false;
