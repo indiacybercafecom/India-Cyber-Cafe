@@ -5,9 +5,8 @@ import { SelectDropdown } from './SelectDropdown';
 import { showToast } from './Toast';
 import { auth } from '../firebase';
 import { motion, AnimatePresence } from 'motion/react';
-import { Reply, Download, X, ChevronLeft, ChevronRight, Minus, Plus, LoaderCircle, FileWarning } from 'lucide-react';
-import * as pdfjsLib from 'pdfjs-dist';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { Reply, Download, X } from 'lucide-react';
+import { PdfViewerModal } from './PdfViewerModal';
 import {
   assignApplicationOperatorApi,
   updateApplicationPaymentStatusApi,
@@ -22,7 +21,6 @@ import {
   normalizeApplicationPaymentStatus,
 } from '../utils/applicationPaymentRules';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 import { trimWhitespace } from '../utils/sanitizer';
 import {
   ALLOWED_OPERATOR_STATUSES,
@@ -185,7 +183,11 @@ interface AttachmentPreviewState {
   kind: 'image' | 'pdf';
 }
 
-function AttachmentPreviewOverlay({
+/**
+ * Image attachments use this lightweight overlay. PDF attachments are shown in the
+ * shared PdfViewerModal (same viewer as Forms & Documents) — see the render below.
+ */
+function ImageAttachmentPreviewOverlay({
   preview,
   onClose,
   onDownload,
@@ -194,94 +196,13 @@ function AttachmentPreviewOverlay({
   onClose: () => void;
   onDownload: () => void;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
-  const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
-  const [pdfPage, setPdfPage] = useState(1);
-  const [pdfPageCount, setPdfPageCount] = useState(0);
-  const [zoom, setZoom] = useState(1);
-  const [pdfLoading, setPdfLoading] = useState(preview.kind === 'pdf');
-  const [pdfError, setPdfError] = useState<string | null>(null);
-
   useEffect(() => {
-    if (preview.kind !== 'pdf') return;
-    let cancelled = false;
-    let loadingTask: ReturnType<typeof pdfjsLib.getDocument> | null = null;
-    setPdfLoading(true);
-    setPdfError(null);
-    setPdfPage(1);
-    setPdfPageCount(0);
-
-    (async () => {
-      try {
-        const buffer = await preview.blob.arrayBuffer();
-        if (cancelled) return;
-        loadingTask = pdfjsLib.getDocument({
-          data: new Uint8Array(buffer),
-          cMapPacked: true,
-        });
-        const pdf = await loadingTask.promise;
-        if (cancelled) return;
-        pdfDocRef.current = pdf;
-        setPdfPageCount(pdf.numPages);
-        setPdfLoading(false);
-      } catch (err: any) {
-        if (!cancelled) {
-          setPdfError(err?.message || 'Unable to preview PDF. You can still download the file.');
-          setPdfLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      renderTaskRef.current?.cancel();
-      if (loadingTask) void loadingTask.destroy();
-      if (pdfDocRef.current) {
-        pdfDocRef.current.cleanup();
-        pdfDocRef.current = null;
-      }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
     };
-  }, [preview]);
-
-  useEffect(() => {
-    if (preview.kind !== 'pdf' || !pdfDocRef.current || pdfPageCount === 0) return;
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const pdf = pdfDocRef.current;
-        if (!pdf) return;
-        const page = await pdf.getPage(pdfPage);
-        if (cancelled || !canvasRef.current) return;
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        renderTaskRef.current?.cancel();
-        const pixelRatio = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-        const viewport = page.getViewport({ scale: zoom * 1.25 });
-        canvas.width = Math.floor(viewport.width * pixelRatio);
-        canvas.height = Math.floor(viewport.height * pixelRatio);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-
-        const task = page.render({ canvasContext: ctx, viewport, canvas });
-        renderTaskRef.current = task;
-        await task.promise;
-      } catch (err: any) {
-        if (!cancelled && err?.name !== 'RenderingCancelledException') {
-          setPdfError('Failed to render PDF page. Use Download to open locally.');
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      renderTaskRef.current?.cancel();
-    };
-  }, [preview, pdfPage, pdfPageCount, zoom]);
+    window.document.addEventListener('keydown', handleKeyDown);
+    return () => window.document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   return (
     <div
@@ -293,32 +214,11 @@ function AttachmentPreviewOverlay({
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 bg-white">
           <h4 className="text-xs sm:text-sm font-bold text-navy truncate">{preview.name}</h4>
           <div className="flex items-center gap-2 shrink-0">
-            {preview.kind === 'pdf' && pdfPageCount > 0 && (
-              <div className="hidden sm:flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1 text-xs text-slate-700">
-                <button
-                  type="button"
-                  aria-label="Zoom out"
-                  onClick={() => setZoom(z => Math.max(0.5, Number((z - 0.2).toFixed(1))))}
-                  className="p-1 hover:bg-slate-200 rounded"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="min-w-[40px] text-center font-medium">{Math.round(zoom * 100)}%</span>
-                <button
-                  type="button"
-                  aria-label="Zoom in"
-                  onClick={() => setZoom(z => Math.min(2.4, Number((z + 0.2).toFixed(1))))}
-                  className="p-1 hover:bg-slate-200 rounded"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
             <button
               type="button"
               data-testid="attachment-preview-download-btn"
               onClick={onDownload}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-bold hover:bg-navy/90 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               Download
@@ -336,60 +236,12 @@ function AttachmentPreviewOverlay({
         </div>
 
         <div className="flex-1 overflow-auto bg-slate-100 p-3 sm:p-5 flex items-center justify-center min-h-[260px]">
-          {preview.kind === 'image' ? (
-            <img
-              data-testid="attachment-preview-image"
-              src={preview.blobUrl}
-              alt={preview.name}
-              className="max-w-full max-h-[72vh] object-contain rounded-lg shadow-sm bg-white"
-            />
-          ) : pdfLoading ? (
-            <div className="flex flex-col items-center gap-2 text-slate-600 text-xs sm:text-sm py-8">
-              <LoaderCircle className="w-6 h-6 animate-spin text-navy" />
-              <span>Loading PDF preview...</span>
-            </div>
-          ) : pdfError ? (
-            <div className="flex flex-col items-center gap-3 text-center max-w-sm py-8">
-              <FileWarning className="w-8 h-8 text-amber-500" />
-              <p className="text-xs sm:text-sm text-slate-600">{pdfError}</p>
-              <button
-                type="button"
-                onClick={onDownload}
-                className="px-4 py-2 rounded-xl bg-navy text-white text-xs font-bold"
-              >
-                Download PDF
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 w-full">
-              <canvas
-                ref={canvasRef}
-                data-testid="attachment-preview-pdf-canvas"
-                className="border border-line bg-white rounded max-w-full"
-              />
-              {pdfPageCount > 1 && (
-                <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full shadow text-xs font-medium text-navy">
-                  <button
-                    type="button"
-                    disabled={pdfPage <= 1}
-                    onClick={() => setPdfPage(p => Math.max(1, p - 1))}
-                    className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span>Page {pdfPage} of {pdfPageCount}</span>
-                  <button
-                    type="button"
-                    disabled={pdfPage >= pdfPageCount}
-                    onClick={() => setPdfPage(p => Math.min(pdfPageCount, p + 1))}
-                    className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          <img
+            data-testid="attachment-preview-image"
+            src={preview.blobUrl}
+            alt={preview.name}
+            className="max-w-full max-h-[72vh] object-contain rounded-lg shadow-sm bg-white"
+          />
         </div>
       </div>
     </div>
@@ -1684,8 +1536,20 @@ export function ApplicationDetailsModal({
         </div>
       </motion.div>
 
-      {previewAttachment && (
-        <AttachmentPreviewOverlay
+      {previewAttachment && previewAttachment.kind === 'pdf' && (
+        <div data-testid="attachment-preview-modal" onClick={e => e.stopPropagation()}>
+          <PdfViewerModal
+            title={previewAttachment.name}
+            sourceUrl={previewAttachment.blobUrl}
+            downloadUrl={previewAttachment.blobUrl}
+            onClose={() => setPreviewAttachment(null)}
+            onDownload={() => triggerBlobDownload(previewAttachment.blobUrl, previewAttachment.name)}
+          />
+        </div>
+      )}
+
+      {previewAttachment && previewAttachment.kind === 'image' && (
+        <ImageAttachmentPreviewOverlay
           preview={previewAttachment}
           onClose={() => setPreviewAttachment(null)}
           onDownload={() => triggerBlobDownload(previewAttachment.blobUrl, previewAttachment.name)}

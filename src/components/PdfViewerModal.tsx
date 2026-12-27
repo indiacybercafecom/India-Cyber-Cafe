@@ -33,6 +33,17 @@ export interface PdfViewerModalProps {
   isEmbed?: boolean;
   isLoadingDocument?: boolean;
   documentError?: string | null;
+  /**
+   * Optional custom download handler. Used when the PDF comes from an
+   * in-memory blob (e.g. an authenticated application-note attachment),
+   * so the file is saved directly instead of going through /api/pdf-proxy.
+   */
+  onDownload?: () => void;
+}
+
+/** URLs the browser can fetch directly (same-origin path, blob or data URL) without /api/pdf-proxy. */
+function isDirectFetchUrl(url: string): boolean {
+  return url.startsWith('/') || url.startsWith('blob:') || url.startsWith('data:');
 }
 
 function getPdfErrorMessage(error: unknown): string {
@@ -67,6 +78,7 @@ export function PdfViewerModal({
   isEmbed = false,
   isLoadingDocument = false,
   documentError = null,
+  onDownload,
 }: PdfViewerModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pdfRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
@@ -143,6 +155,11 @@ export function PdfViewerModal({
       e.stopPropagation();
     }
 
+    if (onDownload) {
+      onDownload();
+      return;
+    }
+
     const resolvedUrl = resolveDownloadUrl();
     const cleanTitle = (title || 'document').trim().replace(/[^a-zA-Z0-9_ -]/g, '').replace(/\s+/g, '_') || 'document';
     const fileName = cleanTitle.toLowerCase().endsWith('.pdf') ? cleanTitle : `${cleanTitle}.pdf`;
@@ -191,7 +208,7 @@ export function PdfViewerModal({
     setDownloading(true);
 
     const directDriveUrl = getDirectDownloadUrl(finalUrl);
-    const proxyDownloadUrl = finalUrl.startsWith('/')
+    const proxyDownloadUrl = isDirectFetchUrl(finalUrl)
       ? finalUrl
       : `/api/pdf-proxy?url=${encodeURIComponent(finalUrl)}&download=1&filename=${encodeURIComponent(fileName)}`;
 
@@ -240,9 +257,9 @@ export function PdfViewerModal({
   };
 
   const browserDownloadUrl = downloadUrl 
-    ? (downloadUrl.startsWith('/') ? downloadUrl : `/api/pdf-proxy?url=${encodeURIComponent(downloadUrl)}`)
+    ? (isDirectFetchUrl(downloadUrl) ? downloadUrl : `/api/pdf-proxy?url=${encodeURIComponent(downloadUrl)}`)
     : sourceUrl 
-      ? (sourceUrl.startsWith('/') ? sourceUrl : `/api/pdf-proxy?url=${encodeURIComponent(sourceUrl)}`)
+      ? (isDirectFetchUrl(sourceUrl) ? sourceUrl : `/api/pdf-proxy?url=${encodeURIComponent(sourceUrl)}`)
       : '#';
 
   useEffect(() => {
@@ -274,8 +291,11 @@ export function PdfViewerModal({
     const fetchPdfBuffer = async (url: string): Promise<Uint8Array> => {
       const candidates: string[] = [];
 
-      // 1. If it's a local static path, try direct fetch first
-      if (url.startsWith('/')) {
+      // 0. In-memory blob/data URLs are fetched directly (never proxied)
+      if (url.startsWith('blob:') || url.startsWith('data:')) {
+        candidates.push(url);
+      } else if (url.startsWith('/')) {
+        // 1. If it's a local static path, try direct fetch first
         candidates.push(url);
         candidates.push(`/api/pdf-proxy?url=${encodeURIComponent(url)}`);
       } else {
@@ -425,7 +445,7 @@ export function PdfViewerModal({
 
   const handlePrint = () => {
     if (!sourceUrl) return;
-    const pdfPrintUrl = sourceUrl.startsWith('/') ? sourceUrl : `/api/pdf-proxy?url=${encodeURIComponent(sourceUrl)}`;
+    const pdfPrintUrl = isDirectFetchUrl(sourceUrl) ? sourceUrl : `/api/pdf-proxy?url=${encodeURIComponent(sourceUrl)}`;
     const printWindow = window.open(pdfPrintUrl, '_blank');
     if (!printWindow) return;
 
