@@ -23,6 +23,7 @@ const STATIC_TITLES: Record<string, string> = {
   '/forms-documents': 'Forms & Documents',
   '/my-documents': 'My Documents',
   '/login': 'Login',
+  '/auth/google-start': 'Sign in with Google',
   '/register': 'Create Account',
   '/forgot-password': 'Forgot Password',
   '/reset-password': 'Reset Password',

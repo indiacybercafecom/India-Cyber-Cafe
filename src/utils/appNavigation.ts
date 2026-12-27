@@ -50,7 +50,7 @@ export function isSafeInternalPath(value: unknown): value is string {
   return v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\');
 }
 
-const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
+const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/google-start'];
 
 export function isAuthPath(path: string): boolean {
   const pathname = path.split(/[?#]/)[0];

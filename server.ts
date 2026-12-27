@@ -14,6 +14,7 @@ import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService
 import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adminImageService.js";
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
+import { createMobileAuthRouter, proxyFirebaseAuthHelper } from "./src/server/mobileAuthService.js";
 import {
   createVisitorAnalyticsRouter,
   configureVisitorAnalytics,
@@ -258,6 +259,10 @@ async function startServer() {
       req.rawBody = buf;
     }
   }));
+
+  // Android app Google sign-in bridge (must sit before SPA fallback).
+  app.get(/^\/__\/(auth|firebase)\//, proxyFirebaseAuthHelper);
+  app.use(createMobileAuthRouter());
 
   const customImageUpload = multer({
     storage: multer.memoryStorage(),

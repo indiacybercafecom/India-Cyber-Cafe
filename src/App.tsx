@@ -45,6 +45,7 @@ const Profile = lazy(() => import('./pages/Profile').then(m => ({ default: m.Pro
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })));
 const Operator = lazy(() => import('./pages/Operator').then(m => ({ default: m.Operator })));
 const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login })));
+const GoogleStart = lazy(() => import('./pages/GoogleStart').then(m => ({ default: m.GoogleStart })));
 const Register = lazy(() => import('./pages/Register').then(m => ({ default: m.Register })));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword').then(m => ({ default: m.ForgotPassword })));
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then(m => ({ default: m.ResetPassword })));
@@ -502,6 +503,7 @@ function AppContent() {
                 />
               }
             />
+            <Route path="/auth/google-start" element={<GoogleStart />} />
             <Route path="/login" element={<Login user={user} authUser={authUser} authLoading={authLoading} />} />
             <Route path="/register" element={<Register user={user} />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />

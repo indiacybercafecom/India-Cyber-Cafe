@@ -10,12 +10,16 @@ import { syncAllPublicJson, syncDataType, initializePublicDataOnStartup } from "
 import { getMetadataForUrl, isSocialCrawler } from "./src/server/shareMetadata.js";
 import { driveRouter } from "./src/server/driveRoutes.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
+import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
+import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adminImageService.js";
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
+import { createMobileAuthRouter, proxyFirebaseAuthHelper } from "./src/server/mobileAuthService.js";
+import { createVisitorAnalyticsRouter, configureVisitorAnalytics, startVisitorAnalyticsRetentionJob } from "./src/server/visitorAnalyticsService.js";
 import { getApps } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
-import { handleCodOrder, handleCreatePaymentOrder, handleVerifyPayment, handleRecoverPayment, handleRazorpayWebhook, handleGetMyOrders, handleGuestTrackOrder, handleLinkGuestOrders, handleLookupEmail, handleUploadCustomImage, handleAdminUpdateOrderStatus, handleAdminOrderRefund, handleAdminAddOrderNote, handleAdminGetDigitalProductResources, handleAdminSaveDigitalProductResources, handleAdminDeleteDigitalProductResources, handleDigitalDownload, handleAdminRegenerateDigitalDownloads, handleAdminRevokeDigitalDownloads, handleAdminResendDigitalEmail, handleSubmitStoreReview, registerApplicationWebhookReconciler, getStoreServiceHealth } from "./src/server/storeOrderService.js";
-import { verifyCallerWithRole, requireAuthenticatedCaller, requireAdminMiddleware, handleGetOperatorApplication, handleOperatorUpdateApplication, handleOperatorUploadAttachment, handleUserReplyAttachmentUpload, handleUserReplyApplication, handleGetOperatorAttachment, handleVerifyApplicationPayment, handleAssignApplicationOperator, handleAdminUpdateApplicationPaymentStatus, handleCreateApplication, handleCreateApplicationPayment, handleConfirmApplicationPayment, handleRecoverApplicationPayment, handleUploadApplicationAttachment, handleGetApplicationAttachment, reconcilePendingApplicationFromWebhook, handleProfileUpdate, handleNotifyApplicationSubmitted, handleNotifyRegistration, handleNotifyProfileUpdated, handleNotifyReviewSubmitted, handleNotifyCallback, handleListNotificationEvents, handleRetryNotificationEvent, handleGetQueueStats, handleListDlqJobs, handleReplayDlqJob, handleInternalWorkerProcess } from "./src/server/operatorService.js";
+import { handleCodOrder, handleCreatePaymentOrder, handleVerifyPayment, handleRecoverPayment, handleRazorpayWebhook, handleGetMyOrders, handleGuestTrackOrder, handleLinkGuestOrders, handleLookupEmail, handleUploadCustomImage, handleAdminUpdateOrderStatus, handleAdminOrderRefund, handleAdminAddOrderNote, handleAdminGetDigitalProductResources, handleAdminSaveDigitalProductResources, handleAdminDeleteDigitalProductResources, handleAdminUploadDigitalFile, handleCreateDigitalDownloadTicket, handleDigitalDownload, handleAdminRegenerateDigitalDownloads, handleAdminRevokeDigitalDownloads, handleAdminResendDigitalEmail, handleSubmitStoreReview, registerApplicationWebhookReconciler, getStoreServiceHealth } from "./src/server/storeOrderService.js";
+import { verifyCallerWithRole, requireAuthenticatedCaller, requireAdminMiddleware, getUsableAdminRtdb, handleGetOperatorApplication, handleOperatorUpdateApplication, handleOperatorUploadAttachment, handleUserReplyAttachmentUpload, handleUserReplyApplication, handleGetOperatorAttachment, handleVerifyApplicationPayment, handleGetApplicationPaymentStatus, handleCreateExistingApplicationPaymentOrder, handleAssignApplicationOperator, handleAdminUpdateApplicationPaymentStatus, handleCreateApplication, handleCreateApplicationPayment, handleConfirmApplicationPayment, handleRecoverApplicationPayment, handleUploadApplicationAttachment, handleGetApplicationAttachment, reconcilePendingApplicationFromWebhook, handleProfileUpdate, handleNotifyApplicationSubmitted, handleNotifyRegistration, handleNotifyProfileUpdated, handleNotifyReviewSubmitted, handleNotifyCallback, handleListNotificationEvents, handleRetryNotificationEvent, handleGetQueueStats, handleListDlqJobs, handleReplayDlqJob, handleInternalWorkerProcess } from "./src/server/operatorService.js";
 import { enqueueOutboxNotification, buildQueuedEmailDeliverySummary, getNotificationOutboxStats, recoverNotificationOutbox } from "./src/server/emailNotificationService.js";
 import { startAsyncWorkerLoop, shutdownAsyncWorkerLoop, getQueueStats } from "./src/server/asyncQueueService.js";
 const __serverFilename = fileURLToPath(import.meta.url);
@@ -168,6 +172,9 @@ async function startServer() {
             req.rawBody = buf;
         }
     }));
+    // Android app Google sign-in bridge (must sit before SPA fallback).
+    app.get(/^\/__\/(auth|firebase)\//, proxyFirebaseAuthHelper);
+    app.use(createMobileAuthRouter());
     const customImageUpload = multer({
         storage: multer.memoryStorage(),
         limits: { fileSize: 5 * 1024 * 1024 }
@@ -207,6 +214,14 @@ async function startServer() {
         });
     };
     app.use('/uploads/custom-images', express.static(path.join(APP_ROOT, 'data/uploads/custom-images')));
+    app.use('/assets/email', express.static(path.join(APP_ROOT, 'public/assets/email'), {
+        maxAge: '30d',
+        setHeaders: (res) => {
+            res.setHeader('Cache-Control', 'public, max-age=2592000');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        },
+    }));
     app.use((req, res, next) => {
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("X-XSS-Protection", "1; mode=block");
@@ -230,7 +245,7 @@ async function startServer() {
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
             "font-src 'self' https://fonts.gstatic.com data:; " +
             "img-src 'self' data: blob: https://indiacybercafe.com https://cdn-icons-png.flaticon.com https://firebasestorage.googleapis.com https://api.dicebear.com https://www.google-analytics.com https://region1.google-analytics.com https://*.razorpay.com https://*.googleusercontent.com https://*.ggpht.com https://*.gravatar.com; " +
-            "media-src 'self'; " +
+            "media-src 'self' blob:; " +
             "connect-src 'self' " +
             "https://firebase.googleapis.com " +
             "https://firebaseinstallations.googleapis.com " +
@@ -509,6 +524,8 @@ async function startServer() {
     app.get("/api/operator/attachments/:attachmentId", handleGetOperatorAttachment);
     app.post("/api/applications/:appId/reply-attachments", userReplyAttachmentsUploadMiddleware, handleUserReplyAttachmentUpload);
     app.post("/api/applications/:appId/reply", handleUserReplyApplication);
+    app.get("/api/applications/:appId/payment-status", handleGetApplicationPaymentStatus);
+    app.post("/api/applications/:appId/create-payment-order", handleCreateExistingApplicationPaymentOrder);
     app.post("/api/applications/:appId/verify-payment", handleVerifyApplicationPayment);
     app.post("/api/applications/:appId/assign", handleAssignApplicationOperator);
     app.post("/api/applications/:appId/payment-status", handleAdminUpdateApplicationPaymentStatus);
@@ -535,8 +552,13 @@ async function startServer() {
     app.get("/api/store/orders/my", handleGetMyOrders);
     app.post("/api/store/orders/guest-track", handleGuestTrackOrder);
     app.post("/api/store/orders/link-guest-orders", handleLinkGuestOrders);
+    app.post("/api/store/downloads/:token/ticket", handleCreateDigitalDownloadTicket);
     app.get("/api/store/downloads/:token", handleDigitalDownload);
     app.post("/api/store/reviews", handleSubmitStoreReview);
+    app.post("/api/admin/store/digital-upload", handleAdminUploadDigitalFile);
+    // Centralized WebP image pipeline: admin fallback when deployed Storage rules reject a direct upload/delete.
+    app.post("/api/admin/images/upload", handleAdminImageUpload);
+    app.post("/api/admin/images/delete", handleAdminImageDelete);
     app.get("/api/admin/store/products/:productId/digital-resources", handleAdminGetDigitalProductResources);
     app.put("/api/admin/store/products/:productId/digital-resources", handleAdminSaveDigitalProductResources);
     app.delete("/api/admin/store/products/:productId/digital-resources", handleAdminDeleteDigitalProductResources);
@@ -686,6 +708,13 @@ async function startServer() {
         }
     });
     // Sitemap and Robots.txt
+    // Optimised share-preview image (WhatsApp/Facebook thumbnails) - see src/server/ogImageService.ts
+    app.get(OG_IMAGE_PATH, (req, res) => {
+        handleOgImageRequest(req, res).catch(() => {
+            if (!res.headersSent)
+                res.status(500).end();
+        });
+    });
     app.get("/robots.txt", (req, res) => {
         let baseUrl = process.env.APP_URL ? process.env.APP_URL.replace(/\/$/, "") : "";
         if (!baseUrl) {
@@ -1991,6 +2020,10 @@ async function startServer() {
             res.status(500).json({ success: false, error: "Failed to update request" });
         }
     });
+    // Visitor analytics (FingerprintJS v5, consent-gated) + admin Visitor Analytics dashboard APIs
+    configureVisitorAnalytics({ getAdminDb: getUsableAdminRtdb });
+    app.use('/api', createVisitorAnalyticsRouter({ requireAdmin: requireAdminMiddleware }));
+    startVisitorAnalyticsRetentionJob();
     // Mount Google Drive API routes
     app.use('/api/drive', driveRouter);
     app.use('/api', (req, res) => {

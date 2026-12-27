@@ -1957,8 +1957,9 @@ export function renderUniversalPage(
   }
 
   // 15. AUTH PAGES (/login, /register, /forgot-password, /reset-password)
-  if (['/login', '/register', '/forgot-password', '/reset-password'].includes(cleanPath)) {
+  if (['/login', '/register', '/forgot-password', '/reset-password', '/auth/google-start'].includes(cleanPath)) {
     const titles: Record<string, string> = {
+      '/auth/google-start': 'Continue with Google',
       '/login': 'User Sign In',
       '/register': 'Create New Account',
       '/forgot-password': 'Forgot Password Assistance',

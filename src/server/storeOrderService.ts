@@ -289,6 +289,12 @@ let connectivityCache: {
 };
 let connectivityProbeInFlight: Promise<{ rtdbConnected: boolean; rtdbChecked: boolean; rtdbLatencyMs: number | null; rtdbError?: string }> | null = null;
 
+/** Shared Admin SDK handles for other server modules (mobile auth exchange). */
+export function getFirebaseAdminServices(): { auth: Auth; db: Database } | null {
+  if (!ensureFirebaseAdminInitialized() || !authAdmin || !rtdbAdmin) return null;
+  return { auth: authAdmin, db: rtdbAdmin };
+}
+
 export async function checkFirebaseAdminConnectivity(options: { force?: boolean; timeoutMs?: number } = {}) {
   const { force = false, timeoutMs = 4000 } = options;
   const now = Date.now();

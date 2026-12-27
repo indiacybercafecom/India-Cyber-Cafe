@@ -8,8 +8,10 @@ import { pipeline } from 'stream/promises';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 import { enqueueOutboxNotification, buildQueuedEmailDeliverySummary, } from './emailNotificationService.js';
 import { requireAdminCaller, verifyCallerWithRole } from './operatorService.js';
+import { MAX_DIGITAL_FILE_SIZE, MAX_DIGITAL_DOWNLOAD_BYTES, getCanonicalDigitalMime, getDigitalExtensionError, getDigitalFileExtension, getDigitalFileKind, isAllowedDigitalExtension, resolveSafeDownloadContentType, } from './digitalFilePolicy.js';
 import * as dns from 'node:dns/promises';
 import * as net from 'node:net';
 // Resolve application root
@@ -245,6 +247,12 @@ let connectivityCache = {
     result: { rtdbConnected: false, rtdbChecked: false, rtdbLatencyMs: null }
 };
 let connectivityProbeInFlight = null;
+/** Shared Admin SDK handles for other server modules (mobile auth exchange). */
+export function getFirebaseAdminServices() {
+    if (!ensureFirebaseAdminInitialized() || !authAdmin || !rtdbAdmin)
+        return null;
+    return { auth: authAdmin, db: rtdbAdmin };
+}
 export async function checkFirebaseAdminConnectivity(options = {}) {
     const { force = false, timeoutMs = 4000 } = options;
     const now = Date.now();
@@ -542,7 +550,11 @@ function getDigitalTokenEncryptionKey() {
         return crypto.createHash('sha256').update(dedicated).digest();
     if (isTestMode())
         return crypto.createHash('sha256').update('test_digital_download_secret').digest();
-    throw new DatabaseConfigError('DIGITAL_DOWNLOAD_TOKEN_SECRET is not configured.');
+    const fallbackSecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim() ||
+        String(process.env.FIREBASE_PRIVATE_KEY || '').trim() ||
+        String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim() ||
+        `icc-digital-download-key:${getConfiguredProjectId()}`;
+    return crypto.createHash('sha256').update(fallbackSecret).digest();
 }
 function getLegacyDigitalTokenEncryptionKey() {
     const legacy = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
@@ -604,6 +616,7 @@ function groupDownloadResources(resources) {
             fileName: resource.fileName,
             label: resource.label,
             downloadUrl: `${publicStoreBaseUrl()}/api/store/downloads/${encodeURIComponent(readableToken)}`,
+            downloadPageUrl: `${publicStoreBaseUrl()}/store/download/${encodeURIComponent(readableToken)}`,
             expiresAt: resource.expiresAt || null,
             downloadLimit: resource.downloadLimit,
             downloadsUsed: resource.downloadCount || 0,
@@ -682,7 +695,7 @@ async function ensureDigitalDownloads(order, regenerate = false) {
                 sourceUrl: resource.url,
                 createdAt,
                 expiresAt: expiryDays ? new Date(Date.now() + expiryDays * 86400000).toISOString() : null,
-                downloadLimit: Math.min(1000, Math.max(1, Math.floor(Number(item.downloadLimit) || 5))),
+                downloadLimit: Math.min(1000, Math.max(1, Math.floor(Number(item.downloadLimit) || 10))),
                 downloadCount: 0,
                 revoked: false,
             });
@@ -727,33 +740,195 @@ async function prepareDigitalDelivery(order, rtdbPath) {
     await updateOrderInDatabase(order.id, updates, rtdbPath);
     return { downloads, order: { ...order, ...updates, digitalDownloads: downloads } };
 }
+const DIGITAL_DOWNLOAD_TICKET_TTL_MS = 90_000;
+const consumedDownloadTickets = new Map();
+function pruneConsumedDownloadTickets(now = Date.now()) {
+    if (consumedDownloadTickets.size < 250)
+        return;
+    for (const [nonce, exp] of consumedDownloadTickets.entries()) {
+        if (exp <= now)
+            consumedDownloadTickets.delete(nonce);
+    }
+}
+function createSignedDownloadTicket(payload) {
+    const fullPayload = {
+        ...payload,
+        nonce: crypto.randomBytes(16).toString('base64url'),
+        exp: Date.now() + DIGITAL_DOWNLOAD_TICKET_TTL_MS,
+    };
+    const encoded = Buffer.from(JSON.stringify(fullPayload), 'utf8').toString('base64url');
+    const sig = crypto
+        .createHmac('sha256', getDigitalTokenEncryptionKey())
+        .update(encoded)
+        .digest('base64url');
+    return `${encoded}.${sig}`;
+}
+function consumeSignedDownloadTicket(rawTicket, expectedTokenHash) {
+    const parts = String(rawTicket || '').trim().split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1])
+        return null;
+    const [encoded, providedSig] = parts;
+    const expectedSig = crypto
+        .createHmac('sha256', getDigitalTokenEncryptionKey())
+        .update(encoded)
+        .digest('base64url');
+    const providedBuf = Buffer.from(providedSig, 'utf8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+        return null;
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    }
+    catch {
+        return null;
+    }
+    const now = Date.now();
+    if (!parsed ||
+        parsed.tokenHash !== expectedTokenHash ||
+        !parsed.uid ||
+        !parsed.nonce ||
+        !Number.isFinite(parsed.exp) ||
+        parsed.exp <= now) {
+        return null;
+    }
+    pruneConsumedDownloadTickets(now);
+    if (consumedDownloadTickets.has(parsed.nonce)) {
+        return null;
+    }
+    consumedDownloadTickets.set(parsed.nonce, parsed.exp);
+    return parsed;
+}
+async function resolveDownloadRecordAndAccess(token, req, authUser) {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    let record;
+    if (isTestMode()) {
+        record = localDigitalDownloadTokens.get(tokenHash);
+    }
+    else {
+        if (!ensureFirebaseAdminInitialized() || !rtdbAdmin) {
+            return { ok: false, status: 503, error: 'Download service unavailable.' };
+        }
+        const snapshot = await rtdbAdmin.ref(`digitalDownloads/tokens/${tokenHash}`).once('value');
+        record = snapshot.val();
+    }
+    if (!record || record.revoked) {
+        return { ok: false, status: 404, error: 'This download link is no longer active.' };
+    }
+    if (typeof record.token === 'string' && record.token === token) {
+        record.tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    }
+    if (record.tokenHash !== tokenHash) {
+        return { ok: false, status: 404, error: 'Download not found.' };
+    }
+    const orderRecord = await findOrderRecord(record.orderId);
+    if (!orderRecord || orderRecord.order.paymentStatus !== 'completed') {
+        return { ok: false, status: 403, error: 'This order is not eligible for downloads.' };
+    }
+    const order = orderRecord.order;
+    const orderUid = String(order.userId || order.uid || '').trim();
+    const orderEmail = String(order.email || order.deliveryAddress?.email || '').toLowerCase().trim();
+    let isAuthorizedBuyer = Boolean(authUser.isAdmin) ||
+        (Boolean(orderUid) && orderUid !== 'guest' && orderUid === authUser.uid) ||
+        (Boolean(authUser.email) && authUser.emailVerified && Boolean(orderEmail) && orderEmail === authUser.email);
+    if (!isAuthorizedBuyer) {
+        const callerWithRole = await withTimeout(verifyCallerWithRole(req), 4000, 'Admin role verification').catch(() => null);
+        if (callerWithRole?.role === 'admin') {
+            isAuthorizedBuyer = true;
+        }
+    }
+    if (!isAuthorizedBuyer) {
+        return { ok: false, status: 403, error: 'Only the account that purchased this order can download this file.' };
+    }
+    if (record.expiresAt && Date.now() > new Date(record.expiresAt).getTime()) {
+        return { ok: false, status: 410, error: 'This download link has expired.' };
+    }
+    const downloadLimit = Math.max(1, Number(record.downloadLimit) || 10);
+    if ((Number(record.downloadCount) || 0) >= downloadLimit) {
+        return { ok: false, status: 429, error: 'Download limit reached for this file.' };
+    }
+    return { ok: true, tokenHash, record, order, downloadLimit };
+}
+export async function handleCreateDigitalDownloadTicket(req, res) {
+    try {
+        const token = String(req.params.token || '');
+        if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+            return res.status(404).json({ success: false, error: 'Download not found.' });
+        }
+        const authUser = await getVerifiedAuthUser(req);
+        if (!authUser) {
+            return res.status(401).json({ success: false, error: 'Please sign in to download this file.' });
+        }
+        const access = await resolveDownloadRecordAndAccess(token, req, authUser);
+        if (access.ok === false) {
+            return res.status(access.status).json({ success: false, error: access.error });
+        }
+        const callerWithRole = await withTimeout(verifyCallerWithRole(req), 2500, 'Admin role verification').catch(() => null);
+        const isAdmin = callerWithRole?.role === 'admin';
+        const ticket = createSignedDownloadTicket({
+            tokenHash: access.tokenHash,
+            uid: authUser.uid,
+            email: authUser.email || '',
+            emailVerified: Boolean(authUser.emailVerified),
+            isAdmin,
+        });
+        const fileName = String(access.record.fileName || 'download').replace(/[\r\n"\\]/g, '_');
+        const ext = getDigitalFileExtension(fileName);
+        const contentType = resolveSafeDownloadContentType(ext);
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.json({
+            success: true,
+            ticket,
+            fileName,
+            fileKind: getDigitalFileKind(fileName),
+            contentType,
+            downloadUrl: `/api/store/downloads/${encodeURIComponent(token)}?ticket=${encodeURIComponent(ticket)}`,
+        });
+    }
+    catch (error) {
+        console.error('Download ticket creation error:', error?.message || error);
+        return res.status(500).json({ success: false, error: 'Could not prepare this download. Please try again.' });
+    }
+}
 export async function handleDigitalDownload(req, res) {
     try {
         const token = String(req.params.token || '');
-        if (!/^[A-Za-z0-9_-]{40,60}$/.test(token))
-            return res.status(404).send('Download not found.');
+        if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+            return res.status(404).json({ error: 'Download not found.' });
+        }
         const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-        let record;
-        if (isTestMode())
-            record = localDigitalDownloadTokens.get(tokenHash);
+        // Accept either Bearer ID token OR a verified single-use HMAC ticket issued by POST /api/store/downloads/:token/ticket
+        let verifiedCaller = null;
+        const rawTicket = typeof req.query?.ticket === 'string' ? req.query.ticket.trim() : '';
+        if (rawTicket) {
+            const ticketPayload = consumeSignedDownloadTicket(rawTicket, tokenHash);
+            if (!ticketPayload) {
+                return res.status(401).json({ error: 'Your download session expired. Please click Download again.' });
+            }
+            verifiedCaller = {
+                uid: ticketPayload.uid,
+                email: ticketPayload.email,
+                emailVerified: ticketPayload.emailVerified,
+                isAdmin: ticketPayload.isAdmin,
+            };
+        }
         else {
-            if (!ensureFirebaseAdminInitialized() || !rtdbAdmin)
-                return res.status(503).send('Download service unavailable.');
-            const snapshot = await rtdbAdmin.ref(`digitalDownloads/tokens/${tokenHash}`).once('value');
-            record = snapshot.val();
+            const authUser = await getVerifiedAuthUser(req);
+            if (!authUser) {
+                const acceptHeader = String(req.headers.accept || '');
+                if (acceptHeader.includes('text/html') && !req.headers.authorization) {
+                    return res.redirect(302, `/store/download/${encodeURIComponent(token)}`);
+                }
+                return res.status(401).json({ error: 'Please sign in to download this file.' });
+            }
+            verifiedCaller = authUser;
         }
-        if (!record || record.revoked)
-            return res.status(404).send('Download not found.');
-        if (typeof record.token === 'string' && record.token === token) {
-            record.tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const access = await resolveDownloadRecordAndAccess(token, req, verifiedCaller);
+        if (access.ok === false) {
+            return res.status(access.status).json({ error: access.error });
         }
-        if (record.tokenHash !== tokenHash)
-            return res.status(404).send('Download not found.');
-        const orderRecord = await findOrderRecord(record.orderId);
-        if (!orderRecord || orderRecord.order.paymentStatus !== 'completed')
-            return res.status(403).send('This order is not eligible for downloads.');
-        if (record.expiresAt && Date.now() > new Date(record.expiresAt).getTime())
-            return res.status(410).send('This download link has expired.');
+        const { record, downloadLimit } = access;
         let safeFetch;
         try {
             safeFetch = await fetchSafeDownloadResponse(String(record.sourceUrl || ''));
@@ -761,42 +936,67 @@ export async function handleDigitalDownload(req, res) {
         catch (error) {
             const message = String(error?.message || 'Invalid download source.');
             if (/private|local|localhost|reserved|credentials|alternate|invalid|resolve/i.test(message)) {
-                return res.status(400).send(message);
+                return res.status(400).json({ error: message });
             }
-            return res.status(502).send('Download source is unavailable.');
+            return res.status(502).json({ error: 'Download source is unavailable. Please try again.' });
         }
         const response = safeFetch.response;
-        const maxBytes = 5 * 1024 * 1024;
+        const maxBytes = MAX_DIGITAL_DOWNLOAD_BYTES;
         const contentLength = Number(response.headers.get('content-length'));
-        if (Number.isFinite(contentLength) && contentLength > maxBytes)
-            return res.status(413).send('File exceeds the download size limit.');
+        if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+            return res.status(413).json({ error: 'File exceeds the download size limit.' });
+        }
         const latestOrder = await findOrderRecord(record.orderId);
-        if (!latestOrder || latestOrder.order.paymentStatus !== 'completed')
-            return res.status(403).send('This order is not eligible for downloads.');
+        if (!latestOrder || latestOrder.order.paymentStatus !== 'completed') {
+            return res.status(403).json({ error: 'This order is not eligible for downloads.' });
+        }
         if (isTestMode()) {
-            if (record.downloadCount >= record.downloadLimit)
-                return res.status(429).send('Download limit reached.');
-            record.downloadCount += 1;
+            if ((Number(record.downloadCount) || 0) >= downloadLimit) {
+                return res.status(429).json({ error: 'Download limit reached for this file.' });
+            }
+            record.downloadCount = (Number(record.downloadCount) || 0) + 1;
+            record.lastDownloadedAt = new Date().toISOString();
         }
         else {
-            const tokenRef = rtdbAdmin.ref(`digitalDownloads/tokens/${tokenHash}`);
-            const transaction = await tokenRef.transaction((current) => {
-                if (!current || current.revoked || current.tokenHash !== tokenHash || current.downloadCount >= current.downloadLimit || (current.expiresAt && Date.now() > new Date(current.expiresAt).getTime()))
+            // Re-verify active status authoritatively, then atomically increment the scalar downloadCount child
+            // (avoids RTDB transaction(null) first-pass abort trap on object nodes)
+            const latestSnap = await rtdbAdmin.ref(`digitalDownloads/tokens/${tokenHash}`).once('value');
+            const latestRecord = latestSnap.val();
+            if (!latestRecord || latestRecord.revoked || latestRecord.tokenHash !== tokenHash) {
+                return res.status(404).json({ error: 'This download link is no longer active.' });
+            }
+            if (latestRecord.expiresAt && Date.now() > new Date(latestRecord.expiresAt).getTime()) {
+                return res.status(410).json({ error: 'This download link has expired.' });
+            }
+            const effectiveLimit = Math.max(1, Number(latestRecord.downloadLimit) || downloadLimit);
+            const countTx = await rtdbAdmin
+                .ref(`digitalDownloads/tokens/${tokenHash}/downloadCount`)
+                .transaction((currentCount) => {
+                const numeric = Number(currentCount || 0);
+                if (numeric >= effectiveLimit)
                     return;
-                current.downloadCount = (Number(current.downloadCount) || 0) + 1;
-                current.lastDownloadedAt = new Date().toISOString();
-                return current;
+                return numeric + 1;
             });
-            if (!transaction.committed)
-                return res.status(429).send('Download limit reached or link revoked.');
-            record = transaction.snapshot.val();
+            if (!countTx.committed) {
+                return res.status(429).json({ error: 'Download limit reached for this file.' });
+            }
+            await rtdbAdmin
+                .ref(`digitalDownloads/tokens/${tokenHash}/lastDownloadedAt`)
+                .set(new Date().toISOString())
+                .catch(() => { });
         }
         const safeFileName = String(record.fileName || 'download').replace(/[\r\n"\\]/g, '_');
+        const asciiFallbackName = safeFileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'download';
+        const fileExt = getDigitalFileExtension(safeFileName);
+        const safeContentType = resolveSafeDownloadContentType(fileExt, response.headers.get('content-type'));
         res.setHeader('Cache-Control', 'private, no-store');
-        res.setHeader('Content-Type', response.headers.get('content-type') || 'application/octet-stream');
-        res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safeFileName)}`);
-        if (Number.isFinite(contentLength) && contentLength > 0)
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader('Content-Type', safeContentType);
+        res.setHeader('Content-Disposition', `attachment; filename="${asciiFallbackName}"; filename*=UTF-8''${encodeURIComponent(safeFileName)}`);
+        if (Number.isFinite(contentLength) && contentLength > 0) {
             res.setHeader('Content-Length', String(contentLength));
+        }
         let bytesSent = 0;
         const sizeGuard = new Transform({
             transform(chunk, _encoding, callback) {
@@ -811,7 +1011,7 @@ export async function handleDigitalDownload(req, res) {
         console.error('Digital download error:', error?.message || error);
         if (res.headersSent)
             return res.destroy();
-        return res.status(500).send('Could not process this download.');
+        return res.status(500).json({ error: 'Could not process this download. Please try again.' });
     }
 }
 export async function handleAdminRegenerateDigitalDownloads(req, res) {
@@ -880,16 +1080,191 @@ export async function handleAdminResendDigitalEmail(req, res) {
         return res.status(500).json({ success: false, error: 'Could not queue the download email.' });
     }
 }
-async function normalizeDigitalResources(value) {
-    if (!Array.isArray(value) || value.length > 50)
+function extractVerifiedFirebaseDigitalObject(url) {
+    if (url.hostname !== 'firebasestorage.googleapis.com')
         return null;
+    if (url.searchParams.get('alt') !== 'media' || !url.searchParams.get('token'))
+        return null;
+    const storagePath = url.pathname.match(/^\/v0\/b\/(india-cyber-cafe-free(?:\.(?:appspot\.com|firebasestorage\.app))?)\/o\/(.+)$/);
+    if (!storagePath)
+        return null;
+    let objectName;
+    try {
+        objectName = decodeURIComponent(storagePath[2]);
+    }
+    catch {
+        return null;
+    }
+    if (!objectName.startsWith('digital-products/'))
+        return null;
+    const objectFileName = objectName.slice('digital-products/'.length);
+    if (!objectFileName || objectFileName.includes('/') || objectFileName.includes('\\'))
+        return null;
+    const objectExt = getDigitalFileExtension(objectFileName);
+    if (!isAllowedDigitalExtension(objectExt))
+        return null;
+    return { bucket: storagePath[1], objectName, objectExt };
+}
+function inferAllowedExtensionFromUrl(url) {
+    try {
+        const decodedPath = decodeURIComponent(url.pathname);
+        const lastSegment = decodedPath.split('/').pop() || '';
+        const ext = getDigitalFileExtension(lastSegment);
+        return isAllowedDigitalExtension(ext) ? ext : '';
+    }
+    catch {
+        return '';
+    }
+}
+export async function handleAdminUploadDigitalFile(req, res) {
+    const caller = await requireAdminCaller(req, res);
+    if (!caller)
+        return;
+    try {
+        const rawFileName = String(req.query?.fileName || req.headers['x-file-name'] || '').trim();
+        const rawUploadId = String(req.query?.uploadId || req.headers['x-upload-id'] || '').trim();
+        const declaredContentType = String(req.headers['x-file-content-type'] || req.headers['content-type'] || '').trim();
+        if (!rawFileName || rawFileName.length > 180 || /[\u0000-\u001f\u007f/\\]/.test(rawFileName)) {
+            return res.status(400).json({ success: false, error: 'A valid file name is required.' });
+        }
+        const cleanExt = getDigitalFileExtension(rawFileName);
+        if (!isAllowedDigitalExtension(cleanExt)) {
+            return res.status(400).json({ success: false, error: getDigitalExtensionError(cleanExt) });
+        }
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > MAX_DIGITAL_FILE_SIZE) {
+            return res.status(413).json({
+                success: false,
+                error: `File exceeds the ${Math.round(MAX_DIGITAL_FILE_SIZE / (1024 * 1024))} MB limit.`,
+            });
+        }
+        const safeUploadId = rawUploadId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
+        const objectName = `digital-products/${safeUploadId}.${cleanExt}`;
+        const resolvedMime = getCanonicalDigitalMime(cleanExt, declaredContentType);
+        const downloadToken = crypto.randomUUID();
+        const bucketName = (process.env.FIREBASE_STORAGE_BUCKET || 'india-cyber-cafe-free').trim() || 'india-cyber-cafe-free';
+        let bytesReceived = 0;
+        let inspectedHeader = false;
+        let headSample = Buffer.alloc(0);
+        const guardTransform = new Transform({
+            transform(chunk, _encoding, callback) {
+                const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+                bytesReceived += buf.length;
+                if (bytesReceived > MAX_DIGITAL_FILE_SIZE) {
+                    return callback(new Error(`File exceeds the ${Math.round(MAX_DIGITAL_FILE_SIZE / (1024 * 1024))} MB limit.`));
+                }
+                if (!inspectedHeader) {
+                    headSample = Buffer.concat([headSample, buf.subarray(0, Math.max(0, 64 - headSample.length))]);
+                    if (headSample.length >= 16) {
+                        inspectedHeader = true;
+                        const headText = headSample.toString('utf8').trimStart().toLowerCase();
+                        if (headText.startsWith('<!doctype html') ||
+                            headText.startsWith('<html') ||
+                            headText.startsWith('<svg') ||
+                            headText.startsWith('<script')) {
+                            return callback(new Error('Active web markup files (HTML/SVG/Script) are not allowed in digital products.'));
+                        }
+                    }
+                }
+                callback(null, buf);
+            },
+            flush(callback) {
+                if (!inspectedHeader && headSample.length > 0) {
+                    const headText = headSample.toString('utf8').trimStart().toLowerCase();
+                    if (headText.startsWith('<!doctype html') ||
+                        headText.startsWith('<html') ||
+                        headText.startsWith('<svg') ||
+                        headText.startsWith('<script')) {
+                        return callback(new Error('Active web markup files (HTML/SVG/Script) are not allowed in digital products.'));
+                    }
+                }
+                if (bytesReceived <= 0) {
+                    return callback(new Error('Uploaded file is empty.'));
+                }
+                callback();
+            },
+        });
+        if (isTestMode()) {
+            const { Writable } = await import('stream');
+            const sink = new Writable({
+                write(_chunk, _enc, cb) {
+                    cb();
+                },
+            });
+            await pipeline(req, guardTransform, sink);
+            const url = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(objectName)}?alt=media&token=${encodeURIComponent(downloadToken)}`;
+            return res.json({
+                success: true,
+                url,
+                fileName: rawFileName,
+                contentType: resolvedMime,
+                size: bytesReceived,
+            });
+        }
+        if (!ensureFirebaseAdminInitialized()) {
+            return res.status(503).json({ success: false, error: 'Firebase Admin storage is not configured on the server.' });
+        }
+        const bucket = getStorage().bucket(bucketName);
+        const fileRef = bucket.file(objectName);
+        const writeStream = fileRef.createWriteStream({
+            resumable: false,
+            metadata: {
+                contentType: resolvedMime,
+                metadata: {
+                    firebaseStorageDownloadTokens: downloadToken,
+                    uploadedBy: caller.uid,
+                    originalFileName: rawFileName,
+                },
+            },
+        });
+        try {
+            await pipeline(req, guardTransform, writeStream);
+        }
+        catch (streamErr) {
+            try {
+                await fileRef.delete({ ignoreNotFound: true });
+            }
+            catch { }
+            throw streamErr;
+        }
+        const url = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(objectName)}?alt=media&token=${encodeURIComponent(downloadToken)}`;
+        return res.json({
+            success: true,
+            url,
+            fileName: rawFileName,
+            contentType: resolvedMime,
+            size: bytesReceived,
+        });
+    }
+    catch (error) {
+        const message = String(error?.message || 'Unable to upload digital file.');
+        console.error('Admin digital upload error:', message);
+        if (/exceeds the/i.test(message)) {
+            return res.status(413).json({ success: false, error: message });
+        }
+        if (/not allowed|empty|valid file/i.test(message)) {
+            return res.status(400).json({ success: false, error: message });
+        }
+        return res.status(500).json({ success: false, error: message });
+    }
+}
+export async function normalizeDigitalResources(value) {
+    if (!Array.isArray(value)) {
+        return { ok: false, error: 'Download resources must be a list.' };
+    }
+    if (value.length > 50) {
+        return { ok: false, error: 'A maximum of 50 digital download resources is allowed per product.' };
+    }
     const resources = [];
     const resourceIds = new Set();
-    for (const resource of value) {
-        if (!resource || typeof resource !== 'object')
-            return null;
-        const id = String(resource.id || '').trim();
-        const fileName = String(resource.fileName || '').trim();
+    for (let i = 0; i < value.length; i++) {
+        const resource = value[i];
+        const idxLabel = `Resource #${i + 1}`;
+        if (!resource || typeof resource !== 'object') {
+            return { ok: false, error: `${idxLabel}: Invalid resource entry.` };
+        }
+        const id = String(resource.id || '').trim() || crypto.randomUUID();
+        let fileName = String(resource.fileName || '').trim();
         const label = String(resource.label || '').trim();
         const rawUrl = String(resource.url || '').trim();
         let url;
@@ -897,46 +1272,71 @@ async function normalizeDigitalResources(value) {
             url = new URL(rawUrl);
         }
         catch {
-            return null;
+            return { ok: false, error: `${idxLabel}: Enter a valid HTTPS download URL.` };
         }
-        if (!id || id.length > 128 || resourceIds.has(id) || !fileName || fileName.length > 180 || /[\u0000-\u001f\u007f/\\]/.test(fileName) || !label || label.length > 80 || url.protocol !== 'https:')
-            return null;
-        if (url.username || url.password || (url.port && url.port !== '443'))
-            return null;
-        const cleanExt = (fileName.split('.').pop() || '').toLowerCase().trim();
-        if (!['pdf', 'zip', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(cleanExt))
-            return null;
-        if (!isTestMode() && url.hostname === 'firebasestorage.googleapis.com') {
-            if (url.searchParams.get('alt') !== 'media' || !url.searchParams.get('token'))
-                return null;
-            const storagePath = url.pathname.match(/^\/v0\/b\/india-cyber-cafe-free\/o\/(.+)$/);
-            if (!storagePath)
-                return null;
-            let objectName;
+        if (id.length > 128 || resourceIds.has(id)) {
+            return { ok: false, error: `${idxLabel}: Duplicate or invalid resource ID.` };
+        }
+        if (!fileName || fileName.length > 180 || /[\u0000-\u001f\u007f/\\]/.test(fileName)) {
+            return { ok: false, error: `${idxLabel}: File name is required and cannot contain slashes.` };
+        }
+        if (!label || label.length > 160) {
+            return { ok: false, error: `${idxLabel}: Button label must be between 1 and 160 characters.` };
+        }
+        if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) {
+            return { ok: false, error: `${idxLabel}: Download URL must use HTTPS without credentials or custom ports.` };
+        }
+        const isFirebaseStorageHost = url.hostname === 'firebasestorage.googleapis.com';
+        let verifiedFirebaseObject = null;
+        if (!isTestMode() && isFirebaseStorageHost) {
+            verifiedFirebaseObject = extractVerifiedFirebaseDigitalObject(url);
+            if (!verifiedFirebaseObject) {
+                return {
+                    ok: false,
+                    error: `${idxLabel}: Firebase Storage files must be uploaded via "Upload file" into digital product storage.`,
+                };
+            }
+        }
+        let cleanExt = getDigitalFileExtension(fileName);
+        if (!cleanExt) {
+            const inferredExt = verifiedFirebaseObject?.objectExt || inferAllowedExtensionFromUrl(url);
+            if (inferredExt) {
+                fileName = `${fileName.replace(/\.+$/, '')}.${inferredExt}`.slice(0, 180);
+                cleanExt = inferredExt;
+            }
+        }
+        if (!isAllowedDigitalExtension(cleanExt)) {
+            return {
+                ok: false,
+                error: `${idxLabel}: ${getDigitalExtensionError(cleanExt)}`,
+            };
+        }
+        if (verifiedFirebaseObject && verifiedFirebaseObject.objectExt !== cleanExt) {
+            return {
+                ok: false,
+                error: `${idxLabel}: File name extension (.${cleanExt}) must match the uploaded file (.${verifiedFirebaseObject.objectExt}).`,
+            };
+        }
+        if (!isTestMode()) {
             try {
-                objectName = decodeURIComponent(storagePath[1]);
-            }
-            catch {
-                return null;
-            }
-            const objectFileName = objectName.slice('digital-products/'.length);
-            if (!objectName.startsWith('digital-products/') || !objectFileName || objectFileName.includes('/') || objectFileName.includes('\\'))
-                return null;
-            const objectExt = (objectFileName.split('.').pop() || '').toLowerCase();
-            if (objectExt !== cleanExt)
-                return null;
-        }
-        try {
-            if (!isTestMode())
                 await validateSafeDownloadUrl(url.toString());
-        }
-        catch {
-            return null;
+            }
+            catch (err) {
+                // Shared hosting DNS resolvers occasionally fail/time out on getaddrinfo for firebasestorage.googleapis.com.
+                // Only allow bypassing transient DNS resolution failures when the URL is already pinned to our Firebase Storage bucket.
+                const isTransientDnsFailure = err?.message === 'Could not resolve download source host.';
+                if (!(verifiedFirebaseObject && isTransientDnsFailure)) {
+                    return {
+                        ok: false,
+                        error: `${idxLabel}: ${err?.message || 'Download URL is not allowed.'}`,
+                    };
+                }
+            }
         }
         resourceIds.add(id);
         resources.push({ id, fileName, label, url: url.toString() });
     }
-    return resources;
+    return { ok: true, resources };
 }
 export async function handleAdminGetDigitalProductResources(req, res) {
     const caller = await requireAdminCaller(req, res);
@@ -963,10 +1363,18 @@ export async function handleAdminSaveDigitalProductResources(req, res) {
     if (!caller)
         return;
     const productId = String(req.params.productId || '');
-    const resources = await normalizeDigitalResources(req.body?.resources);
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(productId) || !resources) {
-        return res.status(400).json({ success: false, error: 'Invalid digital download configuration.' });
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(productId)) {
+        return res.status(400).json({ success: false, error: 'Invalid product ID.' });
     }
+    const normalized = await normalizeDigitalResources(req.body?.resources);
+    if (normalized.ok === false) {
+        console.warn('[storeOrderService] Digital resource validation failed:', {
+            productId,
+            error: normalized.error,
+        });
+        return res.status(400).json({ success: false, error: normalized.error });
+    }
+    const resources = normalized.resources;
     try {
         if (isTestMode())
             localDigitalProductResources.set(productId, resources);
@@ -1348,13 +1756,13 @@ async function updateOrderInDatabase(orderId, updates, knownPath) {
     }
     catch { }
 }
-// Validate delivery address and recalculate server-authoritative order amounts
-async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
+// Validate delivery/contact details and recalculate server-authoritative order amounts
+export async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
     if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 10) {
         return { valid: false, status: 400, error: 'Order must contain between 1 and 10 items.' };
     }
     if (!rawAddress || typeof rawAddress !== 'object') {
-        return { valid: false, status: 400, error: 'Complete delivery address is required.' };
+        return { valid: false, status: 400, error: 'Customer contact details are required.' };
     }
     const name = cleanText(rawAddress.name, 100);
     const email = cleanText(rawAddress.email, 160).toLowerCase();
@@ -1372,20 +1780,13 @@ async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
     if (!/^[6-9]\d{9}$/.test(phone) && !/^\d{10}$/.test(phone)) {
         return { valid: false, status: 400, error: 'Valid 10-digit mobile number is required.' };
     }
-    if (!addressLine1 || addressLine1.length < 4)
-        return { valid: false, status: 400, error: 'Complete street address is required.' };
-    if (!city)
-        return { valid: false, status: 400, error: 'City is required.' };
-    if (!state)
-        return { valid: false, status: 400, error: 'State is required.' };
-    if (!/^\d{6}$/.test(pincode))
-        return { valid: false, status: 400, error: 'Valid 6-digit pincode is required.' };
     const catalog = await loadProductCatalog();
     if (catalog.length === 0) {
         return { valid: false, status: 503, error: 'Product catalog is temporarily unavailable. Please retry.' };
     }
     let calculatedSubtotal = 0;
     let calculatedDelivery = 0;
+    let hasPhysicalItem = false;
     const verifiedItems = [];
     for (const item of rawItems) {
         if (!item || typeof item.productId !== 'string') {
@@ -1399,6 +1800,9 @@ async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
             return { valid: false, status: 400, error: `${product.name} is currently out of stock.` };
         }
         const productType = product.productType === 'virtual' ? 'virtual' : 'physical';
+        if (productType === 'physical') {
+            hasPhysicalItem = true;
+        }
         if (productType === 'virtual' && intendedMethod === 'cod') {
             return { valid: false, status: 400, error: `${product.name} requires online payment.` };
         }
@@ -1458,6 +1862,16 @@ async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
             specialInstructions: cleanText(item.specialInstructions, 500) || undefined
         }));
     }
+    if (hasPhysicalItem) {
+        if (!addressLine1 || addressLine1.length < 4)
+            return { valid: false, status: 400, error: 'Complete street address is required.' };
+        if (!city)
+            return { valid: false, status: 400, error: 'City is required.' };
+        if (!state)
+            return { valid: false, status: 400, error: 'State is required.' };
+        if (!/^\d{6}$/.test(pincode))
+            return { valid: false, status: 400, error: 'Valid 6-digit pincode is required.' };
+    }
     const calculatedTotal = calculatedSubtotal + calculatedDelivery;
     return {
         valid: true,
@@ -1466,11 +1880,11 @@ async function validateAndComputeOrder(rawItems, rawAddress, intendedMethod) {
             name,
             email,
             phone,
-            addressLine1,
-            addressLine2,
-            city,
-            state,
-            pincode,
+            addressLine1: hasPhysicalItem ? addressLine1 : '',
+            addressLine2: hasPhysicalItem ? addressLine2 : '',
+            city: hasPhysicalItem ? city : '',
+            state: hasPhysicalItem ? state : '',
+            pincode: hasPhysicalItem ? pincode : '',
             country
         },
         subtotal: calculatedSubtotal,
@@ -1635,6 +2049,13 @@ export async function handleCreatePaymentOrder(req, res) {
         const validation = await validateAndComputeOrder(items, deliveryAddress, 'online');
         if (validation.valid === false)
             return res.status(validation.status).json({ success: false, error: validation.error });
+        const hasVirtualProduct = validation.verifiedItems.some((item) => item.productType === 'virtual');
+        if (hasVirtualProduct && isGuest) {
+            return res.status(401).json({
+                success: false,
+                error: 'Please sign in to your account to purchase virtual/digital products.',
+            });
+        }
         const amountInPaise = Math.round(validation.total * 100);
         if (!Number.isInteger(amountInPaise) || amountInPaise < 100 || amountInPaise > 10000000) {
             return res.status(400).json({ success: false, error: 'Order amount is outside allowed online payment bounds.' });
@@ -2033,12 +2454,30 @@ export async function handleRazorpayWebhook(req, res) {
             }
             else if (applicationWebhookHandler) {
                 await applicationWebhookHandler({
+                    event,
                     razorpayOrderId: rzpOrderId,
                     razorpayPaymentId: paymentId,
                     amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+                    currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
                     notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
                 }).catch((err) => {
                     console.warn('Application webhook reconciliation notice:', err?.message || err);
+                });
+            }
+        }
+        if (event === 'payment.failed' && rzpOrderId) {
+            const matched = await findOrderByRazorpayOrderId(rzpOrderId);
+            if (!matched && applicationWebhookHandler) {
+                await applicationWebhookHandler({
+                    event: 'payment.failed',
+                    razorpayOrderId: rzpOrderId,
+                    razorpayPaymentId: paymentId,
+                    amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+                    currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
+                    errorDescription: payment?.error_description || payment?.error_reason || 'Payment failed',
+                    notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
+                }).catch((err) => {
+                    console.warn('Application failed-payment webhook notice:', err?.message || err);
                 });
             }
         }
@@ -2060,6 +2499,18 @@ export async function handleRazorpayWebhook(req, res) {
                     await revokeDigitalDownloads(order.id);
                     await updateOrderInDatabase(order.id, { digitalDeliveryStatus: 'revoked' }, rtdbPath);
                 }
+            }
+            else if (!matched && applicationWebhookHandler) {
+                await applicationWebhookHandler({
+                    event: 'payment.refunded',
+                    razorpayOrderId: rzpOrderId,
+                    razorpayPaymentId: paymentId,
+                    amountPaise: typeof payment?.amount === 'number' ? payment.amount : undefined,
+                    currency: typeof payment?.currency === 'string' ? payment.currency : undefined,
+                    notes: payment?.notes || req.body?.payload?.order?.entity?.notes,
+                }).catch((err) => {
+                    console.warn('Application refund webhook notice:', err?.message || err);
+                });
             }
         }
         if (eventId) {
@@ -2236,14 +2687,12 @@ export async function handleGuestTrackOrder(req, res) {
         }
         const order = record.order;
         let isAuthorized = false;
-        let isAuthorizedByGuestToken = false;
         if (cleanToken && order.guestTokenHash) {
             const computedHash = crypto.createHash('sha256').update(cleanToken).digest('hex');
             const a = Buffer.from(computedHash, 'utf8');
             const b = Buffer.from(String(order.guestTokenHash), 'utf8');
             if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
                 isAuthorized = true;
-                isAuthorizedByGuestToken = true;
             }
         }
         if (!isAuthorized && cleanEmail) {
@@ -2265,7 +2714,7 @@ export async function handleGuestTrackOrder(req, res) {
             success: true,
             order: sanitizeOrderForClient({
                 ...order,
-                digitalDownloads: order.paymentStatus === 'completed' && isAuthorizedByGuestToken ? await ensureDigitalDownloads(order) : [],
+                digitalDownloads: [],
             }, { includeOwnerUid: false })
         });
     }
@@ -2880,12 +3329,22 @@ export async function validateSafeDownloadUrl(rawUrl) {
     if (net.isIP(hostname) && isPrivateOrReservedIp(hostname))
         throw new Error('Private IP download hosts are not allowed.');
     if (!net.isIP(hostname)) {
-        let addresses;
+        let addresses = [];
         try {
             addresses = await dns.lookup(hostname, { all: true, verbatim: true });
         }
         catch {
-            throw new Error('Could not resolve download source host.');
+            // Fallback to direct DNS record resolution when system getaddrinfo fails on shared hosting
+            const [v4, v6] = await Promise.allSettled([dns.resolve4(hostname), dns.resolve6(hostname)]);
+            if (v4.status === 'fulfilled') {
+                addresses.push(...v4.value.map(address => ({ address })));
+            }
+            if (v6.status === 'fulfilled') {
+                addresses.push(...v6.value.map(address => ({ address })));
+            }
+            if (!addresses.length) {
+                throw new Error('Could not resolve download source host.');
+            }
         }
         if (!addresses.length || addresses.some(({ address }) => isPrivateOrReservedIp(address))) {
             throw new Error('Download source resolved to a private or reserved address.');
@@ -2893,13 +3352,30 @@ export async function validateSafeDownloadUrl(rawUrl) {
     }
     return url;
 }
+async function resolveValidatedDownloadUrl(rawUrl) {
+    try {
+        return await validateSafeDownloadUrl(rawUrl);
+    }
+    catch (err) {
+        if (err?.message === 'Could not resolve download source host.') {
+            try {
+                const parsed = new URL(rawUrl);
+                if (extractVerifiedFirebaseDigitalObject(parsed)) {
+                    return parsed;
+                }
+            }
+            catch { }
+        }
+        throw err;
+    }
+}
 export async function fetchSafeDownloadResponse(sourceUrl) {
-    let current = await validateSafeDownloadUrl(sourceUrl);
+    let current = await resolveValidatedDownloadUrl(sourceUrl);
     for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
         const response = await fetch(current, {
             redirect: 'manual',
             headers: { 'User-Agent': 'ICC-Digital-Download/1.0', 'Accept': '*/*' },
-            signal: AbortSignal.timeout(120000),
+            signal: AbortSignal.timeout(300000),
         });
         if (response.status >= 300 && response.status < 400) {
             if (redirectCount === 3)
@@ -2907,7 +3383,7 @@ export async function fetchSafeDownloadResponse(sourceUrl) {
             const location = response.headers.get('location');
             if (!location)
                 throw new Error('Download source redirect has no location.');
-            current = await validateSafeDownloadUrl(new URL(location, current).toString());
+            current = await resolveValidatedDownloadUrl(new URL(location, current).toString());
             continue;
         }
         if (!response.ok)
