@@ -776,14 +776,8 @@ export function Apply({
               />
             );
           })()}
-          <div className="flex items-center justify-between gap-3">
-            <button 
-              onClick={() => navigate(`/services/${service.id}`)}
-              className="flex items-center gap-1 sm:gap-2 text-navy font-bold hover:text-primary transition text-xs sm:text-sm md:text-base"
-            >
-              <IconRenderer name="arrow-left" className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 shrink-0" />
-              <span>Back</span>
-            </button>
+          {/* Back navigation lives in the global app header (smart back -> service details). */}
+          <div className="flex items-center justify-end gap-3">
 
             <ShareButton
               data={selectedSubService ? getSubServiceShareData(service, selectedSubService) : getServiceShareData(service)}

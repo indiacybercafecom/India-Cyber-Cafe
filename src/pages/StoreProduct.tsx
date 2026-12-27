@@ -184,14 +184,8 @@ export function StoreProduct({ products, reviews: externalReviews, user, authLoa
       />
 
       {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          onClick={() => navigate('/store')}
-          className="flex items-center gap-2 text-navy font-semibold hover:gap-3 transition"
-        >
-          <IconRenderer name="arrow-left" className="w-4 h-4" />
-          Back to Store
-        </button>
+      {/* Back navigation lives in the global app header. */}
+      <div className="flex items-center justify-end gap-3">
 
         <ShareButton
           data={getProductShareData(product)}

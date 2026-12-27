@@ -10,7 +10,10 @@ import { useUsers } from './hooks/useUsers';
 import { useGateways } from './hooks/useGateways';
 import { useProductReviews } from './hooks/useProductReviews';
 import { useDocuments } from './hooks/useDocuments';
-import { Navbar } from './components/Navbar';
+import { Navbar, APP_HEADER_OFFSET_CLASS } from './components/Navbar';
+import { useSmartBack } from './hooks/useSmartBack';
+import { recordVisit } from './utils/appNavigation';
+import { resolvePageTitle } from './utils/pageTitle';
 import { Sidebar } from './components/Sidebar';
 import { AuthModal } from './components/AuthModal';
 import { ToastContainer } from './components/Toast';
@@ -94,6 +97,20 @@ function AppContent() {
     (isAdminRoute && userIsAdmin) || isDocumentDetailRoute,
     isAdminRoute && userIsAdmin
   );
+
+  // App-style header: centered page title + intelligent Back navigation.
+  const handleHeaderBack = useSmartBack();
+  const isHomeRoute = location.pathname === '/';
+  const headerTitle = resolvePageTitle(location.pathname, {
+    services,
+    products,
+    productCategories,
+    documents,
+    documentCategories,
+  });
+  useEffect(() => {
+    recordVisit(location.pathname, location.search);
+  }, [location.pathname, location.search, location.key]);
 
   // User-specific data (loaded only when user is authenticated)
   const userApplications = useApplications(
@@ -450,6 +467,9 @@ function AppContent() {
         }
         onMenuClick={() => setIsSidebarOpen(true)}
         onLogoClick={() => navigate('/')}
+        variant={isHomeRoute ? 'home' : 'page'}
+        title={headerTitle}
+        onBackClick={handleHeaderBack}
       />
 
       <Sidebar
@@ -465,7 +485,7 @@ function AppContent() {
         onClose={() => setIsAuthModalOpen(false)}
       />
 
-      <main className={`pt-24 sm:pt-28 pb-20 px-4 sm:px-6 lg:px-8 w-full mx-auto ${/^\/(admin|operator)/.test(location.pathname) ? 'max-w-[1600px]' : 'max-w-[1200px]'}`}>
+      <main className={`${APP_HEADER_OFFSET_CLASS} pb-20 px-4 sm:px-6 lg:px-8 w-full mx-auto ${/^\/(admin|operator)/.test(location.pathname) ? 'max-w-[1600px]' : 'max-w-[1200px]'}`}>
         <ErrorBoundary>
           <Suspense fallback={<PageSkeleton />}>
             <Routes>

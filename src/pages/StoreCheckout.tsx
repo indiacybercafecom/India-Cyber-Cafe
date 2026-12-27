@@ -1010,15 +1010,8 @@ export function StoreCheckout({
       />
 
       {/* Header */}
+      {/* Back navigation lives in the global app header (smart back -> product page). */}
       <div>
-        <button
-          type="button"
-          onClick={() => navigate(`/store/${categoryId}/${productId}`)}
-          className="flex items-center gap-2 text-navy font-semibold hover:gap-3 transition mb-4"
-        >
-          <IconRenderer name="arrow-left" className="w-4 h-4" />
-          Back
-        </button>
         <h1 className="text-3xl sm:text-4xl font-bold text-navy">Checkout</h1>
       </div>
 
