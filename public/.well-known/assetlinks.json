@@ -1,10 +1,14 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.indiacybercafe.app",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": [
+        "10:3A:32:6F:D2:C5:34:5B:CA:40:31:81:05:EE:00:C0:81:29:C4:1C:64:BA:7E:7B:8D:88:0F:D0:C1:08:37:AF"
+      ]
     }
   }
 ]
