@@ -49,52 +49,96 @@ function log(event: string, fields: Record<string, unknown> = {}) {
   console.info(`[appAuthBridge] ${event}`, fields);
 }
 
+const STEP_TIMEOUT_MS = 15000;
+
+function stage(name: string, fields: Record<string, unknown> = {}) {
+  console.info('[appAuthBridge] stage', name, fields);
+}
+
+class StepTimeoutError extends Error {
+  constructor(public label: string) { super(label); }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const timer = new Promise<never>((_, reject) => {
+    t = setTimeout(() => reject(new StepTimeoutError(label)), ms);
+  });
+  return Promise.race([p, timer]).finally(() => { if (t) clearTimeout(t); }) as Promise<T>;
+}
+
 function report(result: AuthResult) {
   try { window.AndroidAuthBridge?.onAuthResult?.(JSON.stringify(result)); } catch { /* bridge optional */ }
   try { window.dispatchEvent(new CustomEvent('icc-app-auth-result', { detail: result })); } catch { /* ignore */ }
+  stage('reported', { ok: result.ok, error: result.error, source: result.source });
   return result;
 }
 
+/**
+ * Signs in with the custom token and reports. Reports exactly once on every path.
+ * Profile creation runs in the background AFTER reporting (useAuth's
+ * onAuthStateChanged already loads the profile), so it can never delay the app.
+ */
 async function completeWithToken(token: string, source: string): Promise<AuthResult> {
   if (!token || typeof token !== 'string' || token.split('.').length !== 3) {
     log('rejected', { source, reason: 'malformed_token' });
     return report({ ok: false, error: 'malformed_token', source });
   }
+  let cred;
   try {
-    const cred = await signInWithCustomToken(auth, token);
-    try { await ensureUserProfile(cred.user, 'google'); } catch (e) { log('profile_ensure_skipped', { source }); }
-    log('signed_in', { source, uid: cred.user.uid.slice(0, 6) + '…' });
-    return report({ ok: true, uid: cred.user.uid, email: cred.user.email, source });
+    cred = await withTimeout(signInWithCustomToken(auth, token), STEP_TIMEOUT_MS, 'signin_timeout');
   } catch (err: any) {
+    if (err instanceof StepTimeoutError) {
+      log('sign_in_timeout', { source });
+      return report({ ok: false, error: 'signin_timeout', source });
+    }
     log('sign_in_failed', { source, code: err?.code || 'unknown' });
     return report({ ok: false, error: err?.code || 'sign_in_failed', source });
   }
+  stage('signin_ok', { source, uid: cred.user.uid.slice(0, 6) + '…' });
+  const result = report({ ok: true, uid: cred.user.uid, email: cred.user.email, source });
+  // Fire-and-forget: never awaited, never reports.
+  void ensureUserProfile(cred.user, 'google').catch(() => log('profile_ensure_skipped', { source }));
+  return result;
 }
 
 async function redeem(code: string, source: string): Promise<AuthResult> {
   const clean = String(code || '').trim();
+  stage('code_received', { source, len: clean.length });
   if (!CODE_PATTERN.test(clean)) {
     log('rejected', { source, reason: 'bad_code_format', len: clean.length });
     return report({ ok: false, error: 'invalid_code', source });
   }
+  const controller = new AbortController();
+  const abortTimer = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
+  let resp: Response;
+  let data: any;
   try {
-    const resp = await fetch('/api/auth/redeem-exchange-code', {
+    resp = await fetch('/api/auth/redeem-exchange-code', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: clean }),
       credentials: 'omit',
       cache: 'no-store',
+      signal: controller.signal,
     });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data?.customToken) {
-      log('redeem_failed', { source, status: resp.status, error: data?.error || 'unknown' });
-      return report({ ok: false, error: data?.error || `http_${resp.status}`, source });
-    }
-    return await completeWithToken(String(data.customToken), source);
+    data = await resp.json().catch(() => ({}));
   } catch (err: any) {
+    if (controller.signal.aborted || err?.name === 'AbortError') {
+      log('redeem_timeout', { source });
+      return report({ ok: false, error: 'network_timeout', source });
+    }
     log('redeem_network_error', { source, message: err?.message || 'network' });
     return report({ ok: false, error: 'network_error', source });
+  } finally {
+    clearTimeout(abortTimer);
   }
+  if (!resp.ok || !data?.customToken) {
+    log('redeem_failed', { source, status: resp.status, error: data?.error || 'unknown' });
+    return report({ ok: false, error: data?.error || `http_${resp.status}`, source });
+  }
+  stage('redeem_ok', { source });
+  return completeWithToken(String(data.customToken), source);
 }
 
 function serialize(task: () => Promise<AuthResult>): Promise<AuthResult> {
