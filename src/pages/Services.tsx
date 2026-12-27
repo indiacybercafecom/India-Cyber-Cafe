@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Service } from '../types';
 import { IconRenderer } from '../components/Icons';
 import { secureUrl } from '../utils/secureUrl';
@@ -13,7 +13,16 @@ interface ServicesProps {
 
 export function Services({ services }: ServicesProps) {
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
+  // Search is mirrored to ?q= so Back (header or browser) returns to the same filtered list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchTerm, setSearchTermState] = useState(() => searchParams.get('q') || '');
+  const setSearchTerm = (value: string) => {
+    setSearchTermState(value);
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  };
 
   const filteredServices = services.filter(s => 
     (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
