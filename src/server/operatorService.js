@@ -1,3 +1,4 @@
+import { isCatalogItemHidden } from './visibility.js';
 import 'dotenv/config';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
@@ -444,6 +445,10 @@ function recordAppIdempotency(key, result) {
     appIdempotencyCache.set(key, { timestamp: Date.now(), result });
 }
 let serviceCatalogCache = { expiresAt: 0, services: [] };
+/** Drops the cached service catalog so visibility/price changes apply immediately. */
+export function invalidateServiceCatalogCache() {
+    serviceCatalogCache = { expiresAt: 0, services: [] };
+}
 async function loadServiceCatalog() {
     if (isTestMode()) {
         const testServices = readTestStore().services;
@@ -3979,6 +3984,9 @@ async function buildAndValidateApplicationDraft(params) {
     let authoritativeCharge = Math.max(0, Number(body?.charge) || 0);
     let allowedMethods = ['razorpay', 'cash', 'pay_after_work', 'free'];
     let activeFields = [];
+    if (service && isCatalogItemHidden(service)) {
+        throw Object.assign(new Error('This service is currently unavailable.'), { statusCode: 400, code: 'SERVICE_UNAVAILABLE', stage: 'validate_service' });
+    }
     if (service) {
         authoritativeName = cleanText(service.name, 160) || authoritativeName;
         if (Array.isArray(service.subservices) && service.subservices.length > 0) {
@@ -3992,6 +4000,9 @@ async function buildAndValidateApplicationDraft(params) {
                 service.subservices.find((ss) => normalizeServiceSlug(String(ss?.name || '')) === slugSub);
             if (!sub) {
                 throw Object.assign(new Error('Selected service variant could not be found.'), { statusCode: 400, code: 'INVALID_SUBSERVICE', stage: 'validate_service' });
+            }
+            if (isCatalogItemHidden(sub)) {
+                throw Object.assign(new Error('Selected service variant is currently unavailable.'), { statusCode: 400, code: 'SUBSERVICE_UNAVAILABLE', stage: 'validate_service' });
             }
             authoritativeCharge = Math.max(0, Number(sub.charge) || 0);
             if (Array.isArray(sub.paymentMethods) && sub.paymentMethods.length > 0) {

@@ -34,6 +34,13 @@ function writeJsonAtomically(filePath, data, validate) {
   }
 }
 
+// Visibility: `hidden: true` (or `visible: false`) on a service, subservice or product
+// keeps it out of the public JSON snapshots. Missing field = visible.
+function isCatalogItemHidden(item) {
+  if (!item || typeof item !== 'object') return false;
+  return item.hidden === true || item.hidden === 'true' || item.visible === false;
+}
+
 function firebaseObjectToArray(value) {
   if (!value) return [];
   if (Array.isArray(value)) return value;
@@ -52,14 +59,14 @@ async function fetchFirebaseCollection(collection, firebaseToken) {
 
 async function syncServices() {
   const services = await fetchFirebaseCollection('services');
-  const validated = services.map(service => ({
+  const validated = services.filter(service => service && !isCatalogItemHidden(service)).map(service => ({
     id: service.id || '',
     name: service.name || '',
     icon: service.icon || '',
     iconType: service.iconType || 'class',
     description: service.description || '',
     fields: service.fields || [],
-    subservices: firebaseObjectToArray(service.subservices),
+    subservices: firebaseObjectToArray(service.subservices).filter(sub => sub && !isCatalogItemHidden(sub)),
     css: service.css,
   }));
   const output = { version: 1, generatedAt: new Date().toISOString(), services: validated };
@@ -72,7 +79,7 @@ async function syncServices() {
 
 async function syncProducts() {
   const products = await fetchFirebaseCollection('products');
-  const validated = products.map(product => ({
+  const validated = products.filter(product => product && !isCatalogItemHidden(product)).map(product => ({
     id: product.id || '',
     name: product.name || '',
     permalink: product.permalink || '',

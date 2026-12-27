@@ -52,7 +52,8 @@ import {
   handleAdminResendDigitalEmail,
   handleSubmitStoreReview,
   registerApplicationWebhookReconciler,
-  getStoreServiceHealth
+  getStoreServiceHealth,
+  invalidateProductCatalogCache
 } from "./src/server/storeOrderService.js";
 import {
   verifyCallerWithRole,
@@ -88,7 +89,8 @@ import {
   handleGetQueueStats,
   handleListDlqJobs,
   handleReplayDlqJob,
-  handleInternalWorkerProcess
+  handleInternalWorkerProcess,
+  invalidateServiceCatalogCache
 } from "./src/server/operatorService.js";
 import {
   enqueueOutboxNotification,
@@ -1277,6 +1279,8 @@ async function startServer() {
     try {
       console.log("[DATA SYNC] Manual sync triggered from API");
       const result = await syncAllPublicJson();
+      invalidateServiceCatalogCache();
+      invalidateProductCatalogCache();
       
       if (result.success) {
         invalidatePublicDataCache();
@@ -1320,6 +1324,9 @@ async function startServer() {
         ? authHeader.slice('Bearer '.length)
         : undefined;
       const result = await syncDataType(type as 'services' | 'products' | 'categories' | 'documents' | 'documentCategories', firebaseToken);
+      // Catalog edits (incl. visibility toggles) must apply to checkout/apply immediately.
+      if (type === 'services') invalidateServiceCatalogCache();
+      if (type === 'products') invalidateProductCatalogCache();
       
       if (result.success) {
         invalidatePublicDataCache();

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { isCatalogItemHidden } from './visibility.js';
 
 /**
  * Server-side data synchronization module
@@ -129,14 +130,14 @@ async function syncServicesJson(): Promise<SyncResult> {
     const services = firebaseObjectToArray(data);
 
     // Validate structure
-    const validated = services.map((service: any) => ({
+    const validated = services.filter((service: any) => service && !isCatalogItemHidden(service)).map((service: any) => ({
       id: service.id || '',
       name: service.name || '',
       icon: service.icon || '',
       iconType: service.iconType || 'class',
       description: service.description || '',
       fields: service.fields || [],
-      subservices: firebaseObjectToArray(service.subservices),
+      subservices: firebaseObjectToArray(service.subservices).filter((sub: any) => sub && !isCatalogItemHidden(sub)),
       css: service.css,
     }));
 
@@ -192,7 +193,7 @@ async function syncProductsJson(): Promise<SyncResult> {
     const products = firebaseObjectToArray(data);
 
     // Validate structure
-    const validated = products.map((product: any) => ({
+    const validated = products.filter((product: any) => product && !isCatalogItemHidden(product)).map((product: any) => ({
       id: product.id || '',
       name: product.name || '',
       permalink: product.permalink || '',

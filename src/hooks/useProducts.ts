@@ -330,6 +330,23 @@ export function useProducts() {
     await triggerJsonSync();
   };
 
+  /** Optimistic visibility toggle for a product (RTDB: products/{id}/hidden). */
+  const setProductHidden = async (id: string, hidden: boolean) => {
+    const previous = products;
+    const optimistic = products.map((p) => (p.id === id ? { ...p, hidden } : p));
+    setProducts(optimistic);
+    cacheManager.set('products', optimistic);
+    try {
+      await update(ref(rtdb, `products/${id}`), { hidden });
+    } catch (err) {
+      setProducts(previous);
+      cacheManager.set('products', previous);
+      throw err;
+    }
+    syncManager.updateSync('products');
+    void triggerJsonSync().catch(() => {});
+  };
+
   return {
     products,
     loading,
@@ -338,6 +355,7 @@ export function useProducts() {
     addProduct,
     updateProduct,
     deleteProduct,
+    setProductHidden,
   };
 }
 

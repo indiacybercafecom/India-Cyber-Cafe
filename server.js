@@ -19,8 +19,8 @@ import { createAccountDeletionRouter, configureAccountDeletion, resumeStaleDelet
 import { createVisitorAnalyticsRouter, configureVisitorAnalytics, startVisitorAnalyticsRetentionJob } from "./src/server/visitorAnalyticsService.js";
 import { getApps } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
-import { handleCodOrder, handleCreatePaymentOrder, handleVerifyPayment, handleRecoverPayment, handleRazorpayWebhook, handleGetMyOrders, handleGuestTrackOrder, handleLinkGuestOrders, handleLookupEmail, handleUploadCustomImage, handleAdminUpdateOrderStatus, handleAdminOrderRefund, handleAdminAddOrderNote, handleAdminGetDigitalProductResources, handleAdminSaveDigitalProductResources, handleAdminDeleteDigitalProductResources, handleAdminUploadDigitalFile, handleCreateDigitalDownloadTicket, handleDigitalDownload, handleAdminRegenerateDigitalDownloads, handleAdminRevokeDigitalDownloads, handleAdminResendDigitalEmail, handleSubmitStoreReview, registerApplicationWebhookReconciler, getStoreServiceHealth } from "./src/server/storeOrderService.js";
-import { verifyCallerWithRole, requireAuthenticatedCaller, requireAdminMiddleware, getUsableAdminRtdb, handleGetOperatorApplication, handleOperatorUpdateApplication, handleOperatorUploadAttachment, handleUserReplyAttachmentUpload, handleUserReplyApplication, handleGetOperatorAttachment, handleVerifyApplicationPayment, handleGetApplicationPaymentStatus, handleCreateExistingApplicationPaymentOrder, handleAssignApplicationOperator, handleAdminUpdateApplicationPaymentStatus, handleCreateApplication, handleCreateApplicationPayment, handleConfirmApplicationPayment, handleRecoverApplicationPayment, handleUploadApplicationAttachment, handleGetApplicationAttachment, reconcilePendingApplicationFromWebhook, handleProfileUpdate, handleNotifyApplicationSubmitted, handleNotifyRegistration, handleNotifyProfileUpdated, handleNotifyReviewSubmitted, handleNotifyCallback, handleListNotificationEvents, handleRetryNotificationEvent, handleGetQueueStats, handleListDlqJobs, handleReplayDlqJob, handleInternalWorkerProcess } from "./src/server/operatorService.js";
+import { handleCodOrder, handleCreatePaymentOrder, handleVerifyPayment, handleRecoverPayment, handleRazorpayWebhook, handleGetMyOrders, handleGuestTrackOrder, handleLinkGuestOrders, handleLookupEmail, handleUploadCustomImage, handleAdminUpdateOrderStatus, handleAdminOrderRefund, handleAdminAddOrderNote, handleAdminGetDigitalProductResources, handleAdminSaveDigitalProductResources, handleAdminDeleteDigitalProductResources, handleAdminUploadDigitalFile, handleCreateDigitalDownloadTicket, handleDigitalDownload, handleAdminRegenerateDigitalDownloads, handleAdminRevokeDigitalDownloads, handleAdminResendDigitalEmail, handleSubmitStoreReview, registerApplicationWebhookReconciler, getStoreServiceHealth, invalidateProductCatalogCache } from "./src/server/storeOrderService.js";
+import { verifyCallerWithRole, requireAuthenticatedCaller, requireAdminMiddleware, getUsableAdminRtdb, handleGetOperatorApplication, handleOperatorUpdateApplication, handleOperatorUploadAttachment, handleUserReplyAttachmentUpload, handleUserReplyApplication, handleGetOperatorAttachment, handleVerifyApplicationPayment, handleGetApplicationPaymentStatus, handleCreateExistingApplicationPaymentOrder, handleAssignApplicationOperator, handleAdminUpdateApplicationPaymentStatus, handleCreateApplication, handleCreateApplicationPayment, handleConfirmApplicationPayment, handleRecoverApplicationPayment, handleUploadApplicationAttachment, handleGetApplicationAttachment, reconcilePendingApplicationFromWebhook, handleProfileUpdate, handleNotifyApplicationSubmitted, handleNotifyRegistration, handleNotifyProfileUpdated, handleNotifyReviewSubmitted, handleNotifyCallback, handleListNotificationEvents, handleRetryNotificationEvent, handleGetQueueStats, handleListDlqJobs, handleReplayDlqJob, handleInternalWorkerProcess, invalidateServiceCatalogCache } from "./src/server/operatorService.js";
 import { enqueueOutboxNotification, buildQueuedEmailDeliverySummary, getNotificationOutboxStats, recoverNotificationOutbox } from "./src/server/emailNotificationService.js";
 import { startAsyncWorkerLoop, shutdownAsyncWorkerLoop, getQueueStats } from "./src/server/asyncQueueService.js";
 const __serverFilename = fileURLToPath(import.meta.url);
@@ -1106,6 +1106,8 @@ async function startServer() {
         try {
             console.log("[DATA SYNC] Manual sync triggered from API");
             const result = await syncAllPublicJson();
+            invalidateServiceCatalogCache();
+            invalidateProductCatalogCache();
             if (result.success) {
                 invalidatePublicDataCache();
                 res.json({
@@ -1147,6 +1149,11 @@ async function startServer() {
                 ? authHeader.slice('Bearer '.length)
                 : undefined;
             const result = await syncDataType(type, firebaseToken);
+            // Catalog edits (incl. visibility toggles) must apply to checkout/apply immediately.
+            if (type === 'services')
+                invalidateServiceCatalogCache();
+            if (type === 'products')
+                invalidateProductCatalogCache();
             if (result.success) {
                 invalidatePublicDataCache();
                 res.json({

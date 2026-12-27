@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { filterVisibleServices, filterVisibleProducts } from './visibility.js';
 export function slugify(text) {
     if (!text)
         return '';
@@ -77,11 +78,13 @@ export function getPublicData(appRoot = resolveAppRoot()) {
     // 1. Services
     const servicesJson = readJsonFile(path.join(dataDir, 'services.json')) ||
         readJsonFile(path.join(distDataDir, 'services.json'));
-    const services = Array.isArray(servicesJson?.services) ? servicesJson.services : [];
+    // Hidden services/subservices never reach any public surface (SSR, SEO, sitemap, APIs).
+    const services = filterVisibleServices(Array.isArray(servicesJson?.services) ? servicesJson.services : []);
     // 2. Products
     const productsJson = readJsonFile(path.join(dataDir, 'products.json')) ||
         readJsonFile(path.join(distDataDir, 'products.json'));
-    const products = Array.isArray(productsJson?.products) ? productsJson.products : [];
+    // Hidden products never reach any public surface.
+    const products = filterVisibleProducts(Array.isArray(productsJson?.products) ? productsJson.products : []);
     // 3. Product Categories
     const prodCatJson = readJsonFile(path.join(dataDir, 'product-categories.json')) ||
         readJsonFile(path.join(distDataDir, 'product-categories.json'));

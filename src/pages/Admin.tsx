@@ -76,7 +76,30 @@ interface AdminProps {
   onDeleteProductReview?: (id: string) => Promise<void>;
   onUpdateProductReview?: (id: string, data: Partial<ProductReview>) => Promise<void>;
   currentUser?: UserProfile;
+  onSetServiceHidden?: (id: string, hidden: boolean) => Promise<void>;
+  onSetSubserviceHidden?: (serviceId: string, subKey: string, hidden: boolean) => Promise<void>;
+  onSetProductHidden?: (id: string, hidden: boolean) => Promise<void>;
 }
+
+/** Compact Visible/Hidden toggle used on admin service, subservice and product rows. */
+function VisibilityToggle({ hidden, onToggle, label, size = 'md' }: { hidden: boolean; onToggle: () => void; label: string; size?: 'sm' | 'md' }) {
+  const pad = size === 'sm' ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!hidden}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      title={hidden ? `${label} is hidden from the public site — click to show` : `${label} is visible — click to hide`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border font-semibold transition-colors duration-200 ${pad} ${hidden ? 'border-status-warning/30 bg-status-warning-bg text-status-warning hover:brightness-95' : 'border-status-success/30 bg-status-success-bg text-status-success hover:brightness-95'}`}
+    >
+      <IconRenderer name={hidden ? 'eye-off' : 'eye'} className={size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+      {hidden ? 'Hidden' : 'Visible'}
+    </button>
+  );
+}
+
+const isItemHidden = (item: any) => Boolean(item && (item.hidden === true || item.visible === false));
 
 export function Admin({ 
   applications, 
@@ -113,7 +136,10 @@ export function Admin({
   onDeleteDocumentCategory,
   onDeleteProductReview,
   currentUser,
-  onUpdateProductReview
+  onUpdateProductReview,
+  onSetServiceHidden,
+  onSetSubserviceHidden,
+  onSetProductHidden
 }: AdminProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -150,6 +176,17 @@ export function Admin({
     return `/admin/${sectionMap[nextTab]}`;
   };
   const [tab, setTab] = useState<AdminTab>(() => tabFromPath(location.pathname));
+  const [expandedServiceIds, setExpandedServiceIds] = useState<Record<string, boolean>>({});
+  const toggleServiceExpanded = (id: string) => setExpandedServiceIds(prev => ({ ...prev, [id]: !prev[id] }));
+  const runVisibilityChange = async (action: (() => Promise<void>) | undefined, nowHidden: boolean, label: string) => {
+    if (!action) return;
+    try {
+      await action();
+      showToast(`${label} is now ${nowHidden ? 'hidden from' : 'visible on'} the website and app`);
+    } catch (error: any) {
+      showToast(error, 'error', `Could not update visibility for ${label}.`);
+    }
+  };
   const [selectedGateway, setSelectedGateway] = useState<PaymentGateway | null>(null);
   const [isGatewayModalOpen, setIsGatewayModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -1048,14 +1085,59 @@ export function Admin({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredServices.map(s => (
-                <div key={s.id} className="bg-white p-6 rounded-2xl border border-line hover:border-line-strong transition-colors group relative">
-                  <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition">
-                    <button onClick={() => onEditService(s)} className="p-2 bg-primary text-navy rounded-lg transition"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
-                    <button onClick={() => handleDeleteService(s.id)} className="p-2 bg-red-500 text-white rounded-lg transition"><IconRenderer name="trash" className="w-4 h-4" /></button>
+                <div key={s.id} className={`bg-white p-6 rounded-2xl border transition-colors group relative ${isItemHidden(s) ? 'border-dashed border-status-warning/40' : 'border-line hover:border-line-strong'}`}>
+                  <div className="absolute top-4 right-4 flex items-center gap-2">
+                    <VisibilityToggle
+                      hidden={isItemHidden(s)}
+                      label={s.name || 'Service'}
+                      onToggle={() => runVisibilityChange(onSetServiceHidden && (() => onSetServiceHidden(s.id, !isItemHidden(s))), !isItemHidden(s), s.name || 'Service')}
+                    />
+                    <button onClick={() => onEditService(s)} title="Edit" className="p-2 bg-primary text-navy rounded-lg transition"><IconRenderer name="user-pen" className="w-4 h-4" /></button>
+                    <button onClick={() => handleDeleteService(s.id)} title="Delete" className="p-2 bg-red-500 text-white rounded-lg transition"><IconRenderer name="trash" className="w-4 h-4" /></button>
                   </div>
-                  <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-navy mb-4" />
-                  <h3 className="text-lg font-bold text-navy">{s.name}</h3>
-                  <p className="text-slate-500 text-sm mt-2 line-clamp-2">{s.description}</p>
+                  <div className={isItemHidden(s) ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+                    <IconRenderer name={s.icon || 'layers'} className="w-12 h-12 text-navy mb-4" />
+                    <h3 className="text-lg font-bold text-navy">{s.name}</h3>
+                    <p className="text-slate-500 text-sm mt-2 line-clamp-2">{s.description}</p>
+                  </div>
+                  {(() => {
+                    const subEntries = Object.entries((s.subservices || {}) as Record<string, any>).filter(([, ss]) => Boolean(ss));
+                    if (subEntries.length === 0) return null;
+                    const hiddenCount = subEntries.filter(([, ss]) => isItemHidden(ss)).length;
+                    const expanded = Boolean(expandedServiceIds[s.id]);
+                    return (
+                      <div className="mt-4 border-t border-line pt-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleServiceExpanded(s.id)}
+                          aria-expanded={expanded}
+                          className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-ink-muted hover:text-navy transition-colors"
+                        >
+                          <span>Sub-services ({subEntries.length}){hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ''}</span>
+                          <IconRenderer name="chevron-down" className={`w-4 h-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+                        </button>
+                        <div className={`grid transition-all duration-200 ease-out ${expanded ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0'}`}>
+                          <div className="overflow-hidden">
+                            <ul className="space-y-1.5">
+                              {subEntries.map(([subKey, ss]) => (
+                                <li key={subKey} className="flex items-center justify-between gap-2 rounded-lg bg-surface-muted px-2.5 py-1.5">
+                                  <span className={`min-w-0 truncate text-xs font-medium ${isItemHidden(ss) ? 'text-slate-400 line-through' : 'text-navy'}`} title={ss.name}>
+                                    {ss.name || `Sub-service ${Number(subKey) + 1 || subKey}`}
+                                  </span>
+                                  <VisibilityToggle
+                                    size="sm"
+                                    hidden={isItemHidden(ss)}
+                                    label={ss.name || 'Sub-service'}
+                                    onToggle={() => runVisibilityChange(onSetSubserviceHidden && (() => onSetSubserviceHidden(s.id, subKey, !isItemHidden(ss))), !isItemHidden(ss), ss.name || 'Sub-service')}
+                                  />
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
               {filteredServices.length === 0 && (
@@ -1163,7 +1245,7 @@ export function Admin({
                       ) : (
                         <IconRenderer name={cat.icon || 'layers'} className="w-6 h-6 text-navy" />
                       )}
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                      <div className="flex gap-1">
                         <button
                           onClick={() => { setSelectedCategory(cat); setIsCategoryModalOpen(true); }}
                           className="p-1.5 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition"
@@ -1219,7 +1301,7 @@ export function Admin({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredProducts.map(p => (
-                      <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                      <tr key={p.id} className={`hover:bg-slate-50 transition-colors ${isItemHidden(p) ? 'bg-status-warning-bg/30' : ''}`}>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-4">
                             {p.images && p.images[0] && (
@@ -1249,7 +1331,12 @@ export function Admin({
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-2">
+                            <VisibilityToggle
+                              hidden={isItemHidden(p)}
+                              label={p.name || 'Product'}
+                              onToggle={() => runVisibilityChange(onSetProductHidden && (() => onSetProductHidden(p.id, !isItemHidden(p))), !isItemHidden(p), p.name || 'Product')}
+                            />
                             <button 
                               onClick={() => { setSelectedProduct(p); setIsProductModalOpen(true); }}
                               className="btn-outline py-2 px-4 text-sm"
@@ -1298,7 +1385,13 @@ export function Admin({
                         <span className="font-bold text-navy">{p.ratings.average.toFixed(1)}</span>
                         <span className="text-xs text-slate-400">({p.ratings.count})</span>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
+                        <VisibilityToggle
+                          size="sm"
+                          hidden={isItemHidden(p)}
+                          label={p.name || 'Product'}
+                          onToggle={() => runVisibilityChange(onSetProductHidden && (() => onSetProductHidden(p.id, !isItemHidden(p))), !isItemHidden(p), p.name || 'Product')}
+                        />
                         <button 
                           onClick={() => { setSelectedProduct(p); setIsProductModalOpen(true); }}
                           className="btn-outline py-2 px-3 text-xs"
@@ -1327,7 +1420,7 @@ export function Admin({
             <div className="relative w-full max-w-md"><IconRenderer name="magnifying-glass" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input type="text" placeholder="Search PDFs..." className="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" value={searchDocuments} onChange={event => setSearchDocuments(event.target.value)} /></div>
             <div className="flex flex-wrap gap-3"><button onClick={() => { setSelectedDocumentCategory(null); setIsDocumentCategoryModalOpen(true); }} className="btn-outline flex items-center justify-center gap-2 px-6 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add Category</button><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary flex items-center justify-center gap-2 px-8 py-3 text-sm"><IconRenderer name="plus" className="h-4 w-4" />Add PDF</button></div>
           </div>
-          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1 opacity-0 transition group-hover:opacity-100"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-sm font-medium text-ink-muted">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
+          {documentCategories.length > 0 ? <div className="flex gap-3 overflow-x-auto pb-2"><>{documentCategories.map(category => <div key={category.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 hover:border-navy"><div className="flex items-start justify-between"><IconRenderer name="file-text" className="h-6 w-6 text-navy" /><span className="flex gap-1"><button onClick={() => { setSelectedDocumentCategory(category); setIsDocumentCategoryModalOpen(true); }} className="p-1 text-blue-600"><IconRenderer name="user-pen" className="h-3 w-3" /></button><button onClick={() => handleDeleteDocumentCategory(category.id)} className="p-1 text-red-600"><IconRenderer name="trash" className="h-3 w-3" /></button></span></div><p className="mt-2 line-clamp-2 text-sm font-medium text-ink-muted">{category.name}</p></div>)}</></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm font-semibold text-slate-500">No categories yet</div>}
           {filteredDocuments.length === 0 ? <div className="rounded-2xl bg-white p-20 text-center border border-line"><IconRenderer name="file-text" className="mx-auto mb-4 h-16 w-16 text-slate-300" /><h3 className="mb-2 text-2xl font-bold text-slate-700">No PDFs Yet</h3><p className="mb-6 text-slate-500">Add PDFs to make them available on the public Forms & Documents page.</p><button onClick={() => { setSelectedDocument(null); setIsDocumentModalOpen(true); }} className="btn-primary mx-auto flex items-center justify-center gap-2 px-8 py-3"><IconRenderer name="plus" className="h-5 w-5" />Add First PDF</button></div> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredDocuments.map(document => <article key={document.id} className={`rounded-2xl border bg-white p-5 shadow-sm ${document.active ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}><div className="flex items-start justify-between gap-3"><IconRenderer name="file-text" className="h-10 w-10 text-navy" /><span className={`badge ${document.active ? 'bg-green-500' : 'bg-slate-400'}`}>{document.active ? 'Active' : 'Hidden'}</span></div><p className="mt-4 text-sm font-medium text-ink-muted">{document.category}</p><h3 className="mt-1 text-lg font-bold text-navy">{document.name}</h3><p className="mt-2 line-clamp-2 text-sm text-slate-500">{document.description}</p><div className="mt-5 flex items-center gap-2"><button onClick={() => { setSelectedDocument(document); setIsDocumentModalOpen(true); }} className="btn-outline flex-1 px-3 py-2 text-xs">Edit</button><button type="button" onClick={() => { const categorySlug = generateSlug(document.category); const pdfSlug = generateSlug(document.name); const embedUrl = `${window.location.origin}/forms-documents/${categorySlug}/${pdfSlug}?from=%2Fforms-documents&embed=1`; navigator.clipboard.writeText(embedUrl).then(() => { setCopiedDocId(document.id); setTimeout(() => setCopiedDocId(null), 2000); showToast('Embed link copied to clipboard', 'success'); }).catch(() => { showToast('Failed to copy embed link', 'error'); }); }} title="Copy Embed Link" aria-label="Copy Embed Link" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 transition-colors"><IconRenderer name={copiedDocId === document.id ? 'check' : 'copy'} className={`h-4 w-4 ${copiedDocId === document.id ? 'text-green-600' : ''}`} /></button><button onClick={() => handleDeleteDocument(document.id)} title="Delete PDF" aria-label="Delete PDF" className="rounded-lg p-2 text-red-500 hover:bg-red-50 transition-colors"><IconRenderer name="trash" className="h-4 w-4" /></button></div></article>)}</div>}
         </div>
       )}

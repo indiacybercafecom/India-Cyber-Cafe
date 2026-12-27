@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { filterVisibleServices, filterVisibleProducts } from './visibility.js';
 
 export interface ServiceItem {
   id: string;
@@ -162,13 +163,15 @@ export function getPublicData(appRoot: string = resolveAppRoot()): PublicDataPay
   const servicesJson =
     readJsonFile<{ services?: ServiceItem[] }>(path.join(dataDir, 'services.json')) ||
     readJsonFile<{ services?: ServiceItem[] }>(path.join(distDataDir, 'services.json'));
-  const services = Array.isArray(servicesJson?.services) ? servicesJson!.services : [];
+  // Hidden services/subservices never reach any public surface (SSR, SEO, sitemap, APIs).
+  const services = filterVisibleServices(Array.isArray(servicesJson?.services) ? servicesJson!.services : []) as ServiceItem[];
 
   // 2. Products
   const productsJson =
     readJsonFile<{ products?: ProductItem[] }>(path.join(dataDir, 'products.json')) ||
     readJsonFile<{ products?: ProductItem[] }>(path.join(distDataDir, 'products.json'));
-  const products = Array.isArray(productsJson?.products) ? productsJson!.products : [];
+  // Hidden products never reach any public surface.
+  const products = filterVisibleProducts(Array.isArray(productsJson?.products) ? productsJson!.products : []) as ProductItem[];
 
   // 3. Product Categories
   const prodCatJson =

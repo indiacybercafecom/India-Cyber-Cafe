@@ -41,6 +41,8 @@ export interface SubService {
   fields?: ServiceField[];
   image?: string; // Icon class (imageType 'class'), uploaded WebP image URL, or legacy image/GIF/MP4 link (imageType 'url')
   imageType?: 'class' | 'url'; // 'class' for icon classes, 'url' for uploaded images and GIF/MP4 links
+  /** Admin visibility flag. Missing/false = visible. true = hidden from every public surface. */
+  hidden?: boolean;
 }
 
 export interface Service {
@@ -52,6 +54,8 @@ export interface Service {
   fields: ServiceField[];
   subservices: SubService[];
   css?: string;
+  /** Admin visibility flag. Missing/false = visible. true = hidden from every public surface. */
+  hidden?: boolean;
 }
 
 export interface ApplicationNoteAttachment {
@@ -150,6 +154,8 @@ export interface ProductReview {
 export interface Product {
   id: string;
   name: string;
+  /** Admin visibility flag. Missing/false = visible. true = hidden from every public surface. */
+  hidden?: boolean;
   permalink: string; // URL-friendly slug based on product name
   productType?: 'physical' | 'virtual';
   digitalResources?: DigitalResource[];

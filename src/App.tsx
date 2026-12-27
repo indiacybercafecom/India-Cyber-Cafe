@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { useEffect, useState, useRef, lazy, Suspense } from 'react';
+import { useEffect, useState, useRef, lazy, Suspense, useMemo } from 'react';
+import { filterVisibleServices, filterVisibleProducts } from './utils/visibility';
 import { useAuth } from './hooks/useAuth';
 import { useServices } from './hooks/useServices';
 import { useProducts } from './hooks/useProducts';
@@ -91,8 +92,11 @@ function AppContent() {
   const userIsDisabled = isUserDisabled(user);
 
   // Home/public data (loaded always, cache-first)
-  const { services, loading: servicesLoading, error: servicesError, retry: retryServices, addService, updateService, deleteService } = useServices();
-  const { products, loading: productsLoading, error: productsError, retry: retryProducts, addProduct, updateProduct, deleteProduct } = useProducts();
+  const { services: allServices, loading: servicesLoading, error: servicesError, retry: retryServices, addService, updateService, deleteService, setServiceHidden, setSubserviceHidden } = useServices();
+  const { products: allProducts, loading: productsLoading, error: productsError, retry: retryProducts, addProduct, updateProduct, deleteProduct, setProductHidden } = useProducts();
+  // Public surfaces only ever see visible catalog items; the Admin panel gets the full lists.
+  const services = useMemo(() => filterVisibleServices(allServices), [allServices]);
+  const products = useMemo(() => filterVisibleProducts(allProducts), [allProducts]);
   const { productCategories, addProductCategory, updateProductCategory, deleteProductCategory } = useProductCategories();
   const isDocumentDetailRoute = location.pathname.startsWith('/forms-documents/') && location.pathname !== '/forms-documents';
   const { documents, categories: documentCategories, saveDocument, deleteDocument, saveCategory: saveDocumentCategory, deleteCategory: deleteDocumentCategory } = useDocuments(
@@ -779,9 +783,12 @@ function AppContent() {
                   <Admin
                     applications={adminApplications.applications}
                     users={users}
-                    services={services}
+                    services={allServices}
                     gateways={gateways.gateways}
-                    products={products}
+                    products={allProducts}
+                    onSetServiceHidden={setServiceHidden}
+                    onSetSubserviceHidden={setSubserviceHidden}
+                    onSetProductHidden={setProductHidden}
                     productCategories={productCategories}
                     documents={documents}
                     documentCategories={documentCategories}
@@ -803,7 +810,7 @@ function AppContent() {
                     onUpdateGateway={gateways.updateGateway}
                     onDeleteGateway={gateways.deleteGateway}
                     onEditProduct={async (id: string, data: any) => {
-                      const existingProduct = products.find((p) => p.id === id);
+                      const existingProduct = allProducts.find((p) => p.id === id);
                       if (existingProduct) {
                         await updateProduct(id, data);
                       } else {

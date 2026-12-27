@@ -1,3 +1,4 @@
+import { isCatalogItemHidden } from './visibility.js';
 import 'dotenv/config';
 import dotenv from 'dotenv';
 import { Request, Response } from 'express';
@@ -1615,6 +1616,11 @@ function saveLocalOrder(order: any) {
   }
 }
 
+/** Drops the cached product catalog so visibility/price changes apply immediately. */
+export function invalidateProductCatalogCache(): void {
+  catalogCache = { expiresAt: 0, products: [] };
+}
+
 // Trusted product catalog loader (Admin RTDB if credentialed -> public RTDB REST -> local JSON fallback)
 async function loadProductCatalog(): Promise<any[]> {
   const now = Date.now();
@@ -1968,6 +1974,9 @@ export async function validateAndComputeOrder(
     const product = catalog.find(p => p.id === item.productId);
     if (!product) {
       return { valid: false, status: 400, error: `Product not found: ${item.productId}` };
+    }
+    if (isCatalogItemHidden(product)) {
+      return { valid: false, status: 400, error: `${product.name || 'This product'} is currently unavailable.` };
     }
     if (product.inStock === false) {
       return { valid: false, status: 400, error: `${product.name} is currently out of stock.` };

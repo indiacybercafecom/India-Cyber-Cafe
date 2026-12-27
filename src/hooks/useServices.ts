@@ -198,6 +198,50 @@ export function useServices() {
     await triggerJsonSync();
   };
 
+  /** Optimistic visibility toggle for a whole service (RTDB: services/{id}/hidden). */
+  const setServiceHidden = async (id: string, hidden: boolean) => {
+    const previous = services;
+    const optimistic = services.map((s) => (s.id === id ? { ...s, hidden } : s));
+    setServices(optimistic);
+    cacheManager.set('services', optimistic);
+    try {
+      await update(ref(rtdb, `services/${id}`), { hidden });
+    } catch (err) {
+      setServices(previous);
+      cacheManager.set('services', previous);
+      throw err;
+    }
+    syncManager.updateSync('services');
+    void triggerJsonSync();
+  };
+
+  /**
+   * Optimistic visibility toggle for one subservice (RTDB: services/{id}/subservices/{key}/hidden).
+   * `subKey` is the subservice's own RTDB key (array index or object key) so no other data is rewritten.
+   */
+  const setSubserviceHidden = async (serviceId: string, subKey: string, hidden: boolean) => {
+    const previous = services;
+    const optimistic = services.map((s) => {
+      if (s.id !== serviceId || !s.subservices) return s;
+      const subs: any = s.subservices;
+      const nextSubs = Array.isArray(subs)
+        ? subs.map((ss: any, i: number) => (String(i) === subKey && ss ? { ...ss, hidden } : ss))
+        : { ...subs, [subKey]: { ...(subs[subKey] || {}), hidden } };
+      return { ...s, subservices: nextSubs };
+    });
+    setServices(optimistic);
+    cacheManager.set('services', optimistic);
+    try {
+      await update(ref(rtdb, `services/${serviceId}/subservices/${subKey}`), { hidden });
+    } catch (err) {
+      setServices(previous);
+      cacheManager.set('services', previous);
+      throw err;
+    }
+    syncManager.updateSync('services');
+    void triggerJsonSync();
+  };
+
   return {
     services,
     loading,
@@ -206,6 +250,8 @@ export function useServices() {
     addService,
     updateService,
     deleteService,
+    setServiceHidden,
+    setSubserviceHidden,
   };
 }
 

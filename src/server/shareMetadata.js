@@ -60,6 +60,17 @@ export function isSocialCrawler(ua = '') {
   return /whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|linkedinbot|pinterest|slackbot|discordbot|skypeuripreview|googlebot|bingbot|applebot|yandex|duckduckbot|baiduspider|vkshare|w3c_validator|redditbot|embedly|quora link preview|outbrain/i.test(ua);
 }
 
+function isCatalogItemHidden(item) {
+  if (!item || typeof item !== 'object') return false;
+  return item.hidden === true || item.hidden === 'true' || item.visible === false;
+}
+
+function visibleServices(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(s => s && !isCatalogItemHidden(s))
+    .map(s => (Array.isArray(s.subservices) ? { ...s, subservices: s.subservices.filter(ss => ss && !isCatalogItemHidden(ss)) } : s));
+}
+
 // In-memory cache with mtime check for fast metadata lookup
 let cachedServices = null;
 let cachedServicesTime = 0;
@@ -86,7 +97,7 @@ export function getServicesData(appRoot) {
         }
         const raw = fs.readFileSync(p, 'utf-8');
         const parsed = JSON.parse(raw);
-        cachedServices = parsed.services || [];
+        cachedServices = visibleServices(parsed.services || []);
         cachedServicesTime = now;
         cachedServicesMtime = mtime;
         return cachedServices;
@@ -116,7 +127,7 @@ export function getProductsData(appRoot) {
         }
         const raw = fs.readFileSync(p, 'utf-8');
         const parsed = JSON.parse(raw);
-        cachedProducts = parsed.products || [];
+        cachedProducts = (parsed.products || []).filter(p => p && !isCatalogItemHidden(p));
         cachedProductsTime = now;
         cachedProductsMtime = mtime;
         return cachedProducts;
