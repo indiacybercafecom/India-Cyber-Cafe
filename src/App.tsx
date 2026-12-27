@@ -404,7 +404,8 @@ function AppContent() {
       setEditingService(null);
       showToast('Service saved successfully');
     } catch (error: any) {
-      showToast(error, 'error', 'Failed to save service. Please try again.');
+      // The Service Builder shows the error and keeps its uploaded images until a save succeeds.
+      throw error;
     }
   };
 

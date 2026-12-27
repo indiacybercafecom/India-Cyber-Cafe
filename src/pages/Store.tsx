@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { SelectDropdown } from '../components/SelectDropdown';
 import { Product, ProductCategory } from '../types';
+import { secureUrl } from '../utils/secureUrl';
 import { SEO } from '../components/SEO';
 import { StoreSkeleton } from '../components/Skeleton';
 import { ShareButton } from '../components/ShareButton';
@@ -146,12 +147,22 @@ export function Store({ products, categories, isLoading = false, error = null, o
               <button
                 key={cat.id}
                 onClick={() => selectCategory(cat.id)}
-                className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition ${
+                className={`inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full whitespace-nowrap text-xs sm:text-sm font-medium transition ${
                   selectedCategory === cat.id
                     ? 'bg-primary text-navy'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
+                {cat.image && (
+                  <img
+                    src={secureUrl(cat.image)}
+                    alt=""
+                    aria-hidden="true"
+                    className="-ml-1 h-5 w-5 rounded-full object-cover sm:h-6 sm:w-6"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
                 {cat.name}
               </button>
             ))}

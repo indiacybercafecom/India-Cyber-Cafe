@@ -326,7 +326,11 @@ export function useDocuments(includeInactive = false, canSyncToServer = false) {
     // 2. Write to Firebase RTDB (source of truth)
     try {
       if (documentId) {
-        await update(ref(rtdb, `documents/${documentId}`), payload);
+        // An explicit '' thumbnail means the admin removed it: delete the key.
+        const rtdbPayload = document.thumbnailUrl === ''
+          ? { ...payload, thumbnailUrl: null }
+          : payload;
+        await update(ref(rtdb, `documents/${documentId}`), rtdbPayload);
       } else {
         const newDocumentRef = push(ref(rtdb, 'documents'));
         if (newDocumentRef.key) {

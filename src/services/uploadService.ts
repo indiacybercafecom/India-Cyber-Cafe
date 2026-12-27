@@ -8,6 +8,18 @@ import {
   getDigitalFileExtension,
   isAllowedDigitalExtension,
 } from '../server/digitalFilePolicy';
+import {
+  DEFAULT_STORAGE_BUCKETS,
+  DEFAULT_WEBP_QUALITY,
+  MAX_STORED_IMAGE_BYTES,
+  WEBP_EXTENSION,
+  WEBP_MIME,
+  isAdminImageFolder,
+  isOwnedImageUrl,
+  parseStorageDownloadUrl,
+  sanitizeStorageFolder,
+} from '../server/imagePolicy';
+import { convertImageToWebP, validateImageSourceFile, WebPConversionResult } from './webpConverter';
 
 export const MAX_SERVICE_FILE_SIZE = 5 * 1024 * 1024;
 export { MAX_DIGITAL_FILE_SIZE };
@@ -30,6 +42,8 @@ export interface UploadFileOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   maxRetries?: number;
+  /** Optional Cache-Control metadata for the stored object. */
+  cacheControl?: string;
 }
 
 function getFileExtension(fileName: string): string {
@@ -92,9 +106,10 @@ function uploadOnceResumable(
   }
 
   const storageRef = ref(storage, filePath);
-  const metadata = {
+  const metadata: { contentType: string; cacheControl?: string } = {
     contentType,
   };
+  if (options.cacheControl) metadata.cacheControl = options.cacheControl;
 
   return new Promise<string>((resolve, reject) => {
     const uploadTask = uploadBytesResumable(storageRef, file, metadata);
@@ -167,18 +182,23 @@ function uploadOnceResumable(
   });
 }
 
-async function uploadDigitalViaServerFallback(
-  file: File,
-  uploadId: string,
+/**
+ * Streams a body to an admin-only server endpoint (Firebase Admin SDK) with
+ * progress and cancellation. Used when deployed Storage rules are older than the
+ * client and reject a direct upload.
+ */
+async function uploadViaAdminServer(
+  endpoint: string,
+  body: Blob,
   contentType: string,
-  options: UploadFileOptions
+  options: Pick<UploadFileOptions, 'signal' | 'onProgress' | 'timeoutMs'>,
+  label: string
 ): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
-    throw new Error('Admin authentication is required to upload digital files.');
+    throw new Error('Admin authentication is required to upload this file.');
   }
   const idToken = await currentUser.getIdToken();
-  const endpoint = `/api/admin/store/digital-upload?fileName=${encodeURIComponent(file.name)}&uploadId=${encodeURIComponent(uploadId)}`;
 
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -236,11 +256,21 @@ async function uploadDigitalViaServerFallback(
       }
     };
 
-    xhr.onerror = () => fail(new Error('Network error while uploading digital file. Please check your connection and try again.'));
-    xhr.ontimeout = () => fail(new Error(`Upload timed out for "${file.name}". Please try again.`));
+    xhr.onerror = () => fail(new Error(`Network error while uploading ${label}. Please check your connection and try again.`));
+    xhr.ontimeout = () => fail(new Error(`Upload timed out for ${label}. Please try again.`));
 
-    xhr.send(file);
+    xhr.send(body);
   });
+}
+
+function uploadDigitalViaServerFallback(
+  file: File,
+  uploadId: string,
+  contentType: string,
+  options: UploadFileOptions
+): Promise<string> {
+  const endpoint = `/api/admin/store/digital-upload?fileName=${encodeURIComponent(file.name)}&uploadId=${encodeURIComponent(uploadId)}`;
+  return uploadViaAdminServer(endpoint, file, contentType, options, `"${file.name}"`);
 }
 
 function isRetryableUploadError(err: any): boolean {
@@ -272,17 +302,20 @@ function waitForRetry(delayMs: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-export async function uploadFileWithRetry(
+/**
+ * Shared resumable upload loop with retries/backoff. `onUnauthorized` lets a
+ * caller hand the same bytes to an admin server fallback when deployed Storage
+ * rules reject the direct upload.
+ */
+async function uploadToStorageWithRetry(
   file: File,
-  options: UploadFileOptions = {}
+  cleanExt: string,
+  mime: string,
+  filePath: string,
+  options: UploadFileOptions,
+  onUnauthorized?: () => Promise<string>
 ): Promise<string> {
-  const { cleanExt, mime } = await validateUploadFile(file, options.maxSizeBytes, options.allowUnauthenticated, options.category);
   const maxRetries = Math.max(0, options.maxRetries ?? 2);
-  const category = options.category ?? 'general';
-  const safeCategory = category.replace(/[^a-zA-Z0-9_-]/g, '') || 'general';
-  const randomString = Math.random().toString(36).substring(2, 14);
-  const uploadId = options.uploadId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${randomString}`;
-  const filePath = `${safeCategory}/${uploadId}.${cleanExt}`;
   let lastError: any = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -293,11 +326,9 @@ export async function uploadFileWithRetry(
       return await uploadOnceResumable(file, cleanExt, mime, options, filePath);
     } catch (error: any) {
       lastError = error;
-      // If direct Firebase Storage upload is blocked by older deployed storage.rules
-      // (e.g., for .mp3, .mp4, or files > 5MB), seamlessly fall back to the admin server streaming upload.
-      if (category === 'digital-products' && String(error?.code || '') === 'storage/unauthorized') {
+      if (onUnauthorized && String(error?.code || '') === 'storage/unauthorized') {
         try {
-          return await uploadDigitalViaServerFallback(file, uploadId, mime, options);
+          return await onUnauthorized();
         } catch (fallbackError: any) {
           lastError = fallbackError;
           break;
@@ -319,6 +350,188 @@ export async function uploadFileWithRetry(
   }
   const friendly = getFriendlyErrorMessage(lastError, 'Unable to upload file. Please try again.');
   throw new Error(friendly);
+}
+
+export async function uploadFileWithRetry(
+  file: File,
+  options: UploadFileOptions = {}
+): Promise<string> {
+  const { cleanExt, mime } = await validateUploadFile(file, options.maxSizeBytes, options.allowUnauthenticated, options.category);
+  const category = options.category ?? 'general';
+  const safeCategory = category.replace(/[^a-zA-Z0-9_-]/g, '') || 'general';
+  const randomString = Math.random().toString(36).substring(2, 14);
+  const uploadId = options.uploadId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${randomString}`;
+  const filePath = `${safeCategory}/${uploadId}.${cleanExt}`;
+
+  // If direct Firebase Storage upload is blocked by older deployed storage.rules
+  // (e.g., for .mp3, .mp4, or files > 5MB), seamlessly fall back to the admin server streaming upload.
+  const digitalFallback = category === 'digital-products'
+    ? () => uploadDigitalViaServerFallback(file, uploadId, mime, options)
+    : undefined;
+
+  return uploadToStorageWithRetry(file, cleanExt, mime, filePath, options, digitalFallback);
+}
+
+// ---------------------------------------------------------------------------
+// Centralized image pipeline: every image upload converts to WebP first.
+// ---------------------------------------------------------------------------
+
+export type ImageUploadPhase = 'converting' | 'uploading';
+
+export interface ImageUploadOptions {
+  /** Storage folder, e.g. "products", "site-images/services", "avatars", "reviews/<productId>". */
+  folder: string;
+  /** WebP quality 0-100 (default 95). */
+  quality?: number;
+  /** Optional cap on the longest side in px (aspect ratio kept). Omit to keep original dimensions. */
+  maxDimension?: number;
+  /** Largest stored (converted) file. Defaults to 5 MB. */
+  maxSizeBytes?: number;
+  /** Largest source file accepted before conversion. */
+  maxSourceBytes?: number;
+  uploadId?: string;
+  onProgress?: (percent: number) => void;
+  onPhase?: (phase: ImageUploadPhase) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  maxRetries?: number;
+}
+
+export interface UploadedImage {
+  url: string;
+  path: string;
+  contentType: typeof WEBP_MIME;
+  width: number;
+  height: number;
+  bytes: number;
+  originalBytes: number;
+  conversion: WebPConversionResult;
+}
+
+const CONVERSION_PROGRESS_SHARE = 10;
+
+function getStorageBuckets(): string[] {
+  const configured = String((storage.app.options as any)?.storageBucket || '').trim();
+  return Array.from(new Set([configured, ...DEFAULT_STORAGE_BUCKETS].filter(Boolean)));
+}
+
+/** Validates an image file before any work (type, size). Throws a user-friendly Error. */
+export function validateImageFile(file: File, maxSourceBytes?: number): void {
+  validateImageSourceFile(file, maxSourceBytes);
+}
+
+/**
+ * The one entry point for image uploads: validates, converts to WebP (quality 95,
+ * transparency/dimensions preserved), and stores it as `<folder>/<id>.webp` with
+ * Content-Type image/webp. Admin catalog folders fall back to the admin server
+ * when deployed Storage rules reject the direct upload.
+ */
+export async function uploadImageAsWebP(file: File, options: ImageUploadOptions): Promise<UploadedImage> {
+  if (!auth.currentUser) {
+    throw new Error('Authentication required to upload images.');
+  }
+  validateImageSourceFile(file, options.maxSourceBytes);
+  if (options.signal?.aborted) throw new DOMException('Upload cancelled', 'AbortError');
+
+  const maxSizeBytes = Math.min(options.maxSizeBytes ?? MAX_STORED_IMAGE_BYTES, MAX_STORED_IMAGE_BYTES);
+  options.onPhase?.('converting');
+  options.onProgress?.(1);
+  const conversion = await convertImageToWebP(file, {
+    quality: options.quality ?? DEFAULT_WEBP_QUALITY,
+    maxDimension: options.maxDimension,
+    maxOutputBytes: maxSizeBytes,
+  });
+  if (options.signal?.aborted) throw new DOMException('Upload cancelled', 'AbortError');
+  options.onProgress?.(CONVERSION_PROGRESS_SHARE);
+
+  const folder = sanitizeStorageFolder(options.folder, 'images');
+  const randomString = Math.random().toString(36).substring(2, 14);
+  const uploadId = options.uploadId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${randomString}`;
+  const objectPath = `${folder}/${uploadId}.${WEBP_EXTENSION}`;
+  const webpFile = new File([conversion.blob], `${uploadId}.${WEBP_EXTENSION}`, { type: WEBP_MIME });
+
+  const mapProgress = (pct: number) => {
+    options.onProgress?.(Math.min(100, CONVERSION_PROGRESS_SHARE + Math.round((pct * (100 - CONVERSION_PROGRESS_SHARE)) / 100)));
+  };
+  const uploadOptions: UploadFileOptions = {
+    category: folder,
+    uploadId,
+    onProgress: mapProgress,
+    signal: options.signal,
+    timeoutMs: options.timeoutMs,
+    maxRetries: options.maxRetries,
+    cacheControl: 'public, max-age=31536000, immutable',
+  };
+
+  const adminFallback = isAdminImageFolder(folder)
+    ? () => uploadViaAdminServer(
+        `/api/admin/images/upload?folder=${encodeURIComponent(folder)}&uploadId=${encodeURIComponent(uploadId)}`,
+        webpFile,
+        WEBP_MIME,
+        { signal: options.signal, onProgress: mapProgress, timeoutMs: options.timeoutMs },
+        `"${file.name}"`
+      )
+    : undefined;
+
+  options.onPhase?.('uploading');
+  const url = await uploadToStorageWithRetry(webpFile, WEBP_EXTENSION, WEBP_MIME, objectPath, uploadOptions, adminFallback);
+  options.onProgress?.(100);
+
+  return {
+    url,
+    path: parseStorageDownloadUrl(url)?.path || objectPath,
+    contentType: WEBP_MIME,
+    width: conversion.width,
+    height: conversion.height,
+    bytes: conversion.bytes,
+    originalBytes: conversion.originalBytes,
+    conversion,
+  };
+}
+
+/** True only for Storage download URLs of site-owned catalog images (never external links). */
+export function isOwnedImage(url: string): boolean {
+  return isOwnedImageUrl(url, getStorageBuckets());
+}
+
+async function deleteImageViaAdminServer(url: string): Promise<boolean> {
+  const idToken = await auth.currentUser?.getIdToken();
+  if (!idToken) return false;
+  const response = await fetch('/api/admin/images/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ url }),
+  });
+  const result = await response.json().catch(() => null);
+  return Boolean(response.ok && result?.success);
+}
+
+/**
+ * Best-effort removal of a replaced/removed catalog image. Only acts on
+ * Storage objects under site-owned image prefixes; external URLs, customer
+ * uploads and other files are left untouched. Never throws.
+ */
+export async function deleteOwnedImage(url: string): Promise<boolean> {
+  if (!url || !isOwnedImage(url)) return false;
+  const parsed = parseStorageDownloadUrl(url);
+  if (!parsed) return false;
+  try {
+    await deleteObject(ref(storage, parsed.path));
+    return true;
+  } catch (error: any) {
+    const code = String(error?.code || '');
+    if (code === 'storage/object-not-found') return true;
+    if (code === 'storage/unauthorized') {
+      try {
+        return await deleteImageViaAdminServer(url);
+      } catch (fallbackError) {
+        console.warn('[images] Could not remove replaced image:', fallbackError);
+        return false;
+      }
+    }
+    console.warn('[images] Could not remove replaced image:', error);
+    return false;
+  }
 }
 
 export async function uploadFile(file: File, category: string = 'general', maxSizeBytes?: number): Promise<string> {

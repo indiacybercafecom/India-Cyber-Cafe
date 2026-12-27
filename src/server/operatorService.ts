@@ -967,6 +967,11 @@ function getAttachmentStorageBucket(bucketName?: string) {
   return storageAdmin.bucket(resolvedBucket);
 }
 
+/** Firebase Admin Storage bucket used for site uploads (throws a 503-coded error when Admin is not configured). */
+export function getSiteStorageBucket() {
+  return getAttachmentStorageBucket();
+}
+
 function classifyStorageError(err: any): { status: number; code: string; message: string } {
   const errCode = String(err?.code || err?.statusCode || '').toLowerCase();
   const msg = String(err?.message || '');

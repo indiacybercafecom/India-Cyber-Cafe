@@ -7,7 +7,9 @@ import { SelectDropdown } from './SelectDropdown';
 import { showToast } from './Toast';
 import { generateSlug } from '../utils/slugGenerator';
 import { trimWhitespace } from '../utils/sanitizer';
-import { deleteUploadedDigitalFile, uploadFilesBounded, uploadFileWithRetry, MAX_DIGITAL_FILE_SIZE, MAX_SERVICE_FILE_SIZE } from '../services/uploadService';
+import { deleteUploadedDigitalFile, uploadFileWithRetry, MAX_DIGITAL_FILE_SIZE } from '../services/uploadService';
+import { ImageGalleryUploadField } from './ImageUploadField';
+import { useImageUploadSession } from '../hooks/useImageUploadSession';
 import {
   getDigitalExtensionError,
   getDigitalFileExtension,
@@ -51,6 +53,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
   const isVirtual = formData.productType === 'virtual';
 
   const [uploadingImages, setUploadingImages] = useState(false);
+  const imageSession = useImageUploadSession();
   const [uploadingResourceId, setUploadingResourceId] = useState<string | null>(null);
   const [failedResourceUpload, setFailedResourceUpload] = useState<{ resourceId: string; file: File; uploadId: string; message: string } | null>(null);
   const [resourcesLoaded, setResourcesLoaded] = useState(!product || product.productType !== 'virtual');
@@ -73,8 +76,9 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
     };
   }, []);
 
-  const handleClose = async () => {
-    if (uploadingRef.current) return;
+  const handleClose = async (afterSave = false) => {
+    if (uploadingRef.current || uploadingImages) return;
+    if (!afterSave) imageSession.rollback();
     const pendingUrls = [...pendingResourceUploadsRef.current];
     if (pendingUrls.length > 0) {
       try {
@@ -137,69 +141,6 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
     return () => { active = false; };
   }, [product?.id, product?.productType]);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0 || uploadingRef.current) return;
-
-    const validFiles: File[] = [];
-    for (let i = 0; i < fileList.length; i++) {
-      const file = fileList[i];
-      if (!file.type.startsWith('image/')) {
-        showToast(`Skipped "${file.name}": please select valid image files`, 'error');
-        continue;
-      }
-      if (file.size > MAX_SERVICE_FILE_SIZE) {
-        showToast(`Image ${file.name} is too large (max 5MB)`, 'error');
-        continue;
-      }
-      validFiles.push(file);
-    }
-
-    if (validFiles.length === 0) {
-      e.target.value = '';
-      return;
-    }
-
-    uploadingRef.current = true;
-    setUploadingImages(true);
-    setUploadPercent(0);
-    try {
-      const uploadedUrls = await uploadFilesBounded(
-        validFiles,
-        (file, _idx, onItemProgress) =>
-          uploadFileWithRetry(file, {
-            category: 'products',
-            maxSizeBytes: MAX_SERVICE_FILE_SIZE,
-            onProgress: onItemProgress,
-          }),
-        {
-          concurrency: 3,
-          onProgress: (_done, _total, pct) => setUploadPercent(pct),
-        }
-      );
-
-      setFormData(prev => ({
-        ...prev,
-        images: [...(prev.images || []), ...uploadedUrls]
-      }));
-      showToast(`${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} uploaded successfully`, 'success');
-    } catch (error: any) {
-      showToast(error, 'error', 'Unable to upload file. Please try again.');
-    } finally {
-      uploadingRef.current = false;
-      setUploadingImages(false);
-      setUploadPercent(0);
-      e.target.value = '';
-    }
-  };
-
-  const removeImage = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      images: prev.images?.filter((_, i) => i !== index) || []
-    }));
-  };
-
   const handleDigitalFileUpload = async (resourceId: string, file?: File, uploadId?: string) => {
     if (!file || uploadingRef.current) return;
     const stableUploadId: string = uploadId || crypto.randomUUID();
@@ -243,7 +184,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current || uploadingRef.current || uploadingResourceId || !resourcesLoaded) return;
+    if (submittingRef.current || uploadingRef.current || uploadingImages || uploadingResourceId || !resourcesLoaded) return;
 
     if (isVirtual && resourcesLoadFailed) {
       showToast('Private download resources could not be loaded. Close and reopen this product before saving.', 'error');
@@ -359,9 +300,13 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
 
         sanitizedData.permalink = generateSlug(sanitizedData.name);
 
-        await withClientTimeout(onSave(sanitizedData), 15000, 'Saving product timed out. Please try again.');
+        await imageSession.saveWith(
+          () => withClientTimeout(onSave(sanitizedData), 15000, 'Saving product timed out. Please try again.'),
+          sanitizedData.images || [],
+          product?.images || []
+        );
         showToast(product ? 'Product updated successfully' : 'Product added successfully', 'success');
-        await handleClose();
+        await handleClose(true);
       });
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
@@ -736,44 +681,17 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
 
           {/* Product Images */}
           <div className="space-y-3">
-            <h3 className="font-bold text-navy text-base sm:text-lg">Product Images {!isVirtual && '*'}</h3>
-            
-            <div className="border-2 border-dashed border-slate-300 rounded-2xl p-4 text-center hover:border-navy transition-colors">
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={handleImageUpload}
-                disabled={uploadingImages}
-                className="hidden"
-                id="product-images"
-              />
-              <label htmlFor="product-images" className={`cursor-pointer block ${uploadingImages ? 'opacity-50' : ''}`}>
-                <div className="flex justify-center mb-2">
-                  <IconRenderer name="image" className="w-8 h-8 text-slate-400" />
-                </div>
-                <p className="font-bold text-navy text-sm sm:text-base">{uploadingImages ? `Uploading (${uploadPercent}%)...` : 'Click to upload images'}</p>
-                <p className="text-xs text-slate-500 mt-1">PNG, JPG up to 5MB each</p>
-              </label>
-            </div>
-
-            {formData.images && formData.images.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {formData.images.map((img, idx) => (
-                  <div key={idx} className="relative group">
-                    <img src={img} alt={`Product ${idx}`} className="w-full h-24 object-cover rounded-xl border border-slate-200" />
-                    <button
-                      type="button"
-                      aria-label={`Remove image ${idx + 1}`}
-                      onClick={() => removeImage(idx)}
-                      className="absolute top-1.5 right-1.5 bg-red-500 text-white p-1.5 rounded-full shadow-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
-                    >
-                      <IconRenderer name="x" className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <ImageGalleryUploadField
+              label="Product images"
+              values={formData.images || []}
+              onChange={images => setFormData(prev => ({ ...prev, images }))}
+              folder="products"
+              session={imageSession}
+              required={!isVirtual}
+              disabled={loading}
+              onBusyChange={setUploadingImages}
+              hint="The first image is the main product photo. Every upload is converted to WebP (quality 95, transparency kept)."
+            />
           </div>
 
           {/* SEO */}

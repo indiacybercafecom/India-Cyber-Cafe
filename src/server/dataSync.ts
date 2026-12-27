@@ -271,6 +271,7 @@ async function syncProductCategoriesJson(): Promise<SyncResult> {
       name: category.name || '',
       description: category.description || '',
       icon: category.icon,
+      ...(category.image ? { image: category.image } : {}),
       order: category.order,
     }));
 

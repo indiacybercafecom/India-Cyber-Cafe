@@ -49,6 +49,13 @@ service firebase.storage {
         request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
     }
 
+    // Centralized image pipeline output: WebP bytes stored as *.webp with Content-Type image/webp.
+    function isWebpImage() {
+      return request.resource != null
+        && request.resource.contentType == 'image/webp'
+        && request.resource.name.matches('.*\\.webp$');
+    }
+
     function hasAllowedDigitalExtension() {
       return request.resource.name.matches('.*\\.[a-zA-Z0-9]{1,15}$')
         && !request.resource.name.matches('(?i).*\\.(html|htm|xhtml|shtml|mhtml|mht|svg|svgz|js|mjs|cjs|jse|vbs|vbe|hta|php|phtml|phar|asp|aspx|jsp|jspx|cgi|exe|msi|msp|bat|cmd|com|scr|pif|cpl|dll|sys|drv|ps1|psm1|wsf|wsh|reg|lnk|inf|sh|bash|zsh)$');
@@ -88,10 +95,21 @@ service firebase.storage {
       allow write: if isSignedIn() && isUnder5MB() && isImageType();
     }
 
-    // Product catalog images (Admin only)
+    // Product catalog images (Admin only). New uploads are WebP from the central
+    // image pipeline; existing JPG/PNG objects stay readable. Delete is separate
+    // because request.resource is null on delete (replaced/removed images).
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin() && isUnder5MB() && isImageType();
+      allow create, update: if isAdmin() && isUnder5MB() && isImageType();
+      allow delete: if isAdmin();
+    }
+
+    // Admin catalog images (WebP only): service icons, sub-service display
+    // images, product category images and PDF thumbnails.
+    match /site-images/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isUnder5MB() && isWebpImage();
+      allow delete: if isAdmin();
     }
 
     // Digital product files (MP3, MP4, PDF, ZIP, docs, images, etc. up to 200MB) are admin-managed and customer-private.

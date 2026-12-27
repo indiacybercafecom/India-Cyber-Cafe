@@ -6,6 +6,9 @@ import { generateSlug } from '../utils/slugGenerator';
 import { trimWhitespace } from '../utils/sanitizer';
 import { useSubmissionLifecycle } from '../hooks/useSubmissionLifecycle';
 import { withClientTimeout } from '../utils/fetchWithTimeout';
+import { ImageUploadField } from './ImageUploadField';
+import { useImageUploadSession } from '../hooks/useImageUploadSession';
+import { secureUrl } from '../utils/secureUrl';
 
 interface CategoryModalProps {
   category?: ProductCategory;
@@ -40,33 +43,49 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
   );
 
   const { isSubmitting: loading, submittingRef, runSubmission } = useSubmissionLifecycle();
+  const imageSession = useImageUploadSession();
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const handleClose = () => {
+    if (uploadingImage) return;
+    imageSession.rollback();
+    onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current || uploadingImage) return;
 
     if (!formData.name.trim()) {
       showToast('Category name is required', 'error');
       return;
     }
 
-    if (!formData.icon.trim()) {
+    if (!(formData.icon || '').trim()) {
       showToast('Please select an icon', 'error');
       return;
     }
 
     try {
       await runSubmission(async () => {
-        const sanitizedData = {
-          ...formData,
+        const { image: _image, ...rest } = formData;
+        const image = (formData.image || '').trim();
+        const sanitizedData: ProductCategory = {
+          ...rest,
           name: trimWhitespace(formData.name),
-          description: trimWhitespace(formData.description)
+          description: trimWhitespace(formData.description),
+          // '' clears a removed image on update without writing undefined to RTDB.
+          ...(image ? { image } : category?.image ? { image: '' } : {}),
         };
 
         if (!sanitizedData.id) {
           sanitizedData.id = generateSlug(sanitizedData.name);
         }
-        await withClientTimeout(onSave(sanitizedData), 15000, 'Saving category timed out.');
+        await imageSession.saveWith(
+          () => withClientTimeout(onSave(sanitizedData), 15000, 'Saving category timed out.'),
+          [image],
+          [category?.image]
+        );
         showToast(category ? 'Category updated successfully' : 'Category added successfully', 'success');
         onClose();
       });
@@ -82,7 +101,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-lg w-full sm:max-w-lg max-h-[98vh] sm:max-h-[95vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center z-10 flex-shrink-0">
           <h2 className="text-xl sm:text-2xl font-bold text-navy pr-2">{category ? 'Edit Category' : 'Add New Category'}</h2>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition flex-shrink-0">
+          <button type="button" onClick={handleClose} aria-label="Close" disabled={uploadingImage} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition flex-shrink-0 disabled:opacity-50">
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
         </div>
@@ -135,6 +154,18 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
               </div>
             </div>
 
+            {/* Category image (optional) */}
+            <ImageUploadField
+              label="Category image (optional)"
+              value={formData.image || ''}
+              onChange={image => setFormData(prev => ({ ...prev, image }))}
+              folder="site-images/categories"
+              session={imageSession}
+              onBusyChange={setUploadingImage}
+              previewAspectClassName="aspect-square max-w-[12rem]"
+              hint="Shown instead of the icon where category images are displayed. Square images work best; converted to WebP automatically."
+            />
+
             {/* Order */}
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Display Order</label>
@@ -153,7 +184,11 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
             <div className="p-3 sm:p-4 bg-slate-50 rounded-2xl">
               <p className="text-xs text-slate-600 font-bold mb-3">Preview</p>
               <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-slate-200">
-                <IconRenderer name={formData.icon || 'layers'} className="w-5 sm:w-6 h-5 sm:h-6 text-navy flex-shrink-0" />
+                {formData.image ? (
+                  <img src={secureUrl(formData.image)} alt="" className="h-8 w-8 flex-shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <IconRenderer name={formData.icon || 'layers'} className="w-5 sm:w-6 h-5 sm:h-6 text-navy flex-shrink-0" />
+                )}
                 <div className="min-w-0">
                   <p className="font-bold text-navy text-sm line-clamp-1">{formData.name || 'Category Name'}</p>
                   <p className="text-xs text-slate-500 line-clamp-1">{formData.description || 'Category description'}</p>
@@ -165,14 +200,14 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4 sm:pt-6 border-t border-slate-200 mt-4 sm:mt-6">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="flex-1 px-4 sm:px-6 py-3 rounded-xl border-2 border-slate-200 font-bold text-slate-700 hover:bg-slate-50 transition text-sm sm:text-base"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || uploadingImage}
                 className="flex-1 px-4 sm:px-6 py-3 rounded-xl bg-navy text-white font-bold hover:bg-navy-light transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm sm:text-base"
               >
                 {loading ? (

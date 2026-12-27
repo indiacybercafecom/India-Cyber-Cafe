@@ -6,6 +6,80 @@ import { showToast } from './Toast';
 import { motion } from 'motion/react';
 import { useSubmissionLifecycle } from '../hooks/useSubmissionLifecycle';
 import { withClientTimeout } from '../utils/fetchWithTimeout';
+import { ImageUploadField } from './ImageUploadField';
+import { useImageUploadSession } from '../hooks/useImageUploadSession';
+import { isAnimatedOrVideoMediaUrl } from '../server/imagePolicy';
+
+/**
+ * How a service/sub-service visual is set:
+ * - class: icon class name (unchanged)
+ * - upload: image uploaded through the WebP pipeline (stored as an https URL, iconType/imageType 'url')
+ * - media: animated GIF / MP4 link (kept as a link; GIF/video URLs are not converted)
+ */
+type VisualMode = 'class' | 'upload' | 'media';
+
+interface SubVisualDraft {
+  mode: VisualMode;
+  iconClass: string;
+  imageUrl: string;
+  mediaUrl: string;
+}
+
+function deriveVisual(kind: 'class' | 'url' | undefined, value: string | undefined): SubVisualDraft {
+  const v = value || '';
+  if (kind === 'url') {
+    if (isAnimatedOrVideoMediaUrl(v)) return { mode: 'media', iconClass: '', imageUrl: '', mediaUrl: v };
+    return { mode: 'upload', iconClass: '', imageUrl: v, mediaUrl: '' };
+  }
+  return { mode: 'class', iconClass: v, imageUrl: '', mediaUrl: '' };
+}
+
+function visualValue(draft: SubVisualDraft): string {
+  if (draft.mode === 'upload') return draft.imageUrl.trim();
+  if (draft.mode === 'media') return draft.mediaUrl.trim();
+  return draft.iconClass.trim();
+}
+
+function validateMediaLink(url: string, original: string | undefined, label: string): string | null {
+  const value = url.trim();
+  if (!value) return `${label}: add a GIF or MP4 link, or switch to another option.`;
+  if (value === (original || '').trim()) return null; // unchanged legacy value keeps working
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:') return `${label}: the GIF/MP4 link must start with https://`;
+  } catch {
+    return `${label}: enter a valid GIF or MP4 link.`;
+  }
+  if (!isAnimatedOrVideoMediaUrl(value)) {
+    return `${label}: this link is not a GIF or MP4. Use "Upload image" for photos and icons.`;
+  }
+  return null;
+}
+
+const MODE_OPTIONS: Array<{ value: VisualMode; label: string }> = [
+  { value: 'class', label: 'Icon class' },
+  { value: 'upload', label: 'Upload image' },
+  { value: 'media', label: 'GIF / MP4 link' },
+];
+
+function ModeSwitch({ value, onChange, ariaLabel }: { value: VisualMode; onChange: (mode: VisualMode) => void; ariaLabel: string }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={ariaLabel}>
+      {MODE_OPTIONS.map(option => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={`text-xs font-bold px-3 py-2 sm:py-1.5 rounded-lg transition ${value === option.value ? 'bg-primary text-navy shadow-sm' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface ServiceBuilderModalProps {
   service: Service | null;
@@ -15,11 +89,20 @@ interface ServiceBuilderModalProps {
 
 export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilderModalProps) {
   const [name, setName] = useState(service?.name || '');
-  const [icon, setIcon] = useState(service?.icon || 'file-text');
-  const [iconType, setIconType] = useState<'class' | 'url'>(service?.iconType || 'class');
+  const initialIcon = deriveVisual(service?.iconType, service?.icon);
+  const [iconMode, setIconMode] = useState<VisualMode>(initialIcon.mode);
+  const [iconClass, setIconClass] = useState(initialIcon.mode === 'class' ? (service?.icon || 'file-text') : 'file-text');
+  const [iconImageUrl, setIconImageUrl] = useState(initialIcon.imageUrl);
+  const [iconMediaUrl, setIconMediaUrl] = useState(initialIcon.mediaUrl);
   const [description, setDescription] = useState(service?.description || '');
   const [fields, setFields] = useState<ServiceField[]>(service?.fields || []);
   const [subservices, setSubservices] = useState<SubService[]>(service?.subservices || []);
+  const [subVisuals, setSubVisuals] = useState<SubVisualDraft[]>(
+    () => (service?.subservices || []).map(ss => deriveVisual(ss.imageType, ss.image))
+  );
+  const imageSession = useImageUploadSession();
+  const [activeUploads, setActiveUploads] = useState(0);
+  const trackBusy = (busy: boolean) => setActiveUploads(count => Math.max(0, count + (busy ? 1 : -1)));
   const [css, setCss] = useState(service?.css || '');
   
   // JSON Mode states
@@ -44,6 +127,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
   const handleAddSubService = () => {
     const newIndex = subservices.length;
     setSubservices([...subservices, { name: '', charge: 0, paymentMethods: ['razorpay', 'cash'] }]);
+    setSubVisuals([...subVisuals, { mode: 'class', iconClass: '', imageUrl: '', mediaUrl: '' }]);
     setExpandedSubServices({ ...expandedSubServices, [newIndex]: true });
   };
 
@@ -117,8 +201,24 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
     });
   };
 
+  const updateSubVisual = (index: number, patch: Partial<SubVisualDraft>) => {
+    setSubVisuals(prev => prev.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
+  };
+
+  const removeSubService = (index: number) => {
+    setSubservices(subservices.filter((_, idx) => idx !== index));
+    setSubVisuals(subVisuals.filter((_, idx) => idx !== index));
+  };
+
+  const handleClose = () => {
+    if (activeUploads > 0) return;
+    imageSession.rollback();
+    onClose();
+  };
+
   const handleSave = async () => {
     if (submittingRef.current) return;
+    if (activeUploads > 0) return showToast('Wait for image uploads to finish.', 'error');
     if (!name || !name.trim()) return showToast('Service name is required', 'error');
     if (!description || !description.trim()) return showToast('Service description is required', 'error');
 
@@ -138,6 +238,46 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
       return;
     }
 
+    // Main service visual
+    let icon: string;
+    let iconType: 'class' | 'url';
+    if (iconMode === 'upload') {
+      if (!iconImageUrl.trim()) return showToast('Upload a service image, or choose Icon class.', 'error');
+      icon = iconImageUrl.trim();
+      iconType = 'url';
+    } else if (iconMode === 'media') {
+      const mediaError = validateMediaLink(iconMediaUrl, service?.iconType === 'url' ? service?.icon : undefined, 'Service icon');
+      if (mediaError) return showToast(mediaError, 'error');
+      icon = iconMediaUrl.trim();
+      iconType = 'url';
+    } else {
+      icon = iconClass.trim() || 'file-text';
+      iconType = 'class';
+    }
+
+    // Sub-service visuals
+    const originalSubs = service?.subservices || [];
+    const composedSubservices: SubService[] = [];
+    for (let index = 0; index < subservicesToSave.length; index++) {
+      const { image: _oldImage, imageType: oldImageType, ...rest } = subservicesToSave[index];
+      const draft = subVisuals[index] || deriveVisual(oldImageType, _oldImage);
+      const label = `Sub-service "${rest.name || index + 1}"`;
+      if (draft.mode === 'media') {
+        const original = originalSubs.find(o => o.image === draft.mediaUrl.trim());
+        const mediaError = validateMediaLink(draft.mediaUrl, original?.image, label);
+        if (mediaError) return showToast(mediaError, 'error');
+      }
+      const value = visualValue(draft);
+      const next: SubService = { ...rest };
+      if (draft.mode === 'class') {
+        if (oldImageType !== undefined || value) next.imageType = 'class';
+      } else {
+        next.imageType = 'url';
+      }
+      if (value) next.image = value;
+      composedSubservices.push(next);
+    }
+
     const newService: Service = {
       id: service?.id || name.toLowerCase().replace(/ /g, '-'),
       name: name.trim(),
@@ -145,12 +285,26 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
       iconType,
       description: description.trim(),
       fields: fieldsToSave,
-      subservices: subservicesToSave,
+      subservices: composedSubservices,
       css
     };
+
+    const referencedImages = [
+      newService.iconType === 'url' ? newService.icon : '',
+      ...composedSubservices.map(ss => (ss.imageType === 'url' ? ss.image : '')),
+    ];
+    const previouslySavedImages = [
+      service?.iconType === 'url' ? service.icon : '',
+      ...originalSubs.map(ss => (ss.imageType === 'url' ? ss.image : '')),
+    ];
+
     try {
       await runSubmission(async () => {
-        await withClientTimeout(Promise.resolve(onSave(newService)), 15000, 'Saving service timed out.');
+        await imageSession.saveWith(
+          () => withClientTimeout(Promise.resolve(onSave(newService)), 15000, 'Saving service timed out.'),
+          referencedImages,
+          previouslySavedImages
+        );
       });
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
@@ -169,7 +323,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
       >
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center flex-shrink-0 z-10">
           <h3 className="text-xl sm:text-2xl font-bold text-navy">Service Builder</h3>
-          <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition">
+          <button type="button" onClick={handleClose} disabled={activeUploads > 0} aria-label="Close service builder" className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-full transition disabled:opacity-50">
             <IconRenderer name="x" className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
           </button>
         </div>
@@ -181,66 +335,75 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
               <input type="text" className="input-field text-sm" value={name} onChange={e => setName(e.target.value)} placeholder="e.g., Passport Application" />
             </div>
             <div className="space-y-2">
-              <label className="block font-bold text-navy text-sm sm:text-base">Icon</label>
-              <div className="flex gap-2 mb-2 flex-wrap">
-                <button 
-                  onClick={() => setIconType('class')}
-                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition ${iconType === 'class' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
-                >
-                  Icon Class
-                </button>
-                <button 
-                  onClick={() => setIconType('url')}
-                  className={`text-xs font-bold px-3 py-2 sm:py-1 rounded-lg transition ${iconType === 'url' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
-                >
-                  Image/GIF/MP4 URL
-                </button>
-              </div>
-              {iconType === 'class' ? (
-                <input 
-                  type="text" 
-                  className="input-field text-sm" 
-                  value={icon} 
-                  onChange={e => setIcon(e.target.value)} 
-                  placeholder="e.g., fingerprint, file-text, shield" 
+              <span className="block font-bold text-navy text-sm sm:text-base">Service icon or image</span>
+              <ModeSwitch value={iconMode} onChange={setIconMode} ariaLabel="Service icon type" />
+              {iconMode === 'class' && (
+                <div className="space-y-1">
+                  <label htmlFor="service-icon-class" className="block text-xs font-semibold text-ink-muted">Icon class name</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="service-icon-class"
+                      type="text"
+                      className="input-field text-sm"
+                      value={iconClass}
+                      onChange={e => setIconClass(e.target.value)}
+                      placeholder="e.g., fingerprint, file-text, shield"
+                    />
+                    <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-line bg-white" aria-hidden="true">
+                      <IconRenderer name={iconClass || 'file-text'} className="h-5 w-5 text-navy" />
+                    </span>
+                  </div>
+                </div>
+              )}
+              {iconMode === 'upload' && (
+                <ImageUploadField
+                  label="Service image"
+                  value={iconImageUrl}
+                  onChange={setIconImageUrl}
+                  folder="site-images/services"
+                  session={imageSession}
+                  onBusyChange={trackBusy}
+                  required
+                  hint="Recommended poster size: 1050 × 600 px (7:4 ratio). Converted to WebP automatically."
                 />
-              ) : (
-                <div className="space-y-3">
-                  <input 
-                    type="text" 
-                    className="input-field text-sm" 
-                    value={icon} 
-                    onChange={e => setIcon(e.target.value)} 
-                    placeholder="e.g., https://example.com/icon.png or https://example.com/animation.gif" 
+              )}
+              {iconMode === 'media' && (
+                <div className="space-y-2">
+                  <label htmlFor="service-icon-media" className="block text-xs font-semibold text-ink-muted">Animated GIF or MP4 link</label>
+                  <input
+                    id="service-icon-media"
+                    type="url"
+                    className="input-field text-sm"
+                    value={iconMediaUrl}
+                    onChange={e => { setIconMediaUrl(e.target.value); handleMediaLoad('service-icon'); }}
+                    placeholder="https://example.com/animation.gif or .mp4"
                   />
-                  <p className="text-xs text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
-                  {icon && !mediaErrors['service-icon'] && (
+                  <p className="text-xs text-slate-500">For animations only. Photos and icons use Upload image. Recommended size: 1050 × 600 px (7:4).</p>
+                  {iconMediaUrl && !mediaErrors['service-icon'] && (
                     <div className="w-full aspect-[7/4] bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200 overflow-hidden">
-                      {icon.toLowerCase().endsWith('.mp4') ? (
-                        <video 
-                          src={icon} 
-                          className="w-full h-full object-contain" 
-                          muted 
-                          autoPlay 
-                          loop 
+                      {iconMediaUrl.toLowerCase().split('?')[0].endsWith('.mp4') ? (
+                        <video
+                          src={iconMediaUrl}
+                          className="w-full h-full object-contain"
+                          muted
+                          autoPlay
+                          loop
                           playsInline
                           onError={() => handleMediaError('service-icon')}
-                          onLoadStart={() => handleMediaLoad('service-icon')}
                         />
                       ) : (
-                        <img 
-                          src={icon} 
-                          alt="Preview" 
-                          className="w-full h-full object-contain" 
+                        <img
+                          src={iconMediaUrl}
+                          alt="Service media preview"
+                          className="w-full h-full object-contain"
                           onError={() => handleMediaError('service-icon')}
-                          onLoad={() => handleMediaLoad('service-icon')}
                         />
                       )}
                     </div>
                   )}
                   {mediaErrors['service-icon'] && (
-                    <div className="bg-red-50 border-2 border-red-200 rounded-xl p-3 text-center">
-                      <p className="text-sm text-red-600">Failed to load image. Check the URL.</p>
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
+                      <p className="text-sm text-red-700">This link could not be loaded. Check the URL.</p>
                     </div>
                   )}
                 </div>
@@ -308,86 +471,91 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
                             newSS[i].originalCharge = Number.isFinite(originalCharge) ? originalCharge : undefined;
                             setSubservices(newSS);
                           }} />
-                          <button onClick={() => setSubservices(subservices.filter((_, idx) => idx !== i))} className="text-red-500 hover:text-red-700 transition p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
+                          <button type="button" aria-label={`Delete sub-service ${i + 1}`} onClick={() => removeSubService(i)} className="text-red-500 hover:text-red-700 transition p-2 rounded-lg hover:bg-red-50 w-full sm:w-auto">
                             <IconRenderer name="trash" className="w-5 h-5 mx-auto sm:mx-0" />
                           </button>
                         </div>
 
-                        {/* Sub-service image/background */}
+                        {/* Sub-service display image */}
                         <div className="space-y-3 bg-slate-50 rounded-lg sm:rounded-xl p-3 sm:p-4 border-2 border-slate-100">
-                          <div className="flex justify-between items-center gap-2 flex-wrap">
-                            <h5 className="text-xs font-bold text-navy/70">Display Image</h5>
-                            <div className="flex gap-2">
-                              <button 
-                                onClick={() => {
-                                  const newSS = [...subservices];
-                                  newSS[i].imageType = newSS[i].imageType === 'url' ? 'class' : 'url';
-                                  setSubservices(newSS);
-                                }}
-                                className={`text-xs font-bold px-2 py-1.5 rounded-lg transition ${ss.imageType === 'url' ? 'bg-primary text-navy shadow-md' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}`}
-                              >
-                                {ss.imageType === 'url' ? 'Image or video' : 'Icon class'}
-                              </button>
-                            </div>
-                          </div>
-                          
-                          {ss.imageType === 'url' ? (
-                            <div className="space-y-2">
-                              <input 
-                                type="text" 
-                                className="input-field text-xs sm:text-sm" 
-                                value={ss.image || ''} 
-                                onChange={e => {
-                                  const newSS = [...subservices];
-                                  newSS[i].image = e.target.value;
-                                  setSubservices(newSS);
-                                }}
-                                placeholder="https://example.com/image.jpg" 
-                              />
-                              <p className="text-xs text-slate-500">Recommended poster size: 1050 × 600 px (7:4 ratio)</p>
-                              {ss.image && !mediaErrors[`sub-${i}`] && (
-                                <div className="w-full aspect-[7/4] bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200 overflow-hidden">
-                                  {ss.image.toLowerCase().endsWith('.mp4') ? (
-                                    <video 
-                                      src={ss.image} 
-                                      className="w-full h-full object-contain" 
-                                      muted 
-                                      autoPlay 
-                                      loop 
-                                      playsInline
-                                      onError={() => handleMediaError(`sub-${i}`)}
-                                      onLoadStart={() => handleMediaLoad(`sub-${i}`)}
+                          <span className="block text-xs font-bold text-navy/70">Display image</span>
+                          {(() => {
+                            const draft = subVisuals[i] || deriveVisual(ss.imageType, ss.image);
+                            return (
+                              <>
+                                <ModeSwitch
+                                  value={draft.mode}
+                                  onChange={mode => updateSubVisual(i, { ...draft, mode })}
+                                  ariaLabel={`Display image type for sub-service ${i + 1}`}
+                                />
+                                {draft.mode === 'class' && (
+                                  <div className="space-y-1">
+                                    <label htmlFor={`sub-icon-class-${i}`} className="block text-xs font-semibold text-ink-muted">Icon class name</label>
+                                    <input
+                                      id={`sub-icon-class-${i}`}
+                                      type="text"
+                                      className="input-field text-xs sm:text-sm"
+                                      value={draft.iconClass}
+                                      onChange={e => updateSubVisual(i, { iconClass: e.target.value })}
+                                      placeholder="e.g., file-text, shield"
                                     />
-                                  ) : (
-                                    <img 
-                                      src={ss.image} 
-                                      alt="Preview" 
-                                      className="w-full h-full object-contain" 
-                                      onError={() => handleMediaError(`sub-${i}`)}
-                                      onLoad={() => handleMediaLoad(`sub-${i}`)}
+                                  </div>
+                                )}
+                                {draft.mode === 'upload' && (
+                                  <ImageUploadField
+                                    label="Sub-service image"
+                                    value={draft.imageUrl}
+                                    onChange={url => updateSubVisual(i, { imageUrl: url })}
+                                    folder="site-images/subservices"
+                                    session={imageSession}
+                                    onBusyChange={trackBusy}
+                                    hint="Recommended poster size: 1050 × 600 px (7:4 ratio). Converted to WebP automatically."
+                                  />
+                                )}
+                                {draft.mode === 'media' && (
+                                  <div className="space-y-2">
+                                    <label htmlFor={`sub-media-${i}`} className="block text-xs font-semibold text-ink-muted">Animated GIF or MP4 link</label>
+                                    <input
+                                      id={`sub-media-${i}`}
+                                      type="url"
+                                      className="input-field text-xs sm:text-sm"
+                                      value={draft.mediaUrl}
+                                      onChange={e => { updateSubVisual(i, { mediaUrl: e.target.value }); handleMediaLoad(`sub-${i}`); }}
+                                      placeholder="https://example.com/animation.gif or .mp4"
                                     />
-                                  )}
-                                </div>
-                              )}
-                              {mediaErrors[`sub-${i}`] && (
-                                <div className="bg-red-50 border-2 border-red-200 rounded-lg p-2 text-center">
-                                  <p className="text-xs text-red-600">Failed to load image</p>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <input 
-                              type="text" 
-                              className="input-field text-xs sm:text-sm" 
-                              value={ss.image || ''} 
-                              onChange={e => {
-                                const newSS = [...subservices];
-                                newSS[i].image = e.target.value;
-                                setSubservices(newSS);
-                              }}
-                              placeholder="e.g., file-text, shield" 
-                            />
-                          )}
+                                    <p className="text-xs text-slate-500">For animations only. Photos use Upload image.</p>
+                                    {draft.mediaUrl && !mediaErrors[`sub-${i}`] && (
+                                      <div className="w-full aspect-[7/4] bg-slate-100 rounded-xl flex items-center justify-center border border-slate-200 overflow-hidden">
+                                        {draft.mediaUrl.toLowerCase().split('?')[0].endsWith('.mp4') ? (
+                                          <video
+                                            src={draft.mediaUrl}
+                                            className="w-full h-full object-contain"
+                                            muted
+                                            autoPlay
+                                            loop
+                                            playsInline
+                                            onError={() => handleMediaError(`sub-${i}`)}
+                                          />
+                                        ) : (
+                                          <img
+                                            src={draft.mediaUrl}
+                                            alt="Sub-service media preview"
+                                            className="w-full h-full object-contain"
+                                            onError={() => handleMediaError(`sub-${i}`)}
+                                          />
+                                        )}
+                                      </div>
+                                    )}
+                                    {mediaErrors[`sub-${i}`] && (
+                                      <div className="bg-red-50 border border-red-200 rounded-lg p-2 text-center">
+                                        <p className="text-xs text-red-700">This link could not be loaded.</p>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                         
                         {/* Sub-service specific fields */}
@@ -691,7 +859,7 @@ export function ServiceBuilderModal({ service, onClose, onSave }: ServiceBuilder
 
         </div>
 
-        <button onClick={handleSave} disabled={saving} className="btn-primary w-full py-3 sm:py-4 text-base sm:text-lg font-bold flex-shrink-0 rounded-b-2xl sm:rounded-b-3xl disabled:opacity-50">{saving ? 'Saving...' : 'Save Service'}</button>
+        <button type="button" onClick={handleSave} disabled={saving || activeUploads > 0} className="btn-primary w-full py-3 sm:py-4 text-base sm:text-lg font-bold flex-shrink-0 rounded-b-2xl sm:rounded-b-3xl disabled:opacity-50">{saving ? 'Saving...' : activeUploads > 0 ? 'Uploading image…' : 'Save Service'}</button>
       </motion.div>
     </div>
   );

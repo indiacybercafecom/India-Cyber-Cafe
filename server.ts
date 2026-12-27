@@ -11,6 +11,7 @@ import { getMetadataForUrl, injectOpenGraphMetadata, isSocialCrawler } from "./s
 import { driveRouter } from "./src/server/driveRoutes.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
 import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
+import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adminImageService.js";
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
 import {
@@ -655,6 +656,9 @@ async function startServer() {
   app.get("/api/store/downloads/:token", handleDigitalDownload);
   app.post("/api/store/reviews", handleSubmitStoreReview);
   app.post("/api/admin/store/digital-upload", handleAdminUploadDigitalFile);
+  // Centralized WebP image pipeline: admin fallback when deployed Storage rules reject a direct upload/delete.
+  app.post("/api/admin/images/upload", handleAdminImageUpload);
+  app.post("/api/admin/images/delete", handleAdminImageDelete);
   app.get("/api/admin/store/products/:productId/digital-resources", handleAdminGetDigitalProductResources);
   app.put("/api/admin/store/products/:productId/digital-resources", handleAdminSaveDigitalProductResources);
   app.delete("/api/admin/store/products/:productId/digital-resources", handleAdminDeleteDigitalProductResources);

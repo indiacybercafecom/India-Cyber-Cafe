@@ -38,15 +38,15 @@ export interface SubService {
   paymentMethods: string[]; // e.g., ['cash', 'razorpay', 'pay_after_work', 'free']
   gatewayIds?: string[]; // IDs of specific PaymentGateway objects
   fields?: ServiceField[];
-  image?: string; // Image/GIF/MP4 URL for sub-service display
-  imageType?: 'class' | 'url'; // 'class' for icon classes, 'url' for image/gif/mp4 links
+  image?: string; // Icon class (imageType 'class'), uploaded WebP image URL, or legacy image/GIF/MP4 link (imageType 'url')
+  imageType?: 'class' | 'url'; // 'class' for icon classes, 'url' for uploaded images and GIF/MP4 links
 }
 
 export interface Service {
   id: string;
   name: string;
   icon: string;
-  iconType?: 'class' | 'url'; // 'class' for icon class names, 'url' for image/gif/mp4 links
+  iconType?: 'class' | 'url'; // 'class' for icon class names, 'url' for uploaded images and GIF/MP4 links
   description: string;
   fields: ServiceField[];
   subservices: SubService[];
@@ -127,6 +127,8 @@ export interface ProductCategory {
   name: string;
   description: string;
   icon?: string;
+  /** Optional uploaded category image (WebP via the central image pipeline). Falls back to `icon` when absent. */
+  image?: string;
   order?: number;
 }
 
@@ -211,7 +213,7 @@ export interface FormDocument {
   previewUrl: string;
   downloadUrl: string;
   fileType: 'PDF';
-  thumbnailUrl?: string;
+  thumbnailUrl?: string; // optional uploaded WebP thumbnail (legacy external links still render)
   active: boolean;
   createdAt?: string;
   updatedAt?: string;

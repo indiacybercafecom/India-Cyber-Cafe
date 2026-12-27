@@ -14,6 +14,8 @@ import { DocumentCategoryModal } from '../components/DocumentCategoryModal';
 import { OrderManageModal } from '../components/OrderManageModal';
 import { exportDataComprehensive } from '../services/exportService';
 import { generateSlug } from '../utils/slugGenerator';
+import { secureUrl } from '../utils/secureUrl';
+import { deleteOwnedImage } from '../services/uploadService';
 import { fetchAdminPrivacyRequests, updatePrivacyRequestStatus, PRIVACY_REQUEST_CATEGORIES } from '../services/privacyRequestService';
 import { UserAvatar } from '../components/UserAvatar';
 import { VisitorAnalyticsDashboard } from '../components/VisitorAnalyticsDashboard';
@@ -283,6 +285,32 @@ export function Admin({
     });
   };
 
+  // Catalog image cleanup: after a record is deleted, remove its site-owned
+  // Storage images unless another record still uses the same URL. External
+  // links and non-catalog files are never touched (see deleteOwnedImage).
+  const collectCatalogImageUrls = (exclude: { productId?: string; categoryId?: string; serviceId?: string; documentId?: string }) => {
+    const urls = new Set<string>();
+    products.forEach(p => { if (p.id !== exclude.productId) (p.images || []).forEach(u => u && urls.add(u)); });
+    productCategories.forEach(c => { if (c.id !== exclude.categoryId && c.image) urls.add(c.image); });
+    services.forEach(s => {
+      if (s.id === exclude.serviceId) return;
+      if (s.iconType === 'url' && s.icon) urls.add(s.icon);
+      (s.subservices || []).forEach(ss => { if (ss.imageType === 'url' && ss.image) urls.add(ss.image); });
+    });
+    documents.forEach(d => { if (d.id !== exclude.documentId && d.thumbnailUrl) urls.add(d.thumbnailUrl); });
+    return urls;
+  };
+
+  const cleanupDeletedRecordImages = (
+    imageUrls: Array<string | undefined>,
+    exclude: { productId?: string; categoryId?: string; serviceId?: string; documentId?: string }
+  ) => {
+    const stillUsed = collectCatalogImageUrls(exclude);
+    Array.from(new Set(imageUrls.filter((u): u is string => Boolean(u))))
+      .filter(url => !stillUsed.has(url))
+      .forEach(url => { void deleteOwnedImage(url); });
+  };
+
   const handleDeleteProduct = (id: string) => {
     setConfirmConfig({
       isOpen: true,
@@ -292,7 +320,9 @@ export function Admin({
       onConfirm: async () => {
         try {
           if (onDeleteProduct) {
+            const removed = products.find(p => p.id === id);
             await onDeleteProduct(id);
+            cleanupDeletedRecordImages(removed?.images || [], { productId: id });
             showToast('Product deleted successfully');
           }
         } catch (error: any) {
@@ -311,7 +341,9 @@ export function Admin({
       onConfirm: async () => {
         try {
           if (onDeleteCategory) {
+            const removed = productCategories.find(c => c.id === id);
             await onDeleteCategory(id);
+            cleanupDeletedRecordImages([removed?.image], { categoryId: id });
             showToast('Category deleted successfully');
           }
         } catch (error: any) {
@@ -328,7 +360,12 @@ export function Admin({
       message: 'Are you sure you want to delete this PDF? This action cannot be undone.',
       type: 'danger',
       onConfirm: async () => {
-        try { await onDeleteDocument?.(id); showToast('PDF deleted successfully'); }
+        try {
+          const removed = documents.find(d => d.id === id);
+          await onDeleteDocument?.(id);
+          cleanupDeletedRecordImages([removed?.thumbnailUrl], { documentId: id });
+          showToast('PDF deleted successfully');
+        }
         catch (error: any) { showToast(error, 'error', 'Failed to delete PDF'); }
       }
     });
@@ -434,7 +471,17 @@ export function Admin({
       type: 'danger',
       onConfirm: async () => {
         try {
+          const removed = services.find(s => s.id === id);
           await onDeleteService(id);
+          cleanupDeletedRecordImages(
+            removed
+              ? [
+                  removed.iconType === 'url' ? removed.icon : undefined,
+                  ...(removed.subservices || []).map(ss => (ss.imageType === 'url' ? ss.image : undefined)),
+                ]
+              : [],
+            { serviceId: id }
+          );
           showToast('Service deleted successfully', 'success');
         } catch (error: any) {
           showToast(error, 'error', 'Failed to delete service');
@@ -1088,7 +1135,11 @@ export function Admin({
                 {productCategories.map(cat => (
                   <div key={cat.id} className="group w-52 shrink-0 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-navy">
                     <div className="flex items-start justify-between mb-3">
-                      <IconRenderer name={cat.icon || 'layers'} className="w-6 h-6 text-navy" />
+                      {cat.image ? (
+                        <img src={secureUrl(cat.image)} alt="" className="h-8 w-8 rounded-lg object-cover" loading="lazy" />
+                      ) : (
+                        <IconRenderer name={cat.icon || 'layers'} className="w-6 h-6 text-navy" />
+                      )}
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
                         <button
                           onClick={() => { setSelectedCategory(cat); setIsCategoryModalOpen(true); }}
@@ -1467,25 +1518,22 @@ export function Admin({
           category={selectedCategory || undefined}
           onClose={() => { setIsCategoryModalOpen(false); setSelectedCategory(null); }}
           onSave={async (categoryData) => {
-            try {
-              const existingCategory = productCategories.find(c => c.id === categoryData.id);
-              
-              if (existingCategory && selectedCategory) {
-                // Update existing category
-                if (onUpdateCategory) {
-                  const { id, ...dataToUpdate } = categoryData;
-                  await onUpdateCategory(id, dataToUpdate);
-                  showToast('Category updated successfully', 'success');
-                }
-              } else {
-                // Add new category
-                if (onAddCategory) {
-                  await onAddCategory(categoryData);
-                  showToast('Category added successfully', 'success');
-                }
+            // Errors propagate to CategoryModal, which reports them and keeps its
+            // uploaded image until the save really succeeds.
+            const existingCategory = productCategories.find(c => c.id === categoryData.id);
+
+            if (existingCategory && selectedCategory) {
+              // Update existing category
+              if (onUpdateCategory) {
+                const { id, ...dataToUpdate } = categoryData;
+                await onUpdateCategory(id, dataToUpdate);
               }
-            } catch (error: any) {
-              showToast(error, 'error', 'Failed to save category');
+            } else {
+              // Add new category
+              if (onAddCategory) {
+                const { image, ...rest } = categoryData;
+                await onAddCategory(image ? categoryData : rest);
+              }
             }
           }}
         />

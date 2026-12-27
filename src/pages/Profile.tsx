@@ -6,7 +6,8 @@ import { showToast } from '../components/Toast';
 import { SEO } from '../components/SEO';
 import { IconRenderer } from '../components/Icons';
 import { updateProfileApi } from '../services/emailService';
-import { uploadFileWithRetry } from '../services/uploadService';
+import { uploadImageAsWebP, validateImageFile } from '../services/uploadService';
+import { IMAGE_INPUT_ACCEPT } from '../server/imagePolicy';
 import { useSubmissionLifecycle } from '../hooks/useSubmissionLifecycle';
 import { sanitizeAddress, trimWhitespace } from '../utils/sanitizer';
 import { normalizeIndianMobile, mapAuthError } from '../services/authService';
@@ -48,22 +49,22 @@ export function Profile({ user }: ProfileProps) {
     const file = e.target.files?.[0];
     if (!file || submittingRef.current) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast('Please select an image file', 'error');
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('File size too large. Please select an image under 2MB.', 'error');
+    try {
+      validateImageFile(file);
+    } catch (validationError: any) {
+      showToast(validationError?.message || 'Please select a JPG, PNG or WebP image.', 'error');
+      e.target.value = '';
       return;
     }
 
     try {
       await runSubmission(async ({ signal, setPhase }) => {
         setPhase('uploading');
-        const url = await uploadFileWithRetry(file, {
-          category: 'avatars',
+        // Converted to WebP by the central pipeline; avatars are capped at 1024 px (aspect ratio kept).
+        const { url } = await uploadImageAsWebP(file, {
+          folder: 'avatars',
           maxSizeBytes: 2 * 1024 * 1024,
+          maxDimension: 1024,
           signal,
         });
         setPhase('submitting');
@@ -174,7 +175,7 @@ export function Profile({ user }: ProfileProps) {
               type="file"
               id="avatar-upload"
               className="hidden"
-              accept="image/*"
+              accept={IMAGE_INPUT_ACCEPT}
               onChange={handleAvatarChange}
               disabled={loading}
             />

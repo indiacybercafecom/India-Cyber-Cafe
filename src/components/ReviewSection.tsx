@@ -3,7 +3,8 @@ import { IconRenderer } from './Icons';
 import { ProductReview, UserProfile } from '../types';
 import { showToast } from './Toast';
 import { submitStoreReviewApi } from '../services/emailService';
-import { uploadFilesBounded, uploadFileWithRetry } from '../services/uploadService';
+import { uploadFilesBounded, uploadImageAsWebP, validateImageFile } from '../services/uploadService';
+import { IMAGE_INPUT_ACCEPT } from '../server/imagePolicy';
 import { useSubmissionLifecycle } from '../hooks/useSubmissionLifecycle';
 import { trimWhitespace } from '../utils/sanitizer';
 
@@ -33,15 +34,11 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
     }
 
     files.forEach((file: File) => {
-      // Validate file size (max 2MB)
-      if (file.size > 2 * 1024 * 1024) {
-        showToast('Image size must be less than 2MB', 'error');
-        return;
-      }
-
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        showToast('Please select image files only', 'error');
+      // Validate type/size; the image is converted to WebP (max 2 MB) on submit.
+      try {
+        validateImageFile(file);
+      } catch (validationError: any) {
+        showToast(validationError?.message || 'Please select JPG, PNG or WebP images only', 'error');
         return;
       }
 
@@ -78,12 +75,13 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
           imageUrls = await uploadFilesBounded(
             imageFiles,
             (file, _idx, reportItemProgress) =>
-              uploadFileWithRetry(file, {
-                category: `reviews/${productId}`,
+              uploadImageAsWebP(file, {
+                folder: `reviews/${productId}`,
                 maxSizeBytes: 2 * 1024 * 1024,
+                maxDimension: 2048,
                 signal,
                 onProgress: reportItemProgress,
-              }),
+              }).then(result => result.url),
             { concurrency: 3, signal }
           );
         }
@@ -235,7 +233,7 @@ export function ReviewSection({ reviews, productId, productName = 'Product', use
                   <input
                     type="file"
                     multiple
-                    accept="image/*"
+                    accept={IMAGE_INPUT_ACCEPT}
                     onChange={handleImageSelect}
                     className="hidden"
                   />

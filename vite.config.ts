@@ -30,6 +30,11 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    optimizeDeps: {
+      // libwebp WASM encoder (fallback for browsers without native WebP canvas encoding)
+      // loads its .wasm relative to the module, so it must not be pre-bundled in dev.
+      exclude: ['@jsquash/webp'],
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.

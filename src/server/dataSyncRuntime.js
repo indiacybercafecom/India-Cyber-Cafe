@@ -111,6 +111,7 @@ async function syncCategories() {
     name: category.name || '',
     description: category.description || '',
     icon: category.icon,
+    ...(category.image ? { image: category.image } : {}),
     order: category.order,
   }));
   const output = { version: 1, generatedAt: new Date().toISOString(), categories: validated };
