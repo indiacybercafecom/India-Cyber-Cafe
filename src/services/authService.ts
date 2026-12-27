@@ -295,6 +295,20 @@ export async function signInWithGoogle(options?: { avoidRedirect?: boolean }): P
     typeof navigator !== 'undefined' ? navigator.userAgent : ''
   );
 
+  // Android app WebView: never run popup/redirect inside the WebView (it navigates the WebView
+  // away to the Firebase auth handler, so the app's code handoff later lands on a page without
+  // window.ICCAppAuth and times out). Hand Google sign-in to the native app (Chrome Custom Tab).
+  if (typeof window !== 'undefined') {
+    const native: any = (window as any).AndroidAuthBridge || (window as any).IccNativeApp;
+    if (native && typeof native.openGoogleLogin === 'function') {
+      try {
+        console.info('[appAuthBridge] stage', 'native_google_login');
+        native.openGoogleLogin(`${window.location.origin}/auth/google-start?app_mode=1`);
+        return { success: true }; // the app completes sign-in via window.ICCAppAuth
+      } catch { /* fall through to web flow */ }
+    }
+  }
+
   try {
     let result;
     if (isMobile) {
