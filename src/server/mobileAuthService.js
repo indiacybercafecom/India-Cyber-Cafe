@@ -131,36 +131,8 @@ export function createMobileAuthRouter() {
     const router = express.Router();
     const sweep = setInterval(sweepExpired, 5 * 60_000);
     sweep.unref?.();
-    router.post('/api/auth/mobile-session-exchange', async (req, res) => {
-        noStore(res);
-        if (rateLimited(req))
-            return res.status(429).json({ ok: false, error: 'rate_limited' });
-        const header = String(req.headers.authorization || '');
-        const idToken = (header.startsWith('Bearer ') ? header.slice(7) : String(req.body?.idToken || '')).trim();
-        if (!idToken || idToken.length > 8192)
-            return res.status(400).json({ ok: false, error: 'missing_id_token' });
-        const admin = getFirebaseAdminServices();
-        if (!admin)
-            return res.status(503).json({ ok: false, error: 'auth_unavailable' });
-        try {
-            const decoded = await admin.auth.verifyIdToken(idToken, true);
-            const { code, expiresAt } = await createExchangeCode(decoded.uid);
-            return res.status(200).json({ ok: true, code, expiresAt, expiresIn: Math.round(CODE_TTL_MS / 1000), callbackUrl: `/app-auth/callback?code=${code}` });
-        }
-        catch (err) {
-            const c = String(err?.code || '');
-            if (c.startsWith('auth/'))
-                logMobileAuth('exchange_rejected', { reason: c });
-            if (c.startsWith('auth/'))
-                return res.status(401).json({ ok: false, error: 'invalid_id_token' });
-            console.error('[mobileAuth] exchange failed:', err?.message || err);
-            return res.status(500).json({ ok: false, error: 'exchange_failed' });
-        }
-    });
-    router.post('/api/auth/redeem-exchange-code', express.urlencoded({ extended: false, limit: '4kb' }), express.text({ type: 'text/plain', limit: '4kb' }), async (req, res) => {
-        noStore(res);
-        if (rateLimited(req, 30))
-            return res.status(429).json({ ok: false, error: 'rate_limited' });
+    const bodyParsers = [express.urlencoded({ extended: false, limit: '8kb' }), express.text({ type: 'text/plain', limit: '8kb' })];
+    const readBody = (req) => {
         let body = req.body;
         if (typeof body === 'string') {
             try {
@@ -170,25 +142,91 @@ export function createMobileAuthRouter() {
                 body = { code: body };
             }
         }
-        const code = String(body?.code ?? req.query?.code ?? '').trim();
+        return body || {};
+    };
+    // Every response carries both `success` (Android contract) and `ok` (website).
+    const send = (res, status, payload) => {
+        const success = status >= 200 && status < 300;
+        return res.status(status).json({ success, ok: success, ...payload });
+    };
+    /** Code -> Firebase custom token (single use). Shared by both endpoints. */
+    async function redeemCode(req, res, rawCode, endpoint) {
+        const code = String(rawCode || '').trim();
         if (!CODE_PATTERN.test(code)) {
-            logMobileAuth('redeem_rejected', { reason: 'bad_format', len: code.length, contentType: String(req.headers['content-type'] || '') });
-            return res.status(400).json({ ok: false, error: 'invalid_code' });
+            logMobileAuth('redeem_rejected', { endpoint, reason: 'bad_format', len: code.length, contentType: String(req.headers['content-type'] || '') });
+            return send(res, 400, { error: 'invalid_code', message: 'Exchange code is missing or malformed.' });
         }
         const admin = getFirebaseAdminServices();
         if (!admin)
-            return res.status(503).json({ ok: false, error: 'auth_unavailable' });
+            return send(res, 503, { error: 'auth_unavailable', message: 'Authentication service unavailable.' });
         try {
             const consumed = await consumeExchangeCode(code);
-            if ('error' in consumed)
-                return res.status(consumed.error === 'expired_code' ? 410 : 400).json({ ok: false, error: consumed.error });
+            if ('error' in consumed) {
+                return send(res, consumed.error === 'expired_code' ? 410 : 400, {
+                    error: consumed.error,
+                    message: consumed.error === 'expired_code' ? 'Exchange code expired.' : 'Exchange code invalid or already used.'
+                });
+            }
+            // Confirm the UID still exists and is enabled before minting a token.
+            const record = await admin.auth.getUser(consumed.uid);
+            if (record.disabled) {
+                logMobileAuth('redeem_rejected', { endpoint, reason: 'user_disabled' });
+                return send(res, 403, { error: 'user_disabled', message: 'This account is disabled.' });
+            }
             const customToken = await admin.auth.createCustomToken(consumed.uid, { via: 'android_app_google' });
-            return res.status(200).json({ ok: true, customToken, uid: consumed.uid });
+            logMobileAuth('custom_token_issued', { endpoint, id: logId(code) });
+            return send(res, 200, { customToken, uid: consumed.uid, email: record.email || null, tokenType: 'firebase_custom_token', expiresIn: 3600 });
         }
         catch (err) {
-            console.error('[mobileAuth] redeem failed:', err?.message || err);
-            return res.status(500).json({ ok: false, error: 'redeem_failed' });
+            logMobileAuth('redeem_failed', { endpoint, reason: String(err?.code || err?.message || 'unknown').slice(0, 80) });
+            return send(res, 500, { error: 'redeem_failed', message: 'Could not complete sign-in.' });
         }
+    }
+    /**
+     * POST /api/auth/mobile-session-exchange
+     *  - Android:  { "code": "<one-time code>" }          -> { success, customToken, uid, ... }
+     *  - Website:  Authorization: Bearer <Firebase ID token> -> { success, code, expiresIn, callbackUrl }
+     * A body `code` always means redeem; the ID-token path is used only when no code is sent.
+     */
+    router.post('/api/auth/mobile-session-exchange', ...bodyParsers, async (req, res) => {
+        noStore(res);
+        if (rateLimited(req, 30))
+            return send(res, 429, { error: 'rate_limited', message: 'Too many attempts. Try again shortly.' });
+        const body = readBody(req);
+        const bodyCode = body.code ?? body.exchangeCode ?? body.exchange_code ?? req.query?.code;
+        if (bodyCode)
+            return redeemCode(req, res, String(bodyCode), 'mobile-session-exchange');
+        const header = String(req.headers.authorization || '');
+        const idToken = (header.startsWith('Bearer ') ? header.slice(7) : String(body.idToken || body.id_token || '')).trim();
+        if (!idToken || idToken.length > 8192) {
+            logMobileAuth('exchange_rejected', { reason: 'missing_code_and_id_token', contentType: String(req.headers['content-type'] || ''), keys: Object.keys(body).slice(0, 5) });
+            return send(res, 400, { error: 'missing_code', message: 'Send {"code":"..."} (Android) or a Firebase ID token (website).' });
+        }
+        const admin = getFirebaseAdminServices();
+        if (!admin)
+            return send(res, 503, { error: 'auth_unavailable', message: 'Authentication service unavailable.' });
+        try {
+            const decoded = await admin.auth.verifyIdToken(idToken, true);
+            const { code, expiresAt } = await createExchangeCode(decoded.uid);
+            return send(res, 200, { code, expiresAt, expiresIn: Math.round(CODE_TTL_MS / 1000), callbackUrl: `/app-auth/callback?code=${code}` });
+        }
+        catch (err) {
+            const c = String(err?.code || '');
+            if (c.startsWith('auth/')) {
+                logMobileAuth('exchange_rejected', { reason: c });
+                return send(res, 401, { error: 'invalid_id_token', message: 'Firebase ID token invalid or expired.' });
+            }
+            logMobileAuth('exchange_failed', { reason: String(err?.message || 'unknown').slice(0, 80) });
+            return send(res, 500, { error: 'exchange_failed', message: 'Could not create exchange code.' });
+        }
+    });
+    // Same redeem behaviour, kept for compatibility.
+    router.post('/api/auth/redeem-exchange-code', ...bodyParsers, async (req, res) => {
+        noStore(res);
+        if (rateLimited(req, 30))
+            return send(res, 429, { error: 'rate_limited', message: 'Too many attempts. Try again shortly.' });
+        const body = readBody(req);
+        return redeemCode(req, res, String(body.code ?? body.exchangeCode ?? req.query?.code ?? ''), 'redeem-exchange-code');
     });
     // Browser landing after Chrome sign-in: hands the one-time code to the verified App Link.
     router.get('/app-auth/callback', async (req, res) => {
