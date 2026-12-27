@@ -134,8 +134,8 @@ export function Home({ onNavigate, services, products = [], onSelectService, loa
       {/* Stats Section */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="India Cyber Cafe in numbers">
         {[
-          { icon: 'users', count: '5000+', label: 'Active Users' },
-            { videoUrl: 'https://cdn-icons-mp4.freepik.com/512/18997/18997679.mp4', count: '2500+', label: 'Applications' },
+          { icon: 'users', count: '12645+', label: 'Active Users' },
+            { videoUrl: 'https://cdn-icons-mp4.freepik.com/512/18997/18997679.mp4', count: '88468+', label: 'Applications' },
             { videoUrl: 'https://cdn-icons-mp4.freepik.com/512/15370/15370738.mp4', count: '24/7', label: 'Support' },
           { icon: 'star', count: '4.9/5', label: 'Rating' },
         ].map((stat, i) => (

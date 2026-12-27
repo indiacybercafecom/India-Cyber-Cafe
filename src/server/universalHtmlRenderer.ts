@@ -391,11 +391,11 @@ export function renderUniversalPage(
         <!-- Stats Section -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <div class="bg-white p-4 sm:p-8 rounded-2xl text-center shadow-md border-t-4 border-primary">
-            <h3 class="text-xl sm:text-3xl font-bold text-navy mb-1">5000+</h3>
+            <h3 class="text-xl sm:text-3xl font-bold text-navy mb-1">12645+</h3>
             <p class="text-[10px] sm:text-sm text-slate-500 font-medium uppercase tracking-wider">Active Users</p>
           </div>
           <div class="bg-white p-4 sm:p-8 rounded-2xl text-center shadow-md border-t-4 border-primary">
-            <h3 class="text-xl sm:text-3xl font-bold text-navy mb-1">2500+</h3>
+            <h3 class="text-xl sm:text-3xl font-bold text-navy mb-1">88468+</h3>
             <p class="text-[10px] sm:text-sm text-slate-500 font-medium uppercase tracking-wider">Applications</p>
           </div>
           <div class="bg-white p-4 sm:p-8 rounded-2xl text-center shadow-md border-t-4 border-primary">
