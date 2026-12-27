@@ -32,48 +32,23 @@ export function Legal() {
         ogType="article"
       />
 
-      <div className="max-w-5xl mx-auto py-8 sm:py-12 px-4">
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 mb-8 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
-          {[
-            { id: 'privacy', label: 'Privacy Policy', icon: 'shield-check' },
-            { id: 'terms', label: 'Terms of Service', icon: 'document-text' },
-            { id: 'refund', label: 'Refund & Cancellation', icon: 'currency-rupee' },
-            { id: 'disclaimer', label: 'Disclaimer', icon: 'exclamation-circle' },
-            { id: 'contact', label: 'Contact & Grievance', icon: 'phone' },
-            { id: 'about', label: 'About Us', icon: 'information-circle' },
-          ].map(tab => (
-            <Link
-              key={tab.id}
-              to={`/legal/${tab.id}`}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                activeType === tab.id
-                  ? 'bg-white text-navy shadow-sm'
-                  : 'text-slate-600 hover:text-navy hover:bg-white/50'
-              }`}
-            >
-              <IconRenderer name={tab.icon as any} className="w-4 h-4 text-navy" />
-              <span>{tab.label}</span>
-            </Link>
-          ))}
-        </div>
-
+      <div className="max-w-5xl mx-auto py-6 sm:py-12 px-3 sm:px-4">
         <motion.div
           key={activeType}
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="bg-white rounded-2xl shadow-sm p-6 sm:p-12 border border-slate-100"
+          className="bg-white rounded-2xl shadow-sm px-4 py-6 sm:p-10 lg:p-12 border border-slate-100 text-left break-words [overflow-wrap:anywhere] sm:[overflow-wrap:normal]"
         >
           {/* PRIVACY POLICY & DPDP NOTICE */}
           {activeType === 'privacy' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="shield-check" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     Privacy Notice & DPDP Compliance
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -93,7 +68,7 @@ export function Legal() {
                     Exercise your statutory rights (Access, Correction, Erasure, Grievance, or Consent Withdrawal) via our online tracking system.
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 w-full sm:w-auto [&>a]:flex-1 sm:[&>a]:flex-none [&>a]:text-center">
                   <Link
                     to="/privacy-request"
                     className="btn-primary text-xs px-4 py-2.5 whitespace-nowrap"
@@ -111,10 +86,10 @@ export function Legal() {
 
               {/* 1. Entity & Scope */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   1. Data Fiduciary Identity & Overview
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     <strong>India Cyber Cafe</strong> (hereinafter referred to as <em>"ICC"</em>, <em>"we"</em>, <em>"our"</em>, or <em>"us"</em>) operates the web applications accessible at <code className="bg-slate-100 px-1 py-0.5 rounded text-navy">indiacybercafe.com</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-navy">b.indiacybercafe.com</code>. We provide digital consultation, document assistance, form-filling facilitation, and cyber cafe supplies to citizens across India.
                   </p>
@@ -126,10 +101,10 @@ export function Legal() {
 
               {/* 2. Categories of Data Collected */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   2. Categories of Personal Data Collected
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-3">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-3">
                   <p>We only collect personal information that is strictly necessary for fulfilling your specific service requests:</p>
                   <ul className="list-disc list-inside space-y-1.5 pl-2">
                     <li><strong>Contact & Profile Information:</strong> Full name, telephone/mobile number, email address, physical delivery/postal address, state, and pincode.</li>
@@ -146,10 +121,10 @@ export function Legal() {
 
               {/* 3. Specific Purposes of Processing */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   3. Specific Purposes for Processing
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>We process personal data only under specific, lawful purposes:</p>
                   <ul className="list-disc list-inside space-y-1 pl-2">
                     <li>To verify, draft, and submit the requested government or service applications on designated portals as instructed by you.</li>
@@ -163,10 +138,10 @@ export function Legal() {
 
               {/* 4. Recipients and Third-Party Processors */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   4. Service Providers & Third-Party Recipients
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>We do not sell, rent, or trade your personal data. We disclose data solely to the following categories of recipients:</p>
                   <ul className="list-disc list-inside space-y-1.5 pl-2">
                     <li><strong>Official Government & Examination Portals:</strong> When you engage us to submit an application (e.g. SSC, UPSC, State PSC, NSDL, UIDAI, or University portals), your submitted details are entered directly on the respective official portal.</li>
@@ -180,15 +155,15 @@ export function Legal() {
 
               {/* 5. Tracking & Cookies Inventory */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   5. Cookie & Tracking Audit Inventory
                 </h2>
-                <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
+                <p className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed">
                   In accordance with the DPDP Playbook, we disclose our comprehensive inventory of client-side technologies, their purposes, triggers, and controls:
                 </p>
 
                 <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table className="min-w-full text-xs text-left">
+                  <table className="min-w-[640px] sm:min-w-full text-xs text-left">
                     <thead className="bg-slate-100 text-navy font-bold border-b border-slate-200">
                       <tr>
                         <th className="px-3 py-2.5">Tool / Technology</th>
@@ -234,10 +209,10 @@ export function Legal() {
 
               {/* 6. Children's Data Safeguards */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   6. Children's Data Protection Policy
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     In compliance with the DPDP framework and statutory safeguards:
                   </p>
@@ -251,10 +226,10 @@ export function Legal() {
 
               {/* 7. Data Retention Criteria */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   7. Data Retention & Erasure Schedule
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     We retain personal data strictly according to statutory criteria:
                   </p>
@@ -269,10 +244,10 @@ export function Legal() {
 
               {/* 8. Data Principal Rights */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   8. Your Rights Under the DPDP Act
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>As a Data Principal, you have the following enforceable rights:</p>
                   <ul className="list-disc list-inside space-y-1.5 pl-2">
                     <li><strong>Right to Access:</strong> You may request a summary of personal data being processed about you and the categories of entities with whom it was shared.</li>
@@ -287,7 +262,7 @@ export function Legal() {
 
               {/* 9. Grievance Officer & Redressal */}
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   9. Statutory Grievance Redressal Officer
                 </h2>
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-3">
@@ -321,10 +296,10 @@ export function Legal() {
 
               {/* 10. Google Drive Integration & Document Storage */}
               <section className="space-y-3 pt-2">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   10. Google Drive Integration and Document Storage
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-3">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-3">
                   <p>
                     India Cyber Cafe provides a personal document management service titled <strong>"My Documents"</strong>. The storage, transmission, and processing of files under this service are governed by strict zero-retention principles and the following explicit disclosures:
                   </p>
@@ -399,12 +374,12 @@ export function Legal() {
           {/* TERMS OF SERVICE */}
           {activeType === 'terms' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="document-text" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     Terms & Conditions of Service
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -414,10 +389,10 @@ export function Legal() {
               </div>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   1. Acceptance & Eligibility
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     By accessing or using the India Cyber Cafe platform (<code className="bg-slate-100 px-1 py-0.5 rounded text-navy">indiacybercafe.com</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-navy">b.indiacybercafe.com</code>), you agree to be bound by these Terms and Conditions. Our services are available to citizens and residents of India competent to contract under the Indian Contract Act, 1872.
                   </p>
@@ -425,10 +400,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   2. Nature of Services & Independent Facilitator Notice
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     <strong>India Cyber Cafe is an independent private consultancy and digital facilitation center.</strong> We are <em>NOT</em> a government authority, affiliated department, or regulatory body. We provide clerical, advisory, form-filling, documentation assistance, and cyber cafe stationery products for a professional service fee.
                   </p>
@@ -436,10 +411,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   3. User Warranties & Accuracy of Documents
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     You explicitly warrant that all identity details, qualification proofs, certificates, and information submitted by you are accurate, genuine, and legally owned by you. India Cyber Cafe accepts no liability whatsoever for application rejections, delays, penalties, or disqualifications resulting from inaccurate, fraudulent, or forged documents provided by the user.
                   </p>
@@ -447,10 +422,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   4. Payment, Fees, & Electronic Invoicing
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     All service facilitation fees must be paid in advance via our authorized payment partner, Razorpay. Electronic receipts and invoice records are generated and sent to your registered email address upon payment confirmation.
                   </p>
@@ -458,10 +433,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   5. Limitation of Liability
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     While we exercise reasonable skill and care in executing application filings, government portal downtimes, server maintenance, policy amendments, or selection/admission outcomes are strictly beyond our control. In no event shall our total liability exceed the professional service facilitation fee paid by you for the specific transaction.
                   </p>
@@ -469,10 +444,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   6. Governing Law & Jurisdiction
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     These Terms are governed by the laws of the Republic of India. Any legal disputes arising out of or in connection with our services shall be subject to the exclusive jurisdiction of the competent courts in Singrauli, Madhya Pradesh, India.
                   </p>
@@ -481,10 +456,10 @@ export function Legal() {
 
               {/* 7. My Documents – Google Drive Service */}
               <section className="space-y-3 pt-2">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   7. My Documents – Google Drive Service
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     The "My Documents" feature enables users to view, organize, and store personal documents within their own personal Google Drive accounts. By utilizing this service, you acknowledge and agree that:
                   </p>
@@ -505,12 +480,12 @@ export function Legal() {
           {/* REFUND & CANCELLATION */}
           {activeType === 'refund' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="currency-rupee" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     Refund & Cancellation Policy
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -520,10 +495,10 @@ export function Legal() {
               </div>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   1. Statutory Portal Fees vs. Service Facilitation Charges
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     It is vital to understand the two components of any digital service transaction:
                   </p>
@@ -535,10 +510,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   2. Cancellation Window & Refund Eligibility
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <ul className="list-disc list-inside space-y-1.5 pl-2">
                     <li><strong>Full Refund of Service Charges:</strong> You may cancel your service request within <strong>2 hours</strong> of booking, provided our operators have not initiated document processing or portal submission.</li>
                     <li><strong>Technical Non-Delivery:</strong> If a service cannot be completed due to a verifiable technical fault or system error on our platform, 100% of the service facilitation fee will be promptly refunded.</li>
@@ -548,10 +523,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   3. Physical Store Order Returns & Cancellations
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     For items ordered from our Store:
                   </p>
@@ -564,10 +539,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   4. Refund Mode & Processing Timeline
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     All approved refunds are credited back to the original source payment instrument (Bank Account, UPI, or Card through Razorpay) within <strong>5 to 7 working days</strong>. We do not issue cash refunds for online payments.
                   </p>
@@ -579,12 +554,12 @@ export function Legal() {
           {/* DISCLAIMER */}
           {activeType === 'disclaimer' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="exclamation-circle" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     Disclaimer & Non-Affiliation Notice
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -594,10 +569,10 @@ export function Legal() {
               </div>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   1. No Government Affiliation
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     India Cyber Cafe (<code className="bg-slate-100 px-1 py-0.5 rounded text-navy">indiacybercafe.com</code>) is an independently operated private entity. We are <strong>NOT</strong> an official government agency, department, statutory board, or public sector enterprise. We do not represent, speak on behalf of, or possess decision-making powers for any Central, State, or Local Government body in India.
                   </p>
@@ -605,10 +580,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   2. Advisory & Facilitation Only
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     Our services consist solely of online assistance, digital typing, document resizing, form filling, and consulting to assist citizens who require technical facilitation. The final decision to approve, grant, recruit, or issue documents resides exclusively with the respective official government bodies.
                   </p>
@@ -616,10 +591,10 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   3. Verification of Critical Information
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     While we endeavor to keep all information, fee notifications, and syllabus guidelines updated, users are encouraged to cross-reference dates, criteria, and official notifications published on original government gazettes and portals.
                   </p>
@@ -631,12 +606,12 @@ export function Legal() {
           {/* CONTACT & GRIEVANCE */}
           {activeType === 'contact' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="phone" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     Contact Us & Grievance Redressal
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -710,12 +685,12 @@ export function Legal() {
           {/* ABOUT US */}
           {activeType === 'about' && (
             <div className="space-y-8">
-              <div className="flex items-center gap-4 border-b pb-6">
-                <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
+              <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
                   <IconRenderer name="information-circle" className="w-6 h-6 text-navy" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-navy">
+                  <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
                     About India Cyber Cafe
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -725,10 +700,10 @@ export function Legal() {
               </div>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   Our Story & Mission
                 </h2>
-                <div className="text-sm sm:text-base text-ink-muted leading-relaxed space-y-2">
+                <div className="text-[15px] sm:text-base text-ink-muted leading-7 sm:leading-relaxed space-y-2">
                   <p>
                     Established to make digital government schemes and online application portals accessible to every citizen, India Cyber Cafe provides transparent, reliable, and secure online assistance. We bridge the technological barrier so rural and semi-urban citizens can easily access education, recruitment, and public services.
                   </p>
@@ -736,7 +711,7 @@ export function Legal() {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-navy flex items-start gap-2 leading-snug">
                   Our Principles
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
