@@ -50,9 +50,9 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
         initial={{ x: 300 }}
         animate={{ x: isOpen ? 0 : 300 }}
         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="fixed top-0 right-0 w-full max-w-[280px] h-full bg-white z-[2000] shadow-lg flex flex-col overflow-y-auto"
+        className="fixed top-0 right-0 w-full max-w-[280px] h-full bg-white z-[2000] shadow-lg flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="p-6 bg-navy text-white relative flex items-center gap-3">
+        <div className="p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] bg-navy text-white relative flex items-center gap-3">
           <UserAvatar 
             user={user}
             authUser={auth.currentUser}
@@ -68,7 +68,7 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
           </div>
           <button 
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/30 transition z-20 border border-white/10"
+            className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 w-8 h-8 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/30 transition z-20 border border-white/10"
             title="Close Sidebar"
           >
             <IconRenderer name="x" className="w-4 h-4" />
