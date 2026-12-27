@@ -91,9 +91,10 @@ export function getOAuthClientSecret() {
  * Generates a signed, expiring, encrypted OAuth state token that works across
  * multiple server instances and survives server restarts.
  */
-export function generateOAuthState(uid, redirectUrl = '/my-documents/', email) {
+export function generateOAuthState(uid, redirectUrl = '/my-documents/', email, client) {
     const payload = {
         uid,
+        client: client || undefined,
         email: email ? email.toLowerCase().trim() : undefined,
         redirectUrl: redirectUrl || '/my-documents/',
         createdAt: Date.now(),
@@ -116,7 +117,7 @@ export function validateOAuthState(state) {
         if (Date.now() - cached.createdAt > 15 * 60 * 1000) {
             return null;
         }
-        return { uid: cached.uid, email: cached.email, redirectUrl: cached.redirectUrl };
+        return { uid: cached.uid, email: cached.email, redirectUrl: cached.redirectUrl, client: cached.client };
     }
     // 2. Multi-instance or post-restart fallback: decrypt and validate the state token
     try {
@@ -132,6 +133,7 @@ export function validateOAuthState(state) {
             uid: payload.uid,
             email: payload.email,
             redirectUrl: payload.redirectUrl || '/my-documents/',
+            client: payload.client,
         };
     }
     catch (err) {

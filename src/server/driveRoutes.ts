@@ -267,8 +267,13 @@ driveRouter.get('/connect', async (req: Request, res: Response) => {
     }
 
     const iccEmail = await getAuthoritativeUserEmail(authUser.uid, authUser.email);
-    const redirectPath = typeof req.query.returnUrl === 'string' ? req.query.returnUrl : '/my-documents/';
-    const state = generateOAuthState(authUser.uid, redirectPath, iccEmail);
+    const rawReturn = typeof req.query.returnUrl === 'string' ? req.query.returnUrl : '/my-documents/';
+    // Only same-site relative paths (blocks open redirects such as //evil.com or https://...).
+    const redirectPath = /^\/(?!\/)[^\s\\]*$/.test(rawReturn) ? rawReturn.split('?')[0] : '/my-documents/';
+    // Android app WebView: Google blocks OAuth inside WebViews, so the app opens authUrl in a
+    // Chrome Custom Tab; the callback then hands control back to the app via its App Link.
+    const client = req.query.client === 'android_app' ? 'android_app' : undefined;
+    const state = generateOAuthState(authUser.uid, redirectPath, iccEmail, client);
 
     // Determine redirect URI based on host
     const host = req.get('x-forwarded-host') || req.get('host') || 'b.indiacybercafe.com';
@@ -301,6 +306,10 @@ driveRouter.get('/callback', async (req: Request, res: Response) => {
 
   if (error) {
     console.warn('[drive/callback] OAuth error from Google:', error);
+    const peek = state ? validateOAuthState(state) : null;
+    if (peek?.client === 'android_app') {
+      return res.redirect(`/app-auth/open?next=${encodeURIComponent(`/my-documents/?error=${encodeURIComponent('Google Drive authorization was denied or canceled.')}`)}`);
+    }
     return res.redirect(`/my-documents/?error=${encodeURIComponent('Google Drive authorization was denied or canceled.')}`);
   }
 
@@ -309,6 +318,14 @@ driveRouter.get('/callback', async (req: Request, res: Response) => {
   }
 
   const validated = validateOAuthState(state);
+  // For the Android app the flow ran in a Chrome Custom Tab: send the result back to the app
+  // through its verified App Link (/app-auth/open), which reloads the WebView at `next`.
+  const finish = (target: string) => {
+    if (validated?.client === 'android_app') {
+      return res.redirect(`/app-auth/open?next=${encodeURIComponent(target)}`);
+    }
+    return res.redirect(target);
+  };
   if (!validated) {
     return res.redirect(`/my-documents/?error=${encodeURIComponent('OAuth state verification failed or expired. Please try connecting again.')}`);
   }
@@ -349,7 +366,7 @@ driveRouter.get('/callback', async (req: Request, res: Response) => {
         attemptedDriveEmail: driveEmail,
         updatedAt: Date.now(),
       });
-      return res.redirect(`/my-documents/?error=${encodeURIComponent('Please connect Google Drive using your logged-in Google account.')}`);
+      return finish(`/my-documents/?error=${encodeURIComponent('Please connect Google Drive using your logged-in Google account.')}`);
     }
 
     // Automatically ensure the folder hierarchy in the user's personal Drive
@@ -383,10 +400,10 @@ driveRouter.get('/callback', async (req: Request, res: Response) => {
       error: null,
     });
 
-    return res.redirect(`${validated.redirectUrl || '/my-documents/'}?connected=1`);
+    return finish(`${validated.redirectUrl || '/my-documents/'}?connected=1`);
   } catch (exchangeError: any) {
     console.error('[drive/callback] Exchange error:', exchangeError);
-    return res.redirect(`/my-documents/?error=${encodeURIComponent(exchangeError.message || 'Failed to complete Google Drive authorization.')}`);
+    return finish(`/my-documents/?error=${encodeURIComponent(exchangeError.message || 'Failed to complete Google Drive authorization.')}`);
   }
 });
 

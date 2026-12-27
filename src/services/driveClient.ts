@@ -95,9 +95,9 @@ export const driveClient = {
   /**
    * Request OAuth authorization URL to connect personal Google Drive
    */
-  async getConnectUrl(returnUrl = '/my-documents/'): Promise<{ authUrl: string; state: string }> {
+  async getConnectUrl(returnUrl = '/my-documents/', client?: 'android_app'): Promise<{ authUrl: string; state: string }> {
     return driveFetch<{ authUrl: string; state: string }>(
-      `/api/drive/connect?returnUrl=${encodeURIComponent(returnUrl)}`
+      `/api/drive/connect?returnUrl=${encodeURIComponent(returnUrl)}${client ? `&client=${client}` : ''}`
     );
   },
 

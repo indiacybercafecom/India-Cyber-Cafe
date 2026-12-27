@@ -257,6 +257,15 @@ export function MyDocuments() {
   // Connect Drive action
   const handleConnectDrive = async () => {
     try {
+      // Android app WebView: Google blocks OAuth inside WebViews, so open the consent screen in
+      // a Chrome Custom Tab (login_hint pre-selects the logged-in account). The server sends the
+      // result back to the app via its App Link, which reloads this page.
+      const native: any = (window as any).AndroidAuthBridge || (window as any).IccNativeApp;
+      if (native && typeof native.openExternalUrl === 'function') {
+        const { authUrl } = await driveClient.getConnectUrl('/my-documents/', 'android_app');
+        native.openExternalUrl(authUrl);
+        return;
+      }
       const { authUrl } = await driveClient.getConnectUrl('/my-documents/');
       window.location.href = authUrl;
     } catch (err: any) {

@@ -147,9 +147,10 @@ export function getOAuthClientSecret(): string {
  * Generates a signed, expiring, encrypted OAuth state token that works across
  * multiple server instances and survives server restarts.
  */
-export function generateOAuthState(uid: string, redirectUrl = '/my-documents/', email?: string): string {
+export function generateOAuthState(uid: string, redirectUrl = '/my-documents/', email?: string, client?: 'android_app'): string {
   const payload = {
     uid,
+    client: client || undefined,
     email: email ? email.toLowerCase().trim() : undefined,
     redirectUrl: redirectUrl || '/my-documents/',
     createdAt: Date.now(),
@@ -164,7 +165,7 @@ export function generateOAuthState(uid: string, redirectUrl = '/my-documents/', 
 /**
  * Validates OAuth state token. Verifies signature/decryption and enforces 15-min expiration.
  */
-export function validateOAuthState(state: string): { uid: string; email?: string; redirectUrl: string } | null {
+export function validateOAuthState(state: string): { uid: string; email?: string; redirectUrl: string; client?: string } | null {
   if (!state) return null;
 
   // 1. Check in-memory first
@@ -174,7 +175,7 @@ export function validateOAuthState(state: string): { uid: string; email?: string
     if (Date.now() - cached.createdAt > 15 * 60 * 1000) {
       return null;
     }
-    return { uid: cached.uid, email: cached.email, redirectUrl: cached.redirectUrl };
+    return { uid: cached.uid, email: cached.email, redirectUrl: cached.redirectUrl, client: (cached as any).client };
   }
 
   // 2. Multi-instance or post-restart fallback: decrypt and validate the state token
@@ -191,6 +192,7 @@ export function validateOAuthState(state: string): { uid: string; email?: string
       uid: payload.uid,
       email: payload.email,
       redirectUrl: payload.redirectUrl || '/my-documents/',
+      client: payload.client,
     };
   } catch (err) {
     console.warn('[driveService] Invalid OAuth state token:', err);
