@@ -10,6 +10,8 @@
  * Codes are 256-bit random, stored only as SHA-256 hashes in RTDB, consumed with a transaction.
  */
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { getFirebaseAdminServices } from './storeOrderService.js';
@@ -163,18 +165,44 @@ export function createMobileAuthRouter(): Router {
     } catch {
       return fail(503, 'Sign-in unavailable', 'Sign-in is temporarily unavailable. Please try again in a moment.');
     }
+    // Server-side 302 keeps the navigation inside the user-initiated Google sign-in chain,
+    // which is what lets Chrome hand the verified App Link to the Android app.
     const base = process.env.ANDROID_APP_LINK_URL || DEFAULT_APP_LINK;
-    const pkg = process.env.ANDROID_APP_PACKAGE || DEFAULT_PACKAGE;
-    const appUrl = `${base}${base.includes('?') ? '&' : '?'}code=${code}`;
-    const u = new URL(appUrl);
-    const intentUrl = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(appUrl)};end`;
-    return res.status(200).type('html').send(callbackPage('Signed in', 'Returning you to the India Cyber Cafe app…', appUrl, intentUrl));
+    const appUrl = `${base}${base.includes('?') ? '&' : '?'}code=${encodeURIComponent(code)}`;
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, appUrl);
   });
 
   // App Link target opened in a browser (app not installed / link not verified).
   router.get('/app-auth/open', (req: Request, res: Response) => {
     noStore(res);
     res.status(200).type('html').send(callbackPage('Open the app', 'Please open this link with the India Cyber Cafe Android app to finish signing in.'));
+  });
+
+  // Digital Asset Links. Served explicitly (express.static ignores dot-folders) with JSON content type.
+  router.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.set('Access-Control-Allow-Origin', '*');
+    const envFingerprints = String(process.env.ANDROID_APP_SHA256_CERT_FINGERPRINTS || '')
+      .split(',').map(s => s.trim().toUpperCase()).filter(s => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
+    if (envFingerprints.length) {
+      return res.status(200).type('application/json').send(JSON.stringify([{
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: process.env.ANDROID_APP_PACKAGE || DEFAULT_PACKAGE, sha256_cert_fingerprints: envFingerprints }
+      }], null, 2));
+    }
+    const candidates = [
+      path.resolve(process.cwd(), 'dist', '.well-known', 'assetlinks.json'),
+      path.resolve(process.cwd(), 'public', '.well-known', 'assetlinks.json')
+    ];
+    for (const file of candidates) {
+      try {
+        const raw = fs.readFileSync(file, 'utf8');
+        JSON.parse(raw);
+        return res.status(200).type('application/json').send(raw);
+      } catch { /* try next */ }
+    }
+    return res.status(404).type('application/json').send('[]');
   });
 
   return router;
