@@ -124,6 +124,18 @@
   bottom: env(safe-area-inset-bottom) !important;
   height: auto !important;
 }
+/* Extend the overlay's backdrop behind the gesture/nav bar so the screen is filled to the bottom
+   edge, without moving the popup itself. Height is 0 in normal browsers. */
+.app-safe-inset::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: env(safe-area-inset-bottom);
+  background: inherit;
+  pointer-events: none;
+}
 /* The popup panel itself (max-h-[95vh], h-[80vh], ...) must never be taller than the safe area,
    otherwise a vertically-centred panel overflows up under the status bar. vh ignores insets,
    100% of the inset overlay does not. */
