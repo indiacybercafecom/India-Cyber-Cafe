@@ -38,7 +38,7 @@ export function ConfirmationModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -135,7 +135,7 @@ export function LogoutChoiceModal({ isOpen, onClose, onChoice }: LogoutChoiceMod
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[2000] overflow-y-auto bg-white sm:bg-slate-900/45 flex justify-center p-4 sm:p-6"
+          className="fixed inset-0 app-safe-inset z-[2000] overflow-y-auto bg-white sm:bg-slate-900/45 flex justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-success-heading"

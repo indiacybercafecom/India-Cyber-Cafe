@@ -94,7 +94,7 @@ export function PaymentMethodSelector({
 
   return (
     <div
-      className="fixed inset-0 z-[2500] bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 app-safe-inset z-[2500] bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-selector-title"

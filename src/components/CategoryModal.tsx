@@ -97,7 +97,7 @@ export function CategoryModal({ category, onClose, onSave }: CategoryModalProps)
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[2000] p-2 sm:p-4">
+    <div className="fixed inset-0 app-safe-inset bg-black/50 flex items-center justify-center z-[2000] p-2 sm:p-4">
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-lg w-full sm:max-w-lg max-h-[98vh] sm:max-h-[95vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center z-10 flex-shrink-0">
           <h2 className="text-xl sm:text-2xl font-bold text-navy pr-2">{category ? 'Edit Category' : 'Add New Category'}</h2>

@@ -208,7 +208,7 @@ function ImageAttachmentPreviewOverlay({
     <div
       data-testid="attachment-preview-modal"
       onClick={e => e.stopPropagation()}
-      className="fixed inset-0 z-[2100] bg-black/75 flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 app-safe-inset z-[2100] bg-black/75 flex items-center justify-center p-2 sm:p-4"
     >
       <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-lg">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 bg-white">
@@ -322,7 +322,7 @@ export function ApplicationDetailsModal({
 
   if (!perms.canViewApplication) {
     return (
-      <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
+      <div className="fixed inset-0 app-safe-inset bg-black/50 z-[2000] flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl max-w-md w-full p-6 text-center space-y-4 shadow-lg">
           <h3 className="text-xl font-bold text-navy">Access Denied</h3>
           <p className="text-sm text-slate-600">
@@ -928,7 +928,7 @@ export function ApplicationDetailsModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 app-safe-inset bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

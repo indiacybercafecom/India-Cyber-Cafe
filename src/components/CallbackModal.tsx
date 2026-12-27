@@ -77,7 +77,7 @@ export function CallbackModal({ isOpen, onClose }: CallbackModalProps) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/40 z-[9990]"
+            className="fixed inset-0 app-safe-inset bg-black/40 z-[9990]"
           />
 
           {/* Modal */}

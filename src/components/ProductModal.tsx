@@ -317,7 +317,7 @@ export function ProductModal({ product, categories, onClose, onSave }: ProductMo
 
   const modalContent = (
     <div
-      className="fixed inset-0 bg-black/60 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain"
+      className="fixed inset-0 app-safe-inset bg-black/60 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-modal-title"

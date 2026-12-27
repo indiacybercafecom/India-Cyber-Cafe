@@ -793,7 +793,7 @@ export function MyDocuments() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[2500] bg-primary/20 border-4 border-dashed border-primary flex flex-col items-center justify-center p-6 text-navy"
+            className="fixed inset-0 app-safe-inset z-[2500] bg-primary/20 border-4 border-dashed border-primary flex flex-col items-center justify-center p-6 text-navy"
           >
             <div className="bg-white rounded-2xl p-8 shadow-lg flex flex-col items-center text-center">
               <Upload className="w-12 h-12 text-navy mb-3" />
@@ -1230,7 +1230,7 @@ export function MyDocuments() {
       {/* UNIFIED ACTION MENU MODAL / SHEET (Triggered by Header Three-Dot & Floating Plus Button) */}
       <AnimatePresence>
         {isActionMenuOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
             <motion.div
               initial={{ y: 120, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -1318,7 +1318,7 @@ export function MyDocuments() {
       {/* Item Action Sheet / Context Modal */}
       <AnimatePresence>
         {activeItemForMenu && (
-          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
             <motion.div
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -1440,7 +1440,7 @@ export function MyDocuments() {
       {/* New Folder Modal */}
       <AnimatePresence>
         {isNewFolderOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1503,7 +1503,7 @@ export function MyDocuments() {
       {/* Rename Modal */}
       <AnimatePresence>
         {isRenameOpen && itemToRename && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1565,7 +1565,7 @@ export function MyDocuments() {
       {/* Move Modal */}
       <AnimatePresence>
         {isMoveOpen && itemToMove && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1655,7 +1655,7 @@ export function MyDocuments() {
       {/* Delete / Move to Trash Confirmation Modal */}
       <AnimatePresence>
         {isDeleteOpen && itemToDelete && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1701,7 +1701,7 @@ export function MyDocuments() {
       {/* Disconnect Google Drive Modal */}
       <AnimatePresence>
         {isDisconnectOpen && (
-          <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50">
+          <div className="fixed inset-0 app-safe-inset z-[2000] flex items-center justify-center p-4 bg-black/50">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1754,7 +1754,7 @@ export function MyDocuments() {
 
       {/* Image Preview Modal */}
       {previewImageItem && (
-        <div className="fixed inset-0 z-[3000] bg-black/90 flex flex-col items-center justify-between p-4">
+        <div className="fixed inset-0 app-safe-inset z-[3000] bg-black/90 flex flex-col items-center justify-between p-4">
           <div className="w-full max-w-4xl flex items-center justify-between text-white pb-3">
             <h3 className="font-bold text-sm sm:text-base truncate">{previewImageItem.name}</h3>
             <div className="flex items-center gap-3">
@@ -1798,7 +1798,7 @@ export function MyDocuments() {
 
       {/* Text Preview Modal */}
       {previewTextItem && (
-        <div className="fixed inset-0 z-[3000] bg-black/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 app-safe-inset z-[3000] bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-lg flex flex-col max-h-[85vh]">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="font-bold text-navy truncate">{previewTextItem.name}</h3>

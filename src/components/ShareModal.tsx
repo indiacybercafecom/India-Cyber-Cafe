@@ -61,7 +61,7 @@ export function ShareModal({ isOpen, onClose, data }: ShareModalProps) {
 
   return (
     <div 
-      className="fixed inset-0 z-[2500] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 transition-opacity duration-200"
+      className="fixed inset-0 app-safe-inset z-[2500] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 transition-opacity duration-200"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

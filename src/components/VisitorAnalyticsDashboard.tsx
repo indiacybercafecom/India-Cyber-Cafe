@@ -427,7 +427,7 @@ export function VisitorAnalyticsDashboard() {
 
       {/* Visitor history modal */}
       {selectedKey && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-navy/60" onClick={() => setSelectedKey(null)}>
+        <div className="fixed inset-0 app-safe-inset z-[100] flex items-center justify-center p-4 bg-navy/60" onClick={() => setSelectedKey(null)}>
           <div className="bg-white rounded-2xl shadow-lg w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div className="min-w-0">

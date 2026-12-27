@@ -1671,7 +1671,7 @@ export function Admin({
       )}
 
       {isExportModalOpen && (
-        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
+        <div className="fixed inset-0 app-safe-inset bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
           <div className="bg-white rounded-2xl sm:rounded-2xl w-full max-w-lg relative overflow-hidden shadow-lg flex flex-col max-h-[98vh] sm:max-h-[95vh]">
             <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center">
               <h3 className="text-xl sm:text-2xl font-bold text-navy">Export Data</h3>
@@ -1894,7 +1894,7 @@ export function Admin({
 
       {/* Privacy Request Manage Modal */}
       {isPrivacyModalOpen && selectedPrivacyReq && (
-        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 app-safe-inset bg-black/50 z-[2000] flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white rounded-2xl sm:rounded-2xl shadow-lg w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between flex-shrink-0">
@@ -2021,7 +2021,7 @@ export function Admin({
 
       {/* Review Details Modal */}
       {isReviewModalOpen && selectedReview && (
-        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
+        <div className="fixed inset-0 app-safe-inset bg-black/50 z-[2000] flex items-center justify-center p-2 sm:p-4">
           <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col">
             {/* Header */}
             <div className="p-4 sm:p-6 bg-white border-b border-slate-100 flex items-start justify-between flex-shrink-0">

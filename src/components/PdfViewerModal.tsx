@@ -473,7 +473,7 @@ export function PdfViewerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[3000] flex h-full w-full flex-col bg-slate-200"
+      className="fixed inset-0 app-safe-inset z-[3000] flex h-full w-full flex-col bg-slate-200"
       aria-labelledby="pdf-viewer-title"
     >
       <div className="flex h-full w-full flex-col overflow-hidden bg-white">

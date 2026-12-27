@@ -723,7 +723,7 @@ export function Apply({
   return (
     <div className="w-full px-2 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-12 flex flex-col">
       {paymentProcessing && (
-        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-slate-950/70 p-6" role="alert" aria-live="assertive">
+        <div className="fixed inset-0 app-safe-inset z-[3000] flex items-center justify-center bg-slate-950/70 p-6" role="alert" aria-live="assertive">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg sm:p-8">
             <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
             <p className="text-base font-semibold leading-relaxed text-navy">Payment successful. Please wait while we confirm your payment and place your order. Do not refresh or go back.</p>
