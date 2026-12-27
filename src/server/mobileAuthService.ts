@@ -16,7 +16,8 @@ import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { getFirebaseAdminServices } from './storeOrderService.js';
 
-const CODE_TTL_MS = 60_000;
+// Long enough for Chrome -> App Link -> app cold start -> redeem; configurable, clamped 30..300 s.
+const CODE_TTL_MS = Math.min(300, Math.max(30, Number(process.env.MOBILE_AUTH_CODE_TTL_SECONDS) || 120)) * 1000;
 const CODES_PATH = 'mobileAuthExchangeCodes';
 const CODE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -25,6 +26,12 @@ const DEFAULT_PACKAGE = 'com.indiacybercafe.app';
 
 function hashCode(code: string): string {
   return crypto.createHash('sha256').update(code).digest('hex');
+}
+
+/** Safe log id: first 8 hex of the code's SHA-256 (never the code or any token). */
+function logId(code: string) { return hashCode(code).slice(0, 8); }
+function logMobileAuth(event: string, fields: Record<string, unknown> = {}) {
+  console.log(`[mobileAuth] ${event} ${JSON.stringify({ ...fields, at: new Date().toISOString() })}`);
 }
 
 function noStore(res: Response) {
@@ -52,24 +59,41 @@ export async function createExchangeCode(uid: string): Promise<{ code: string; e
   const code = crypto.randomBytes(32).toString('base64url');
   const now = Date.now();
   const expiresAt = now + CODE_TTL_MS;
+  // Awaited write: the code is durable in RTDB before the response (and callback URL) is returned.
   await admin.db.ref(`${CODES_PATH}/${hashCode(code)}`).set({ uid, expiresAt, createdAt: now } as StoredCode);
+  logMobileAuth('code_created', { id: logId(code), ttlMs: CODE_TTL_MS });
   return { code, expiresAt };
 }
 
-/** Atomically consume: returns the uid once; reused/expired/unknown -> reason. */
+/**
+ * Atomically consume: returns the uid once; reused/expired/unknown -> reason.
+ *
+ * ROOT-CAUSE FIX: the Admin SDK runs a transaction's update function first against its
+ * local cache, which is empty (null) on a fresh server. The previous version aborted on
+ * null, so the transaction never reached the server value and every valid code was
+ * reported as invalid. Now null is answered with a no-op delete, the SDK retries with the
+ * real server value, and only the final invocation's value is trusted.
+ */
 export async function consumeExchangeCode(code: string): Promise<{ uid: string } | { error: 'invalid_code' | 'expired_code' }> {
   const admin = getFirebaseAdminServices();
   if (!admin) throw new Error('admin_unavailable');
   const ref = admin.db.ref(`${CODES_PATH}/${hashCode(code)}`);
   let captured: StoredCode | null = null;
   const result = await ref.transaction((current: StoredCode | null) => {
-    if (!current) { captured = null; return; } // abort: nothing to consume
-    captured = current;
-    return null; // delete = consume
+    captured = current ?? null;
+    return null; // delete = consume (no-op when absent)
   }, undefined, false);
-  if (!result.committed || !captured) return { error: 'invalid_code' };
-  const stored = captured as StoredCode;
-  if (!stored.uid || Date.now() > Number(stored.expiresAt)) return { error: 'expired_code' };
+  const stored = captured as StoredCode | null;
+  if (!result.committed || !stored || !stored.uid) {
+    logMobileAuth('redeem_rejected', { id: logId(code), reason: 'not_found_or_used', committed: result.committed });
+    return { error: 'invalid_code' };
+  }
+  const now = Date.now();
+  if (now > Number(stored.expiresAt)) {
+    logMobileAuth('redeem_rejected', { id: logId(code), reason: 'expired', ageMs: now - Number(stored.createdAt), ttlMs: Number(stored.expiresAt) - Number(stored.createdAt) });
+    return { error: 'expired_code' };
+  }
+  logMobileAuth('redeem_consumed', { id: logId(code), ageMs: now - Number(stored.createdAt) });
   return { uid: stored.uid };
 }
 
@@ -127,17 +151,23 @@ export function createMobileAuthRouter(): Router {
       return res.status(200).json({ ok: true, code, expiresAt, expiresIn: Math.round(CODE_TTL_MS / 1000), callbackUrl: `/app-auth/callback?code=${code}` });
     } catch (err: any) {
       const c = String(err?.code || '');
+      if (c.startsWith('auth/')) logMobileAuth('exchange_rejected', { reason: c });
       if (c.startsWith('auth/')) return res.status(401).json({ ok: false, error: 'invalid_id_token' });
       console.error('[mobileAuth] exchange failed:', err?.message || err);
       return res.status(500).json({ ok: false, error: 'exchange_failed' });
     }
   });
 
-  router.post('/api/auth/redeem-exchange-code', async (req: Request, res: Response) => {
+  router.post('/api/auth/redeem-exchange-code', express.urlencoded({ extended: false, limit: '4kb' }), express.text({ type: 'text/plain', limit: '4kb' }), async (req: Request, res: Response) => {
     noStore(res);
     if (rateLimited(req, 30)) return res.status(429).json({ ok: false, error: 'rate_limited' });
-    const code = String(req.body?.code || '').trim();
-    if (!CODE_PATTERN.test(code)) return res.status(400).json({ ok: false, error: 'invalid_code' });
+    let body: any = req.body;
+    if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = { code: body }; } }
+    const code = String(body?.code ?? req.query?.code ?? '').trim();
+    if (!CODE_PATTERN.test(code)) {
+      logMobileAuth('redeem_rejected', { reason: 'bad_format', len: code.length, contentType: String(req.headers['content-type'] || '') });
+      return res.status(400).json({ ok: false, error: 'invalid_code' });
+    }
     const admin = getFirebaseAdminServices();
     if (!admin) return res.status(503).json({ ok: false, error: 'auth_unavailable' });
     try {
@@ -157,9 +187,10 @@ export function createMobileAuthRouter(): Router {
     res.set('X-Robots-Tag', 'noindex');
     const code = String(req.query.code || '').trim();
     const fail = (status: number, title: string, msg: string) => res.status(status).type('html').send(callbackPage(title, msg));
-    if (!CODE_PATTERN.test(code)) return fail(400, 'Sign-in link invalid', 'This sign-in link is not valid. Please start Google sign-in again from the app.');
+    if (!CODE_PATTERN.test(code)) { logMobileAuth('callback_rejected', { reason: 'bad_format', len: code.length }); return fail(400, 'Sign-in link invalid', 'This sign-in link is not valid. Please start Google sign-in again from the app.'); }
     try {
       const state = await peekExchangeCode(code);
+      logMobileAuth('callback_checked', { id: logId(code), state });
       if (state === 'expired') return fail(410, 'Sign-in link expired', 'This sign-in link expired. Please start Google sign-in again from the app.');
       if (state === 'invalid') return fail(400, 'Sign-in link already used', 'This sign-in link was already used or is not valid. Please start again from the app.');
     } catch {
