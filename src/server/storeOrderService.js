@@ -2069,7 +2069,7 @@ export async function handleCreatePaymentOrder(req, res) {
                 method: 'POST',
                 signal: AbortSignal.timeout(12000),
                 headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount: amountInPaise, currency: 'INR', receipt: toRtdbOrderKey(orderId).slice(0, 40), notes: { orderId, email: validation.sanitizedAddress.email } })
+                body: JSON.stringify({ amount: amountInPaise, currency: 'INR', ...(process.env.RAZORPAY_CHECKOUT_CONFIG_ID ? { checkout_config_id: process.env.RAZORPAY_CHECKOUT_CONFIG_ID.trim() } : {}), receipt: toRtdbOrderKey(orderId).slice(0, 40), notes: { orderId, email: validation.sanitizedAddress.email } })
             });
             if (!rzpResp.ok) {
                 const errData = await rzpResp.json().catch(() => ({}));

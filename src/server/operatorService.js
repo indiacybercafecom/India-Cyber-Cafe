@@ -3143,7 +3143,7 @@ export async function handleCreateApplicationPayment(req, res) {
                             headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 amount: amountPaise,
-                                currency: 'INR',
+                                currency: 'INR', ...(process.env.RAZORPAY_CHECKOUT_CONFIG_ID ? { checkout_config_id: process.env.RAZORPAY_CHECKOUT_CONFIG_ID.trim() } : {}),
                                 receipt: appId.slice(0, 40),
                                 notes: {
                                     kind: 'service_application',

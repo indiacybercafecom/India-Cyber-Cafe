@@ -812,7 +812,7 @@ async function startServer() {
                 signal: AbortSignal.timeout(12000),
                 body: JSON.stringify({
                     amount: amountInPaise,
-                    currency: 'INR',
+                    currency: 'INR', ...(process.env.RAZORPAY_CHECKOUT_CONFIG_ID ? { checkout_config_id: process.env.RAZORPAY_CHECKOUT_CONFIG_ID.trim() } : {}),
                     receipt: receiptId,
                     notes: {
                         paymentType: 'pay_link',
@@ -1008,7 +1008,7 @@ async function startServer() {
                     signal: AbortSignal.timeout(12000),
                     body: JSON.stringify({
                         amount: amount, // in paisa
-                        currency: currency,
+                        currency: currency, ...(process.env.RAZORPAY_CHECKOUT_CONFIG_ID ? { checkout_config_id: process.env.RAZORPAY_CHECKOUT_CONFIG_ID.trim() } : {}),
                         receipt: receipt,
                         notes: notes
                     })
