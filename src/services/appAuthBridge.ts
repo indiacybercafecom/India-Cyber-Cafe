@@ -1,0 +1,142 @@
+/**
+ * Android WebView session handoff.
+ *
+ * Native Firebase sign-in does NOT sign in the Firebase JS SDK inside the WebView, so
+ * the app hands the website either the one-time exchange code (preferred) or the
+ * Firebase custom token through JavaScript (never a URL). The website then calls
+ * signInWithCustomToken() on its own Firebase Web SDK instance; the existing
+ * onAuthStateChanged listener (useAuth) updates profile and UI.
+ *
+ * Supported entry points (any one is enough):
+ *  1. Pull: native JS interface `window.AndroidAuthBridge` with
+ *       getPendingAuthCode(): string | null        (preferred; website redeems it)
+ *       getPendingCustomToken(): string | null     (alternative)
+ *     Called once on page load and whenever the page becomes visible again.
+ *  2. Push: app runs evaluateJavascript(
+ *       "window.ICCAppAuth.redeemCode('<code>')"  or
+ *       "window.ICCAppAuth.signInWithCustomToken('<token>')")
+ *     Both return a Promise; result JSON is also sent to AndroidAuthBridge.onAuthResult(json).
+ *  3. Event: window.dispatchEvent(new CustomEvent('icc-app-auth', { detail: { code } | { customToken } }))
+ *
+ * Tokens are only held in memory for the duration of the call; nothing is written to
+ * localStorage/sessionStorage and nothing token-related is logged.
+ */
+import { signInWithCustomToken } from 'firebase/auth';
+import { auth } from '../firebase';
+import { ensureUserProfile } from './authService';
+
+type AuthResult = { ok: boolean; uid?: string; email?: string | null; error?: string; source: string };
+
+declare global {
+  interface Window {
+    AndroidAuthBridge?: {
+      getPendingAuthCode?: () => string | null | undefined;
+      getPendingCustomToken?: () => string | null | undefined;
+      onAuthResult?: (json: string) => void;
+    };
+    ICCAppAuth?: {
+      redeemCode: (code: string) => Promise<AuthResult>;
+      signInWithCustomToken: (token: string) => Promise<AuthResult>;
+      status: () => { signedIn: boolean; uid: string | null };
+    };
+  }
+}
+
+const CODE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+let inFlight: Promise<AuthResult> | null = null;
+
+function log(event: string, fields: Record<string, unknown> = {}) {
+  console.info(`[appAuthBridge] ${event}`, fields);
+}
+
+function report(result: AuthResult) {
+  try { window.AndroidAuthBridge?.onAuthResult?.(JSON.stringify(result)); } catch { /* bridge optional */ }
+  try { window.dispatchEvent(new CustomEvent('icc-app-auth-result', { detail: result })); } catch { /* ignore */ }
+  return result;
+}
+
+async function completeWithToken(token: string, source: string): Promise<AuthResult> {
+  if (!token || typeof token !== 'string' || token.split('.').length !== 3) {
+    log('rejected', { source, reason: 'malformed_token' });
+    return report({ ok: false, error: 'malformed_token', source });
+  }
+  try {
+    const cred = await signInWithCustomToken(auth, token);
+    try { await ensureUserProfile(cred.user, 'google'); } catch (e) { log('profile_ensure_skipped', { source }); }
+    log('signed_in', { source, uid: cred.user.uid.slice(0, 6) + '…' });
+    return report({ ok: true, uid: cred.user.uid, email: cred.user.email, source });
+  } catch (err: any) {
+    log('sign_in_failed', { source, code: err?.code || 'unknown' });
+    return report({ ok: false, error: err?.code || 'sign_in_failed', source });
+  }
+}
+
+async function redeem(code: string, source: string): Promise<AuthResult> {
+  const clean = String(code || '').trim();
+  if (!CODE_PATTERN.test(clean)) {
+    log('rejected', { source, reason: 'bad_code_format', len: clean.length });
+    return report({ ok: false, error: 'invalid_code', source });
+  }
+  try {
+    const resp = await fetch('/api/auth/redeem-exchange-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: clean }),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.customToken) {
+      log('redeem_failed', { source, status: resp.status, error: data?.error || 'unknown' });
+      return report({ ok: false, error: data?.error || `http_${resp.status}`, source });
+    }
+    return await completeWithToken(String(data.customToken), source);
+  } catch (err: any) {
+    log('redeem_network_error', { source, message: err?.message || 'network' });
+    return report({ ok: false, error: 'network_error', source });
+  }
+}
+
+function serialize(task: () => Promise<AuthResult>): Promise<AuthResult> {
+  if (inFlight) return inFlight;
+  inFlight = task().finally(() => { inFlight = null; });
+  return inFlight;
+}
+
+function pullFromNative(trigger: string) {
+  const bridge = window.AndroidAuthBridge;
+  if (!bridge) return;
+  try {
+    const code = bridge.getPendingAuthCode?.();
+    if (code) { void serialize(() => redeem(code, `pull_code:${trigger}`)); return; }
+    const token = bridge.getPendingCustomToken?.();
+    if (token) { void serialize(() => completeWithToken(token, `pull_token:${trigger}`)); }
+  } catch (err: any) {
+    log('bridge_error', { trigger, message: err?.message || 'unknown' });
+  }
+}
+
+let installed = false;
+export function installAppAuthBridge() {
+  if (installed || typeof window === 'undefined') return;
+  installed = true;
+
+  window.ICCAppAuth = {
+    redeemCode: (code: string) => serialize(() => redeem(code, 'push_code')),
+    signInWithCustomToken: (token: string) => serialize(() => completeWithToken(token, 'push_token')),
+    status: () => ({ signedIn: !!auth.currentUser, uid: auth.currentUser?.uid || null }),
+  };
+
+  window.addEventListener('icc-app-auth', (e: Event) => {
+    const d = (e as CustomEvent).detail || {};
+    if (d.code) void serialize(() => redeem(d.code, 'event_code'));
+    else if (d.customToken) void serialize(() => completeWithToken(d.customToken, 'event_token'));
+  });
+
+  pullFromNative('load');
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullFromNative('visible');
+  });
+
+  if (window.AndroidAuthBridge) log('installed', { native: true });
+}

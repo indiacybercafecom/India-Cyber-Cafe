@@ -4,9 +4,13 @@ import { HelmetProvider } from 'react-helmet-async';
 import App from './App.tsx';
 import './index.css';
 import { initializeConsoleHandler } from './utils/consoleHandler';
+import { installAppAuthBridge } from './services/appAuthBridge';
 
 // Initialize console error handling
 initializeConsoleHandler();
+
+// Android WebView: accept the Google sign-in handoff from the native app (no-op in browsers).
+installAppAuthBridge();
 
 const rootElement = document.getElementById('root');
 
