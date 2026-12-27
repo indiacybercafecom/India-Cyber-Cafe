@@ -35,6 +35,16 @@ export const PRIVACY_REQUEST_CATEGORIES: { value: PrivacyRequestCategory; label:
     description: 'Escalate a service or order grievance to our designated Grievance Redressal Officer.',
   },
   {
+    value: 'personal_data_deletion',
+    label: 'Self-Service: Delete Personal Data',
+    description: 'Verified in-account request to erase personal data while keeping the login. Use the Data & Account Deletion page.',
+  },
+  {
+    value: 'account_deletion',
+    label: 'Self-Service: Delete Account Permanently',
+    description: 'Verified in-account request to delete the account and all eligible personal data. Use the Data & Account Deletion page.',
+  },
+  {
     value: 'other',
     label: 'Other Legal / Privacy Matter',
     description: 'Other privacy, data protection, or compliance inquiries.',

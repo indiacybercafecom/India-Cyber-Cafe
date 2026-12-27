@@ -1678,6 +1678,46 @@ export function renderUniversalPage(
     );
   }
 
+  // 13b. DATA & ACCOUNT DELETION (/account/delete, /account/delete-data, /account/delete-account)
+  if (cleanPath === '/account/delete' || cleanPath === '/account/delete-data' || cleanPath === '/account/delete-account') {
+    const variant = cleanPath === '/account/delete-data' ? 'data' : cleanPath === '/account/delete-account' ? 'account' : 'overview';
+    const heading = variant === 'data' ? 'Delete Personal Data' : variant === 'account' ? 'Delete Account Permanently' : 'Data &amp; Account Deletion';
+    const plainTitle = variant === 'data' ? 'Delete Personal Data' : variant === 'account' ? 'Delete Account Permanently' : 'Data & Account Deletion';
+    const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Privacy Requests', href: '/privacy-request' }, { label: plainTitle }];
+    const bodyHtml = `
+      <div class="space-y-8 max-w-3xl mx-auto">
+        ${renderBreadcrumbs(breadcrumbs)}
+        <article class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6">
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-navy">${heading}</h1>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Signed-in users can delete their personal data (profile, phone, address, uploaded documents, reviews) while keeping their login, or permanently delete their India Cyber Cafe account. Identity is confirmed by a fresh sign-in and a typed confirmation.
+          </p>
+          <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm space-y-3">
+            <p><strong>Kept for legal reasons:</strong> anonymized invoices and payment metadata (7 years, GST Act / RBI), anonymized orders and applications (up to 3 years).</p>
+            <p><strong>Irreversible:</strong> deleted documents, photos and download links cannot be recovered.</p>
+          </div>
+          <p class="text-xs sm:text-sm"><a href="/login?redirect=${encodeURIComponent(cleanPath)}" class="text-primary font-bold hover:underline">Sign in to continue</a></p>
+        </article>
+      </div>
+    `;
+    return buildResult(
+      200,
+      `${plainTitle} | India Cyber Cafe`,
+      'Delete your personal data or permanently delete your India Cyber Cafe account. See what is deleted, what is retained for legal reasons, and track your request.',
+      cleanPath,
+      bodyHtml,
+      {
+        ogType: 'website',
+        structuredData: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: `${plainTitle} | India Cyber Cafe`,
+          url: `${rootUrl}${cleanPath}`,
+        },
+      }
+    );
+  }
+
   // 14. PAY BY LINK (/pay)
   if (cleanPath === '/pay') {
     const breadcrumbs = [{ label: 'Home', href: '/' }, { label: 'Pay Online' }];
@@ -1730,6 +1770,9 @@ export function renderUniversalPage(
       { name: 'Contact & Grievance Redressal', path: '/contact', desc: 'Customer support hotline, email, Singrauli physical address, and grievance desk' },
       { name: 'Online Payment Portal', path: '/pay', desc: 'Instant UPI, QR code, debit/credit card, and net banking payment gateway' },
       { name: 'Submit Privacy & Grievance Request', path: '/privacy-request', desc: 'DPDP Act 2023 statutory rights, data correction, and grievance submission' },
+      { name: 'Data & Account Deletion', path: '/account/delete', desc: 'Self-service deletion of personal data or the whole account' },
+      { name: 'Delete Personal Data', path: '/account/delete-data', desc: 'Erase profile, uploads and saved address while keeping your login' },
+      { name: 'Delete Account Permanently', path: '/account/delete-account', desc: 'Permanently delete your account and eligible personal data' },
       { name: 'Track Privacy Request Status', path: '/privacy-request/track', desc: 'Real-time tracking of submitted data protection requests with token number' },
     ];
 

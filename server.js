@@ -15,6 +15,7 @@ import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adm
 import { generateSitemapXml, generateRobotsTxt } from "./src/server/sitemapService.js";
 import { invalidatePublicDataCache } from "./src/server/publicDataService.js";
 import { createMobileAuthRouter, proxyFirebaseAuthHelper } from "./src/server/mobileAuthService.js";
+import { createAccountDeletionRouter, configureAccountDeletion, resumeStaleDeletionRequests } from "./src/server/accountDeletionService.js";
 import { createVisitorAnalyticsRouter, configureVisitorAnalytics, startVisitorAnalyticsRetentionJob } from "./src/server/visitorAnalyticsService.js";
 import { getApps } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
@@ -1801,6 +1802,31 @@ async function startServer() {
             console.error("Failed to write to local privacy store:", err);
         }
     };
+    // Self-service Data & Account Deletion (records live in privacy_requests, so they show in the admin dashboard)
+    configureAccountDeletion({
+        saveLocalPrivacyRecord: (record) => saveLocalPrivacyRequest(record),
+        removeLocalPhoneIndexForUid: (uid) => {
+            const current = readPhoneIndex();
+            let changed = false;
+            for (const [phoneKey, entry] of Object.entries(current)) {
+                if (entry && entry.uid === uid) {
+                    delete current[phoneKey];
+                    changed = true;
+                }
+            }
+            if (changed)
+                schedulePhoneIndexFlush();
+        },
+    });
+    app.use(createAccountDeletionRouter());
+    const resumeTimer = setTimeout(() => {
+        resumeStaleDeletionRequests()
+            .then((count) => { if (count > 0)
+            console.log(`[ACCOUNT DELETION] Resumed ${count} interrupted request(s).`); })
+            .catch((err) => console.warn("[ACCOUNT DELETION] Resume notice:", err?.message || err));
+    }, 15000);
+    if (typeof resumeTimer.unref === 'function')
+        resumeTimer.unref();
     const processedPrivacyIdempotency = new Map();
     // Public submission of privacy request or grievance (DB-first + atomic persistence + non-blocking async email queue)
     app.post("/api/privacy-requests", async (req, res) => {
@@ -1958,11 +1984,23 @@ async function startServer() {
             const localStore = readLocalPrivacyRequests();
             const combined = { ...localStore };
             try {
-                const rtdbResp = await fetch(`${RTDB_URL}/privacy_requests.json`);
-                if (rtdbResp.ok) {
-                    const data = await rtdbResp.json();
-                    if (data && typeof data === 'object') {
+                const adminDb = await getUsableAdminRtdb();
+                if (adminDb) {
+                    const snap = await Promise.race([
+                        adminDb.ref('privacy_requests').once('value'),
+                        new Promise((_, reject) => setTimeout(() => reject(new Error('RTDB privacy list timeout')), 8000)),
+                    ]);
+                    const data = snap.val();
+                    if (data && typeof data === 'object')
                         Object.assign(combined, data);
+                }
+                else {
+                    const rtdbResp = await fetch(`${RTDB_URL}/privacy_requests.json`);
+                    if (rtdbResp.ok) {
+                        const data = await rtdbResp.json();
+                        if (data && typeof data === 'object') {
+                            Object.assign(combined, data);
+                        }
                     }
                 }
             }
@@ -2004,11 +2042,19 @@ async function startServer() {
             if (status === 'resolved')
                 updates.resolvedAt = now;
             try {
-                await fetch(`${RTDB_URL}/privacy_requests/${encodeURIComponent(id)}.json`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(updates)
-                });
+                const adminDb = await getUsableAdminRtdb();
+                if (adminDb && /^[A-Za-z0-9_-]{1,120}$/.test(id)) {
+                    const existsSnap = await adminDb.ref(`privacy_requests/${id}/id`).once('value');
+                    if (existsSnap.exists())
+                        await adminDb.ref(`privacy_requests/${id}`).update(updates);
+                }
+                else {
+                    await fetch(`${RTDB_URL}/privacy_requests/${encodeURIComponent(id)}.json`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(updates)
+                    });
+                }
             }
             catch (rtdbErr) {
                 console.warn("RTDB patch notice:", rtdbErr);

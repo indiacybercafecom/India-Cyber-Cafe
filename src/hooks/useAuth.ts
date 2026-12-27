@@ -59,7 +59,7 @@ export function useAuth() {
 
                // Automatically synchronize Google / email profile photo if missing, placeholder, or outdated
                const candidatePhoto = extractAuthPhotoUrl(firebaseUser) || getEmailAvatarUrl(firebaseUser.email || userData.email);
-               if (candidatePhoto && shouldSyncGooglePhoto(userData.avatar, candidatePhoto, userData.customAvatar)) {
+               if (candidatePhoto && !(userData.personalDataDeletedAt && !userData.customAvatar) && shouldSyncGooglePhoto(userData.avatar, candidatePhoto, userData.customAvatar)) {
                  syncGoogleProfilePhoto(firebaseUser.uid, candidatePhoto, userData.avatar, userData.customAvatar).catch(() => {});
                }
 

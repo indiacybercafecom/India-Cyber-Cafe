@@ -61,6 +61,7 @@ const Pay = lazy(() => import('./pages/Pay').then(m => ({ default: m.Pay })));
 const FormsDocuments = lazy(() => import('./pages/FormsDocuments').then(m => ({ default: m.FormsDocuments })));
 const FormsDocumentDetail = lazy(() => import('./pages/FormsDocuments').then(m => ({ default: m.FormsDocumentDetail })));
 const MyDocuments = lazy(() => import('./pages/MyDocuments').then(m => ({ default: m.MyDocuments })));
+const AccountDeletion = lazy(() => import('./pages/AccountDeletion').then(m => ({ default: m.AccountDeletion })));
 const Sitemap = lazy(() => import('./pages/Sitemap').then(m => ({ default: m.Sitemap })));
 
 // Preload function
@@ -517,6 +518,10 @@ function AppContent() {
             <Route path="/contact" element={<Legal />} />
             <Route path="/privacy-request" element={<PrivacyRequest />} />
             <Route path="/privacy-request/track" element={<PrivacyRequest />} />
+            <Route path="/account/delete" element={<AccountDeletion />} />
+            <Route path="/account/delete-data" element={<AccountDeletion preselect="personal_data" />} />
+            <Route path="/account/delete-account" element={<AccountDeletion preselect="account" />} />
+            <Route path="/delete-account" element={<Navigate to="/account/delete" replace />} />
             <Route path="/payment-policy" element={<Navigate to="/legal/terms" />} />
             <Route path="/refund-policy" element={<Navigate to="/legal/refund" />} />
             <Route path="/pay" element={<Pay />} />

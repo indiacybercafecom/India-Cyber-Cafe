@@ -26,6 +26,9 @@ export function Sitemap({ services = [], products = [], categories = [], documen
     { name: 'Contact & Grievance Redressal', path: '/contact', desc: 'Customer support hotline, email, Singrauli physical address, and grievance desk' },
     { name: 'Online Payment Portal', path: '/pay', desc: 'Instant UPI, QR code, debit/credit card, and net banking payment gateway' },
     { name: 'Submit Privacy & Grievance Request', path: '/privacy-request', desc: 'DPDP Act 2023 statutory rights, data correction, and grievance submission' },
+    { name: 'Data & Account Deletion', path: '/account/delete', desc: 'Self-service deletion of personal data or permanent account deletion with status tracking' },
+    { name: 'Delete Personal Data', path: '/account/delete-data', desc: 'Erase profile, uploads and saved address while keeping your login' },
+    { name: 'Delete Account Permanently', path: '/account/delete-account', desc: 'Permanently delete your account and eligible personal data' },
     { name: 'Track Privacy Request Status', path: '/privacy-request/track', desc: 'Real-time tracking of submitted data protection requests with token number' },
   ];
 

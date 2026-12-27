@@ -310,6 +310,16 @@ export async function getUsableAdminRtdb(): Promise<Database | null> {
   return (await isRtdbAdminUsable()) ? rtdbAdmin : null;
 }
 
+/**
+ * Admin SDK Auth accessor for server modules that must verify ID tokens with full claims
+ * (e.g. auth_time for re-authentication checks) or manage Firebase Auth users.
+ * Returns null when Firebase Admin credentials are not configured on the server.
+ */
+export function getAdminAuthIfConfigured(): Auth | null {
+  if (isTestMode()) return null;
+  return ensureAdminInit() && authAdmin ? authAdmin : null;
+}
+
 function redactSensitiveText(input: unknown): string {
   return String(input || '')
     .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '[redacted-id]')

@@ -43,6 +43,7 @@ export function Footer() {
             <li><Link to="/legal/privacy" className="hover:text-white hover:underline underline-offset-4 transition-colors">Privacy Policy</Link></li>
             <li><Link to="/legal/refund" className="hover:text-white hover:underline underline-offset-4 transition-colors">Refund Policy</Link></li>
             <li><Link to="/privacy-request" className="hover:text-white hover:underline underline-offset-4 transition-colors">Grievance & Privacy Requests</Link></li>
+            <li><Link to="/account/delete" className="hover:text-white hover:underline underline-offset-4 transition-colors">Delete My Data / Account</Link></li>
             <li><Link to="/legal/disclaimer" className="hover:text-white hover:underline underline-offset-4 transition-colors">Disclaimer</Link></li>
             <li><Link to="/legal/about" className="hover:text-white hover:underline underline-offset-4 transition-colors">About Us</Link></li>
             <li><Link to="/legal/contact" className="hover:text-white hover:underline underline-offset-4 transition-colors">Contact Us</Link></li>

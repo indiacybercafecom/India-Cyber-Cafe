@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage, getDownloadURL } from 'firebase-admin/storage';
 import { getNotificationEvents, retryNotificationEvent, enqueueOutboxNotification, buildQueuedEmailDeliverySummary, getNotificationOutboxStats, getOutboxDlqJobs, replayOutboxJob, registerOutboxOperatorProfileResolver, normalizeEmailAddress, isValidEmailAddress, } from './emailNotificationService.js';
 import { getQueueStats, getDlqJobs, replayDlqJob, processPushWorkerJob, } from './asyncQueueService.js';
 const __filename_op = fileURLToPath(import.meta.url);
@@ -83,12 +84,19 @@ const PROTECTED_REPLY_FIELDS = new Set([
 const TEST_STORE_PATH = path.join(APP_ROOT, 'data/operator_test_store.json');
 const DEFAULT_PROJECT_ID = 'india-cyber-cafe';
 const DEFAULT_RTDB_URL = 'https://india-cyber-cafe-default-rtdb.firebaseio.com';
+const DEFAULT_STORAGE_BUCKET = 'india-cyber-cafe-free';
 const normalizeEnvSecret = (raw) => String(raw || '').trim().replace(/^['"]|['"]$/g, '').trim();
 const getRtdbUrl = () => {
     const cleaned = normalizeEnvSecret(process.env.FIREBASE_DATABASE_URL).replace(/\/+$/, '');
     if (!cleaned)
         return DEFAULT_RTDB_URL;
     return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+};
+const getStorageBucketName = () => {
+    const cleaned = normalizeEnvSecret(process.env.FIREBASE_STORAGE_BUCKET || process.env.VITE_FIREBASE_STORAGE_BUCKET)
+        .replace(/^gs:\/\//i, '')
+        .replace(/\/+$/, '');
+    return cleaned || DEFAULT_STORAGE_BUCKET;
 };
 function stripUndefinedDeep(value) {
     if (Array.isArray(value)) {
@@ -158,10 +166,11 @@ function parseServiceAccountRaw(raw) {
 }
 let rtdbAdmin = null;
 let authAdmin = null;
+let storageAdmin = null;
 let hasAdminCredential = false;
 let hasExplicitServiceAccountCred = false;
 function ensureAdminInit() {
-    if (hasAdminCredential && rtdbAdmin && authAdmin)
+    if (hasAdminCredential && rtdbAdmin && authAdmin && storageAdmin)
         return true;
     loadEnv();
     try {
@@ -207,10 +216,12 @@ function ensureAdminInit() {
             const projectId = parsed?.project_id || process.env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID;
             const apps = getApps();
             const defaultApp = apps.find(a => a.name === '[DEFAULT]') || apps[0];
+            const storageBucket = getStorageBucketName();
             const appConfig = {
                 ...(cred ? { credential: cred } : {}),
                 projectId,
                 databaseURL: rtdbUrl,
+                storageBucket,
             };
             const authApp = defaultApp || initializeApp(appConfig);
             let dbApp = authApp;
@@ -219,6 +230,7 @@ function ensureAdminInit() {
             }
             rtdbAdmin = getDatabase(dbApp);
             authAdmin = getAuth(authApp);
+            storageAdmin = getStorage(dbApp);
             hasAdminCredential = true;
             hasExplicitServiceAccountCred = Boolean(cred);
             return true;
@@ -259,6 +271,24 @@ async function isRtdbAdminUsable() {
         }
     })();
     return rtdbProbeInFlight;
+}
+/**
+ * Shared accessor for other server modules (e.g. visitor analytics) that need the
+ * already-initialised Admin SDK Realtime Database. Returns null when the Admin SDK
+ * is not configured/usable (or in test mode) so callers can fall back safely.
+ */
+export async function getUsableAdminRtdb() {
+    return (await isRtdbAdminUsable()) ? rtdbAdmin : null;
+}
+/**
+ * Admin SDK Auth accessor for server modules that must verify ID tokens with full claims
+ * (e.g. auth_time for re-authentication checks) or manage Firebase Auth users.
+ * Returns null when Firebase Admin credentials are not configured on the server.
+ */
+export function getAdminAuthIfConfigured() {
+    if (isTestMode())
+        return null;
+    return ensureAdminInit() && authAdmin ? authAdmin : null;
 }
 function redactSensitiveText(input) {
     return String(input || '')
@@ -415,6 +445,12 @@ function recordAppIdempotency(key, result) {
 }
 let serviceCatalogCache = { expiresAt: 0, services: [] };
 async function loadServiceCatalog() {
+    if (isTestMode()) {
+        const testServices = readTestStore().services;
+        if (Array.isArray(testServices) && testServices.length > 0) {
+            return testServices;
+        }
+    }
     if (Date.now() < serviceCatalogCache.expiresAt && serviceCatalogCache.services.length > 0) {
         return serviceCatalogCache.services;
     }
@@ -480,7 +516,17 @@ function readTestStore() {
         }
     }
     catch { }
-    return { users: {}, applications: {}, pendingApplications: {}, payments: {}, callbacks: {} };
+    return {
+        users: {},
+        applications: {},
+        pendingApplications: {},
+        payments: {},
+        callbacks: {},
+        applicationAttachments: {},
+        applicationAttachmentIndex: {},
+        applicationFormAttachments: {},
+        storageObjects: {},
+    };
 }
 function writeTestStore(store) {
     fs.mkdirSync(path.dirname(TEST_STORE_PATH), { recursive: true });
@@ -491,6 +537,14 @@ function writeTestStore(store) {
 let testDbDelayMs = 0;
 let testDbTimeoutMs = 8000;
 let testPaymentInitBehavior = {};
+let testPaymentVerifyMock = null;
+const inFlightApplicationPaymentFinalizations = new Map();
+const usedApplicationPaymentIds = new Map();
+export function setApplicationPaymentGatewayMockForTesting(mock) {
+    if (!isTestMode())
+        return;
+    testPaymentVerifyMock = mock;
+}
 export function setOperatorTestDbBehaviorForTesting(opts) {
     if (!isTestMode())
         return;
@@ -510,9 +564,13 @@ export function resetPaymentInitCachesForTesting() {
     appIdempotencyCache.clear();
     pendingDraftsMap = null;
     inFlightPaymentCreates.clear();
+    inFlightApplicationPaymentFinalizations.clear();
+    usedApplicationPaymentIds.clear();
     createdGatewayOrdersByDedupKey.clear();
     callbackRateLimitMap.clear();
+    serviceCatalogCache = { expiresAt: 0, services: [] };
     testPaymentInitBehavior = {};
+    testPaymentVerifyMock = null;
 }
 async function runWithTestDbTiming(op, label) {
     if (testDbDelayMs <= 0) {
@@ -738,7 +796,330 @@ function parseInternalAttachmentUrl(rawUrl) {
         normalizedUrl: canonicalUrl,
     };
 }
-function findStoredAttachment(appId, attachmentId) {
+const ATTACHMENT_STORAGE_PREFIX = 'application-attachments/';
+function encodeAttachmentRtdbKey(attachmentId) {
+    return String(attachmentId || '')
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, (ch) => `_x${ch.charCodeAt(0).toString(16)}_`);
+}
+function isSafeStoragePath(storagePath) {
+    if (!storagePath || typeof storagePath !== 'string')
+        return false;
+    if (!storagePath.startsWith(ATTACHMENT_STORAGE_PREFIX))
+        return false;
+    if (storagePath.includes('..') || storagePath.includes('\\') || /[\x00-\x1f\x7f]/.test(storagePath)) {
+        return false;
+    }
+    return storagePath.length <= 512;
+}
+function buildApplicationAttachmentStoragePath(appId, attachmentId) {
+    if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId)) {
+        throw Object.assign(new Error('Invalid attachment path parameters'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+    }
+    const storagePath = `${ATTACHMENT_STORAGE_PREFIX}${appId}/${attachmentId}`;
+    if (!isSafeStoragePath(storagePath)) {
+        throw Object.assign(new Error('Unsafe attachment storage path'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+    }
+    return storagePath;
+}
+function getAttachmentStorageBucket(bucketName) {
+    if (!ensureAdminInit() || !storageAdmin) {
+        throw Object.assign(new Error('Firebase Admin Storage is not configured on the server.'), {
+            code: 'FIREBASE_ADMIN_UNCONFIGURED',
+            statusCode: 503,
+        });
+    }
+    const resolvedBucket = (bucketName || getStorageBucketName()).trim() || DEFAULT_STORAGE_BUCKET;
+    return storageAdmin.bucket(resolvedBucket);
+}
+/** Firebase Admin Storage bucket used for site uploads (throws a 503-coded error when Admin is not configured). */
+export function getSiteStorageBucket() {
+    return getAttachmentStorageBucket();
+}
+function classifyStorageError(err) {
+    const errCode = String(err?.code || err?.statusCode || '').toLowerCase();
+    const msg = String(err?.message || '');
+    if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED' || err?.statusCode === 503) {
+        return {
+            status: 503,
+            code: 'FIREBASE_ADMIN_UNCONFIGURED',
+            message: err?.message || 'Firebase Admin Storage is not configured on the server.',
+        };
+    }
+    if (err?.name === 'TimeoutError' || /timed out/i.test(msg)) {
+        return {
+            status: 504,
+            code: 'STORAGE_TIMEOUT',
+            message: 'Attachment storage timed out. Please try again.',
+        };
+    }
+    if (errCode === '404' ||
+        errCode === 'storage/object-not-found' ||
+        errCode === 'storage/bucket-not-found' ||
+        /no such object|not found|does not exist/i.test(msg)) {
+        return {
+            status: 404,
+            code: 'ATTACHMENT_NOT_FOUND',
+            message: 'Attachment file not found',
+        };
+    }
+    if (errCode === '403' ||
+        errCode === '401' ||
+        errCode === 'permission_denied' ||
+        errCode === 'storage/unauthorized' ||
+        /permission[_\s-]?denied|forbidden|does not have storage\.objects|unauthorized/i.test(msg)) {
+        return {
+            status: 403,
+            code: 'STORAGE_PERMISSION_DENIED',
+            message: 'Storage permission error while accessing attachment.',
+        };
+    }
+    return {
+        status: 500,
+        code: 'STORAGE_ERROR',
+        message: 'Failed to process attachment in Firebase Storage.',
+    };
+}
+function isTrustedFirebaseStorageUrl(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'https:')
+            return false;
+        const host = parsed.hostname.toLowerCase();
+        return host === 'storage.googleapis.com' || host === 'firebasestorage.googleapis.com';
+    }
+    catch {
+        return false;
+    }
+}
+async function uploadAttachmentToFirebaseStorage(params) {
+    if (!isSafeStoragePath(params.storagePath)) {
+        throw Object.assign(new Error('Invalid Firebase Storage path'), { statusCode: 400, code: 'INVALID_ATTACHMENT_PATH' });
+    }
+    const nowIso = new Date().toISOString();
+    const bucketName = getStorageBucketName();
+    const metadata = stripUndefinedDeep({
+        attachmentId: params.attachmentId,
+        ...(params.appId ? { appId: params.appId } : {}),
+        storagePath: params.storagePath,
+        bucket: bucketName,
+        filename: params.originalName,
+        originalName: params.originalName,
+        contentType: params.contentType,
+        size: params.buf.length,
+        uploadedByUid: params.uploadedByUid,
+        ...(params.uploadedByRole ? { uploadedByRole: params.uploadedByRole } : {}),
+        createdAt: nowIso,
+        storageProvider: 'firebase_storage',
+    });
+    if (isTestMode()) {
+        await runWithTestDbTiming(() => {
+            const store = readTestStore();
+            if (!store.storageObjects)
+                store.storageObjects = {};
+            store.storageObjects[params.storagePath] = {
+                contentBase64: params.buf.toString('base64'),
+                contentType: params.contentType,
+                originalName: params.originalName,
+            };
+            if (params.appId) {
+                if (!store.applicationAttachments)
+                    store.applicationAttachments = {};
+                if (!store.applicationAttachments[params.appId])
+                    store.applicationAttachments[params.appId] = {};
+                store.applicationAttachments[params.appId][encodeAttachmentRtdbKey(params.attachmentId)] = metadata;
+                if (!store.applicationAttachmentIndex)
+                    store.applicationAttachmentIndex = {};
+                store.applicationAttachmentIndex[encodeAttachmentRtdbKey(params.attachmentId)] = {
+                    appId: params.appId,
+                    attachmentId: params.attachmentId,
+                    storagePath: params.storagePath,
+                    createdAt: nowIso,
+                };
+            }
+            else {
+                if (!store.applicationFormAttachments)
+                    store.applicationFormAttachments = {};
+                store.applicationFormAttachments[encodeAttachmentRtdbKey(params.attachmentId)] = metadata;
+            }
+            writeTestStore(store);
+        }, 'Save test attachment');
+        return metadata;
+    }
+    if (!ensureAdminInit() || !rtdbAdmin || !storageAdmin) {
+        throw Object.assign(new Error('Firebase Admin Storage and Database credentials are not configured on the server.'), {
+            code: 'FIREBASE_ADMIN_UNCONFIGURED',
+            statusCode: 503,
+        });
+    }
+    const bucket = getAttachmentStorageBucket(bucketName);
+    const fileRef = bucket.file(params.storagePath);
+    const downloadToken = crypto.randomUUID();
+    // Permanent storage write — no expiry, no lifecycle deletion.
+    await withTimeout(fileRef.save(params.buf, {
+        resumable: false,
+        validation: 'md5',
+        metadata: {
+            contentType: params.contentType,
+            cacheControl: 'private, max-age=0, no-transform',
+            metadata: {
+                firebaseStorageDownloadTokens: downloadToken,
+                attachmentId: params.attachmentId,
+                ...(params.appId ? { appId: params.appId } : {}),
+                originalName: params.originalName,
+                filename: params.originalName,
+                uploadedByUid: params.uploadedByUid,
+                ...(params.uploadedByRole ? { uploadedByRole: params.uploadedByRole } : {}),
+                createdAt: nowIso,
+            },
+        },
+    }), 20000, 'Upload attachment to Firebase Storage');
+    const rtdbUpdates = {
+        [params.rtdbMetaPath]: metadata,
+    };
+    if (params.rtdbIndexPath && params.appId) {
+        rtdbUpdates[params.rtdbIndexPath] = {
+            appId: params.appId,
+            attachmentId: params.attachmentId,
+            storagePath: params.storagePath,
+            bucket: bucketName,
+            createdAt: nowIso,
+        };
+    }
+    await withTimeout(rtdbAdmin.ref().update(rtdbUpdates), 8000, 'Save attachment metadata in Firebase Realtime Database');
+    return metadata;
+}
+async function generateFreshAttachmentDownloadUrl(fileRef) {
+    // Always generate a fresh URL on demand from Firebase Storage — never rely on expired or cached URLs.
+    try {
+        const [signedUrl] = await withTimeout(fileRef.getSignedUrl({
+            version: 'v4',
+            action: 'read',
+            expires: Date.now() + 15 * 60 * 1000,
+        }), 10000, 'Generate fresh Firebase Storage signed URL');
+        if (typeof signedUrl === 'string' && isTrustedFirebaseStorageUrl(signedUrl)) {
+            return signedUrl;
+        }
+    }
+    catch (signErr) {
+        const msg = String(signErr?.message || '');
+        if (!/sign|iam|credential|private key|client_email|permission/i.test(msg)) {
+            console.warn('[operatorService] Signed URL fallback notice:', msg);
+        }
+    }
+    try {
+        const freshUrl = await withTimeout(getDownloadURL(fileRef), 10000, 'Generate Firebase Storage download URL');
+        if (typeof freshUrl === 'string' && isTrustedFirebaseStorageUrl(freshUrl)) {
+            return freshUrl;
+        }
+    }
+    catch (dlErr) {
+        const msg = String(dlErr?.message || dlErr?.code || '');
+        if (/token|download/i.test(msg)) {
+            const freshToken = crypto.randomUUID();
+            await withTimeout(fileRef.setMetadata({
+                metadata: { firebaseStorageDownloadTokens: freshToken },
+            }), 8000, 'Initialize Firebase Storage download token');
+            const freshUrl = await withTimeout(getDownloadURL(fileRef), 10000, 'Generate Firebase Storage download URL after token init');
+            if (typeof freshUrl === 'string' && isTrustedFirebaseStorageUrl(freshUrl)) {
+                return freshUrl;
+            }
+        }
+        throw dlErr;
+    }
+    throw new Error('Unable to generate a fresh Firebase Storage download URL');
+}
+async function fetchAttachmentFromFirebaseStorage(storagePath, bucketName) {
+    if (!isSafeStoragePath(storagePath)) {
+        return { exists: false };
+    }
+    if (isTestMode()) {
+        const obj = readTestStore().storageObjects?.[storagePath];
+        if (!obj)
+            return { exists: false };
+        const buf = Buffer.from(obj.contentBase64, 'base64');
+        return {
+            exists: true,
+            buf,
+            downloadUrl: `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName || getStorageBucketName())}/o/${encodeURIComponent(storagePath)}?alt=media&fresh=${Date.now()}`,
+            contentType: obj.contentType,
+            originalName: obj.originalName,
+            size: buf.length,
+        };
+    }
+    const bucket = getAttachmentStorageBucket(bucketName);
+    const fileRef = bucket.file(storagePath);
+    const [exists] = await withTimeout(fileRef.exists(), 8000, 'Check attachment existence in Firebase Storage');
+    if (!exists) {
+        return { exists: false };
+    }
+    let storageContentType;
+    let storageOriginalName;
+    let storageSize;
+    try {
+        const [rawMeta] = await withTimeout(fileRef.getMetadata(), 8000, 'Read Firebase Storage attachment metadata');
+        if (rawMeta?.contentType)
+            storageContentType = String(rawMeta.contentType);
+        if (rawMeta?.size !== undefined)
+            storageSize = Number(rawMeta.size);
+        const customMeta = (rawMeta?.metadata || {});
+        if (customMeta.originalName || customMeta.filename) {
+            storageOriginalName = String(customMeta.originalName || customMeta.filename);
+        }
+    }
+    catch { }
+    const freshDownloadUrl = await generateFreshAttachmentDownloadUrl(fileRef);
+    let buf;
+    if (isTrustedFirebaseStorageUrl(freshDownloadUrl)) {
+        try {
+            const resp = await fetch(freshDownloadUrl, {
+                signal: AbortSignal.timeout(20000),
+            });
+            if (resp.ok) {
+                buf = Buffer.from(await resp.arrayBuffer());
+            }
+            else if (resp.status === 404) {
+                return { exists: false };
+            }
+        }
+        catch { }
+    }
+    if (!buf) {
+        const [downloaded] = await withTimeout(fileRef.download(), 20000, 'Download attachment bytes from Firebase Storage');
+        buf = downloaded;
+    }
+    return {
+        exists: true,
+        buf,
+        downloadUrl: freshDownloadUrl,
+        contentType: storageContentType,
+        originalName: storageOriginalName,
+        size: storageSize ?? buf.length,
+    };
+}
+async function readAttachmentMetaFromRtdb(appId, attachmentId) {
+    if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId))
+        return null;
+    const key = encodeAttachmentRtdbKey(attachmentId);
+    if (isTestMode()) {
+        return readTestStore().applicationAttachments?.[appId]?.[key] || null;
+    }
+    if (!ensureAdminInit() || !rtdbAdmin)
+        return null;
+    try {
+        const snap = await withTimeout(rtdbAdmin.ref(`applicationAttachments/${appId}/${key}`).once('value'), 6000, 'Read attachment metadata from RTDB');
+        if (!snap.exists())
+            return null;
+        const val = snap.val();
+        return val && typeof val === 'object' ? val : null;
+    }
+    catch {
+        return null;
+    }
+}
+// Read-only backward-compatible lookup for legacy pre-migration attachments stored on disk.
+// Never writes to or deletes existing files.
+function findLegacyLocalAttachment(appId, attachmentId) {
     if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId))
         return null;
     const sanitizedFallback = sanitizeFilename(attachmentId);
@@ -747,6 +1128,8 @@ function findStoredAttachment(appId, attachmentId) {
         : [attachmentId];
     for (const rootDir of getCandidateAttachmentsDirs()) {
         const appDir = path.resolve(rootDir, appId);
+        if (!appDir.startsWith(rootDir + path.sep))
+            continue;
         for (const candidateName of candidateNames) {
             if (!isSafeAttachmentId(candidateName))
                 continue;
@@ -756,15 +1139,21 @@ function findStoredAttachment(appId, attachmentId) {
             try {
                 if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
                     const metaPath = `${filePath}.meta.json`;
-                    if (candidateName !== attachmentId && fs.existsSync(metaPath)) {
-                        const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
-                        if (meta.appId && meta.appId !== appId)
-                            continue;
+                    let meta = null;
+                    if (fs.existsSync(metaPath)) {
+                        try {
+                            meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+                        }
+                        catch { }
+                    }
+                    if (candidateName !== attachmentId && meta?.appId && meta.appId !== appId) {
+                        continue;
                     }
                     return {
                         filePath,
                         metaPath,
                         appDir,
+                        meta,
                         resolvedAttachmentId: candidateName,
                     };
                 }
@@ -774,7 +1163,7 @@ function findStoredAttachment(appId, attachmentId) {
     }
     return null;
 }
-function resolveAppIdForAttachment(attachmentId) {
+function resolveLegacyLocalAppIdForAttachment(attachmentId) {
     if (!isSafeAttachmentId(attachmentId))
         return null;
     const matchedAppIds = new Set();
@@ -794,6 +1183,8 @@ function resolveAppIdForAttachment(attachmentId) {
                 if (!isValidAppId(dirAppId))
                     continue;
                 const appDir = path.resolve(rootDir, dirAppId);
+                if (!appDir.startsWith(rootDir + path.sep))
+                    continue;
                 for (const candidateName of candidateNames) {
                     if (!isSafeAttachmentId(candidateName))
                         continue;
@@ -825,35 +1216,127 @@ function resolveAppIdForAttachment(attachmentId) {
     }
     return null;
 }
-function writeAttachmentAtomically(appDir, attachmentId, buf, meta) {
-    fs.mkdirSync(appDir, { recursive: true });
-    const filePath = path.join(appDir, attachmentId);
-    const metaPath = path.join(appDir, `${attachmentId}.meta.json`);
-    const nonce = crypto.randomBytes(4).toString('hex');
-    const tmpFilePath = `${filePath}.tmp-${nonce}`;
-    const tmpMetaPath = `${metaPath}.tmp-${nonce}`;
-    try {
-        fs.writeFileSync(tmpFilePath, buf);
-        fs.renameSync(tmpFilePath, filePath);
-        fs.writeFileSync(tmpMetaPath, JSON.stringify(meta), 'utf-8');
-        fs.renameSync(tmpMetaPath, metaPath);
-        if (!fs.existsSync(filePath) || fs.statSync(filePath).size !== buf.length || !fs.existsSync(metaPath)) {
-            throw new Error('Failed to verify persisted attachment files on disk');
+async function resolveStoredAttachment(appId, attachmentId) {
+    if (!isValidAppId(appId) || !isSafeAttachmentId(attachmentId))
+        return null;
+    const sanitizedFallback = sanitizeFilename(attachmentId);
+    const candidateNames = sanitizedFallback && sanitizedFallback !== attachmentId
+        ? [attachmentId, sanitizedFallback]
+        : [attachmentId];
+    // 1. Check Firebase Realtime Database metadata + Firebase Storage first
+    for (const candidateName of candidateNames) {
+        if (!isSafeAttachmentId(candidateName))
+            continue;
+        const rtdbMeta = await readAttachmentMetaFromRtdb(appId, candidateName);
+        if (rtdbMeta && typeof rtdbMeta.storagePath === 'string' && isSafeStoragePath(rtdbMeta.storagePath)) {
+            if (rtdbMeta.appId && rtdbMeta.appId !== appId)
+                continue;
+            return {
+                source: 'firebase_storage',
+                storagePath: rtdbMeta.storagePath,
+                bucket: String(rtdbMeta.bucket || getStorageBucketName()),
+                meta: rtdbMeta,
+                resolvedAttachmentId: candidateName,
+            };
         }
-        return { filePath, metaPath };
     }
-    catch (err) {
-        for (const p of [tmpFilePath, tmpMetaPath]) {
+    // 2. Check Firebase Storage directly at canonical path (handles objects whose RTDB metadata was not indexed)
+    if (isTestMode()) {
+        const store = readTestStore();
+        for (const candidateName of candidateNames) {
+            if (!isSafeAttachmentId(candidateName))
+                continue;
+            const directPath = buildApplicationAttachmentStoragePath(appId, candidateName);
+            if (store.storageObjects?.[directPath]) {
+                return {
+                    source: 'firebase_storage',
+                    storagePath: directPath,
+                    bucket: getStorageBucketName(),
+                    meta: {
+                        attachmentId: candidateName,
+                        appId,
+                        storagePath: directPath,
+                        originalName: store.storageObjects[directPath].originalName || candidateName,
+                        filename: store.storageObjects[directPath].originalName || candidateName,
+                        contentType: store.storageObjects[directPath].contentType,
+                    },
+                    resolvedAttachmentId: candidateName,
+                };
+            }
+        }
+    }
+    else if (ensureAdminInit() && storageAdmin) {
+        const bucketName = getStorageBucketName();
+        const bucket = getAttachmentStorageBucket(bucketName);
+        for (const candidateName of candidateNames) {
+            if (!isSafeAttachmentId(candidateName))
+                continue;
+            const directPath = buildApplicationAttachmentStoragePath(appId, candidateName);
             try {
-                if (fs.existsSync(p))
-                    fs.unlinkSync(p);
+                const [exists] = await withTimeout(bucket.file(directPath).exists(), 6000, 'Check direct Firebase Storage attachment');
+                if (exists) {
+                    return {
+                        source: 'firebase_storage',
+                        storagePath: directPath,
+                        bucket: bucketName,
+                        meta: {
+                            attachmentId: candidateName,
+                            appId,
+                            storagePath: directPath,
+                        },
+                        resolvedAttachmentId: candidateName,
+                    };
+                }
+            }
+            catch (err) {
+                const classified = classifyStorageError(err);
+                if (classified.status === 403) {
+                    throw Object.assign(new Error(classified.message), { statusCode: 403, code: classified.code });
+                }
+            }
+        }
+    }
+    // 3. Backward-compatible read-only fallback for legacy pre-migration local attachments
+    const legacyLocal = findLegacyLocalAttachment(appId, attachmentId);
+    if (legacyLocal) {
+        return {
+            source: 'legacy_local',
+            ...legacyLocal,
+        };
+    }
+    return null;
+}
+async function resolveAppIdForAttachment(attachmentId) {
+    if (!isSafeAttachmentId(attachmentId))
+        return null;
+    const sanitizedFallback = sanitizeFilename(attachmentId);
+    const candidateNames = sanitizedFallback && sanitizedFallback !== attachmentId
+        ? [attachmentId, sanitizedFallback]
+        : [attachmentId];
+    // 1. Check RTDB attachment index first
+    for (const candidateName of candidateNames) {
+        const key = encodeAttachmentRtdbKey(candidateName);
+        if (isTestMode()) {
+            const idx = readTestStore().applicationAttachmentIndex?.[key];
+            if (idx?.appId && isValidAppId(String(idx.appId))) {
+                return String(idx.appId);
+            }
+        }
+        else if (ensureAdminInit() && rtdbAdmin) {
+            try {
+                const snap = await withTimeout(rtdbAdmin.ref(`applicationAttachmentIndex/${key}`).once('value'), 5000, 'Lookup attachment index in RTDB');
+                const val = snap.exists() ? snap.val() : null;
+                if (val?.appId && isValidAppId(String(val.appId))) {
+                    return String(val.appId);
+                }
             }
             catch { }
         }
-        throw err;
     }
+    // 2. Fallback to legacy local disk lookup for old pre-migration links without ?appId=
+    return resolveLegacyLocalAppIdForAttachment(attachmentId);
 }
-function validateInternalAttachmentReference(attachmentUrl, expectedAppId, expectedUploaderUid) {
+async function validateInternalAttachmentReference(attachmentUrl, expectedAppId, expectedUploaderUid) {
     const parsed = parseInternalAttachmentUrl(attachmentUrl);
     if (!parsed.isInternal) {
         return { ok: true, normalizedUrl: attachmentUrl };
@@ -866,13 +1349,21 @@ function validateInternalAttachmentReference(attachmentUrl, expectedAppId, expec
         if (!isValidAppId(expectedAppId) || !parsed.appId || parsed.appId !== expectedAppId) {
             return { ok: false, error: 'Attachment URL does not match target application' };
         }
-        const found = findStoredAttachment(expectedAppId, rawAttId);
-        if (!found || !fs.existsSync(found.metaPath)) {
-            return { ok: false, error: 'Referenced attachment file was not found on server' };
+        const found = await resolveStoredAttachment(expectedAppId, rawAttId);
+        if (!found) {
+            return { ok: false, error: 'Referenced attachment file was not found in storage' };
         }
-        const meta = JSON.parse(fs.readFileSync(found.metaPath, 'utf-8'));
-        if (meta.appId !== expectedAppId ||
-            (meta.attachmentId !== found.resolvedAttachmentId && meta.attachmentId !== rawAttId)) {
+        const meta = found.meta;
+        if (!meta) {
+            return { ok: false, error: 'Referenced attachment metadata was not found' };
+        }
+        if (meta.appId &&
+            meta.appId !== expectedAppId) {
+            return { ok: false, error: 'Attachment metadata mismatch for target application' };
+        }
+        if (meta.attachmentId &&
+            meta.attachmentId !== found.resolvedAttachmentId &&
+            meta.attachmentId !== rawAttId) {
             return { ok: false, error: 'Attachment metadata mismatch for target application' };
         }
         if (expectedUploaderUid && meta.uploadedByUid && meta.uploadedByUid !== expectedUploaderUid) {
@@ -880,7 +1371,10 @@ function validateInternalAttachmentReference(attachmentUrl, expectedAppId, expec
         }
         return { ok: true, normalizedUrl: parsed.normalizedUrl };
     }
-    catch {
+    catch (err) {
+        if (err?.code === 'STORAGE_PERMISSION_DENIED' || err?.statusCode === 403) {
+            return { ok: false, error: 'Storage permission error while validating attachment' };
+        }
         return { ok: false, error: 'Invalid attachment URL' };
     }
 }
@@ -913,7 +1407,7 @@ function inferMimeTypeFromExtension(filename) {
         return 'image/webp';
     return null;
 }
-function normalizeValidatedAttachmentsList(rawAttachments, appId, expectedUploaderUid) {
+async function normalizeValidatedAttachmentsList(rawAttachments, appId, expectedUploaderUid) {
     if (rawAttachments === undefined || rawAttachments === null) {
         return { ok: true, attachments: [] };
     }
@@ -953,7 +1447,7 @@ function normalizeValidatedAttachmentsList(rawAttachments, appId, expectedUpload
             return { ok: false, attachments: [], error: 'Invalid attachment URL.' };
         }
         if (parsedInternal.isInternal) {
-            const refCheck = validateInternalAttachmentReference(url, appId, expectedUploaderUid);
+            const refCheck = await validateInternalAttachmentReference(url, appId, expectedUploaderUid);
             if (!refCheck.ok) {
                 return { ok: false, attachments: [], error: refCheck.error || 'Invalid attachment reference.' };
             }
@@ -1155,7 +1649,7 @@ export async function handleOperatorUpdateApplication(req, res) {
             attachmentUrl = `/${attachmentUrl}`;
         }
         const attachmentName = cleanText(body.attachmentName, 150);
-        const attachmentsCheck = normalizeValidatedAttachmentsList(body.attachments, appId);
+        const attachmentsCheck = await normalizeValidatedAttachmentsList(body.attachments, appId);
         let clientRequestId = '';
         if (body.clientRequestId !== undefined && body.clientRequestId !== null) {
             if (typeof body.clientRequestId !== 'string') {
@@ -1179,7 +1673,7 @@ export async function handleOperatorUpdateApplication(req, res) {
             return res.status(400).json({ success: false, error: 'Invalid attachment URL' });
         }
         if (parsedSingleAtt?.isInternal) {
-            const attCheck = validateInternalAttachmentReference(attachmentUrl, appId);
+            const attCheck = await validateInternalAttachmentReference(attachmentUrl, appId);
             if (!attCheck.ok) {
                 return res.status(400).json({ success: false, error: attCheck.error || 'Invalid attachment reference' });
             }
@@ -1445,16 +1939,19 @@ export async function handleOperatorUploadAttachment(req, res) {
         const contentType = isPdf ? 'application/pdf' : isJpeg ? 'image/jpeg' : isPng ? 'image/png' : 'image/webp';
         const safeOriginal = sanitizeFilename(file.originalname || `attachment.${ext}`);
         const attachmentId = `att_${Date.now()}_${crypto.randomBytes(8).toString('hex')}.${ext}`;
-        const appDir = path.join(getAttachmentsDir(), appId);
-        writeAttachmentAtomically(appDir, attachmentId, buf, {
+        const storagePath = buildApplicationAttachmentStoragePath(appId, attachmentId);
+        const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+        const savedMeta = await uploadAttachmentToFirebaseStorage({
+            storagePath,
             attachmentId,
             appId,
-            uploadedByUid: caller.uid,
-            uploadedByRole: caller.role,
+            buf,
             originalName: safeOriginal,
             contentType,
-            size: buf.length,
-            createdAt: new Date().toISOString(),
+            uploadedByUid: caller.uid,
+            uploadedByRole: caller.role,
+            rtdbMetaPath: `applicationAttachments/${appId}/${rtdbKey}`,
+            rtdbIndexPath: `applicationAttachmentIndex/${rtdbKey}`,
         });
         const downloadUrl = `/api/operator/attachments/${encodeURIComponent(attachmentId)}?appId=${encodeURIComponent(appId)}`;
         return res.json({
@@ -1462,11 +1959,13 @@ export async function handleOperatorUploadAttachment(req, res) {
             url: downloadUrl,
             attachmentUrl: downloadUrl,
             attachmentName: safeOriginal,
+            storagePath: savedMeta.storagePath,
         });
     }
     catch (err) {
-        if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-            return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+        const classified = classifyStorageError(err);
+        if (classified.status !== 500) {
+            return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
         }
         console.error('[operatorService] handleOperatorUploadAttachment error:', err);
         return res.status(500).json({ success: false, error: 'Failed to upload attachment' });
@@ -1477,7 +1976,6 @@ export async function handleOperatorUploadAttachment(req, res) {
  * Authenticated owner-only multiple attachment upload for clarification replies
  */
 export async function handleUserReplyAttachmentUpload(req, res) {
-    const writtenPaths = [];
     try {
         const caller = await requireAuthenticatedCaller(req, res);
         if (!caller)
@@ -1537,26 +2035,28 @@ export async function handleUserReplyAttachmentUpload(req, res) {
                 safeOriginal: sanitizeFilename(f.originalname || `attachment.${detected.ext}`),
             });
         }
-        const appDir = path.join(getAttachmentsDir(), appId);
-        fs.mkdirSync(appDir, { recursive: true });
         const uploadedAttachments = [];
         for (let i = 0; i < validatedFiles.length; i++) {
             const item = validatedFiles[i];
             const attachmentId = `reply_att_${Date.now()}_${i}_${crypto.randomBytes(8).toString('hex')}.${item.ext}`;
-            const { filePath, metaPath } = writeAttachmentAtomically(appDir, attachmentId, item.buf, {
+            const storagePath = buildApplicationAttachmentStoragePath(appId, attachmentId);
+            const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+            const savedMeta = await uploadAttachmentToFirebaseStorage({
+                storagePath,
                 attachmentId,
                 appId,
-                uploadedByUid: caller.uid,
-                uploadedByRole: 'user',
+                buf: item.buf,
                 originalName: item.safeOriginal,
                 contentType: item.contentType,
-                size: item.buf.length,
-                createdAt: new Date().toISOString(),
+                uploadedByUid: caller.uid,
+                uploadedByRole: 'user',
+                rtdbMetaPath: `applicationAttachments/${appId}/${rtdbKey}`,
+                rtdbIndexPath: `applicationAttachmentIndex/${rtdbKey}`,
             });
-            writtenPaths.push(filePath, metaPath);
             uploadedAttachments.push({
                 url: `/api/operator/attachments/${encodeURIComponent(attachmentId)}?appId=${encodeURIComponent(appId)}`,
                 name: item.safeOriginal,
+                storagePath: savedMeta.storagePath,
             });
         }
         return res.json({
@@ -1565,15 +2065,9 @@ export async function handleUserReplyAttachmentUpload(req, res) {
         });
     }
     catch (err) {
-        for (const p of writtenPaths) {
-            try {
-                if (fs.existsSync(p))
-                    fs.unlinkSync(p);
-            }
-            catch { }
-        }
-        if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-            return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+        const classified = classifyStorageError(err);
+        if (classified.status !== 500) {
+            return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
         }
         console.error('[operatorService] handleUserReplyAttachmentUpload error:', err);
         return res.status(500).json({ success: false, error: 'Failed to upload reply attachments' });
@@ -1623,7 +2117,7 @@ export async function handleUserReplyApplication(req, res) {
             }
             clientReplyId = trimmedId;
         }
-        const attachmentsCheck = normalizeValidatedAttachmentsList(body.attachments, appId, caller.uid);
+        const attachmentsCheck = await normalizeValidatedAttachmentsList(body.attachments, appId, caller.uid);
         if (!attachmentsCheck.ok) {
             return res.status(400).json({ success: false, error: attachmentsCheck.error || 'Invalid attachments payload' });
         }
@@ -1839,7 +2333,7 @@ export async function handleGetOperatorAttachment(req, res) {
         }
         let appId = explicitQueryAppId || embeddedAppId;
         if (!appId) {
-            const inferredAppId = resolveAppIdForAttachment(attachmentId);
+            const inferredAppId = await resolveAppIdForAttachment(attachmentId);
             if (inferredAppId) {
                 appId = inferredAppId;
             }
@@ -1847,7 +2341,7 @@ export async function handleGetOperatorAttachment(req, res) {
         if (!isValidAppId(appId)) {
             return res.status(400).json({ success: false, error: 'Invalid attachment reference' });
         }
-        const app = await readApplication(appId);
+        const app = await readApplication(appId, caller.idToken);
         if (!app) {
             return res.status(404).json({ success: false, error: 'Application not found' });
         }
@@ -1857,28 +2351,61 @@ export async function handleGetOperatorAttachment(req, res) {
         if (!allowed) {
             return res.status(403).json({ success: false, error: 'Access denied to this attachment' });
         }
-        const found = findStoredAttachment(appId, attachmentId);
+        const found = await resolveStoredAttachment(appId, attachmentId);
         if (!found) {
-            return res.status(404).json({ success: false, error: 'Attachment file not found' });
+            return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
         }
-        let contentType = '';
-        let originalName = attachmentId;
-        if (fs.existsSync(found.metaPath)) {
-            try {
-                const meta = JSON.parse(fs.readFileSync(found.metaPath, 'utf-8'));
-                if (meta.appId && meta.appId !== appId) {
-                    return res.status(403).json({ success: false, error: 'Attachment application mismatch' });
+        if (found.meta?.appId && found.meta.appId !== appId) {
+            return res.status(403).json({ success: false, error: 'Attachment application mismatch' });
+        }
+        let contentType = found.meta?.contentType && found.meta.contentType !== 'application/octet-stream'
+            ? String(found.meta.contentType)
+            : '';
+        let originalName = String(found.meta?.originalName || found.meta?.filename || attachmentId);
+        let fileBuf;
+        if (found.source === 'firebase_storage') {
+            const fetched = await fetchAttachmentFromFirebaseStorage(found.storagePath, found.bucket);
+            if (!fetched.exists || !fetched.buf) {
+                // Fallback to legacy local disk if an older file still exists there
+                const legacyFallback = findLegacyLocalAttachment(appId, attachmentId);
+                if (!legacyFallback) {
+                    return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
                 }
-                if (meta.contentType && meta.contentType !== 'application/octet-stream') {
-                    contentType = String(meta.contentType);
+                fileBuf = fs.readFileSync(legacyFallback.filePath);
+                if (!contentType && legacyFallback.meta?.contentType) {
+                    contentType = String(legacyFallback.meta.contentType);
                 }
-                if (meta.originalName) {
-                    originalName = String(meta.originalName);
+                if (legacyFallback.meta?.originalName) {
+                    originalName = String(legacyFallback.meta.originalName);
                 }
             }
-            catch { }
+            else {
+                if (!contentType && fetched.contentType && fetched.contentType !== 'application/octet-stream') {
+                    contentType = fetched.contentType;
+                }
+                if (fetched.originalName && originalName === attachmentId) {
+                    originalName = fetched.originalName;
+                }
+                if (String(req.query.format || '').trim().toLowerCase() === 'url' && fetched.downloadUrl) {
+                    return res.json({
+                        success: true,
+                        url: fetched.downloadUrl,
+                        storagePath: found.storagePath,
+                        filename: originalName,
+                        contentType: contentType || inferMimeTypeFromExtension(originalName) || 'application/octet-stream',
+                        size: fetched.size ?? fetched.buf.length,
+                    });
+                }
+                fileBuf = fetched.buf;
+            }
         }
-        const fileBuf = fs.readFileSync(found.filePath);
+        else {
+            // Read-only backward-compatible retrieval for legacy pre-migration local files
+            if (!fs.existsSync(found.filePath)) {
+                return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', error: 'Attachment file not found' });
+            }
+            fileBuf = fs.readFileSync(found.filePath);
+        }
         if (!contentType) {
             const detected = detectAttachmentFileType(fileBuf);
             contentType =
@@ -1898,106 +2425,921 @@ export async function handleGetOperatorAttachment(req, res) {
         return res.send(fileBuf);
     }
     catch (err) {
-        if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
-            return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
+        if (err?.code === 'PERMISSION_DENIED' || err?.statusCode === 403) {
+            return res.status(403).json({ success: false, code: err.code || 'ACCESS_DENIED', error: err.message || 'Access denied to this attachment' });
+        }
+        const classified = classifyStorageError(err);
+        if (classified.status !== 500) {
+            return res.status(classified.status).json({ success: false, code: classified.code, error: classified.message });
         }
         console.error('[operatorService] handleGetOperatorAttachment error:', err);
         return res.status(500).json({ success: false, error: 'Failed to retrieve attachment' });
     }
 }
+function normalizeServerPaymentStatus(app) {
+    if (!app)
+        return 'pending';
+    const raw = String(app.paymentStatus || '').trim().toLowerCase();
+    if (raw === 'completed' || raw === 'paid' || raw === 'captured' || raw === 'success')
+        return 'completed';
+    if (raw === 'refunded')
+        return 'refunded';
+    if (raw === 'failed')
+        return 'failed';
+    if (raw === 'pending' || raw === 'unpaid' || raw === 'initiated')
+        return 'pending';
+    const charge = Math.max(0, Number(app.charge) || 0);
+    const method = String(app.paymentMethod || '').trim().toLowerCase();
+    if (charge <= 0 || method === 'free')
+        return 'completed';
+    return 'pending';
+}
+function evaluateAppPayableOnlineServer(app) {
+    if (!app) {
+        return { payable: false, statusCode: 404, code: 'APPLICATION_NOT_FOUND', reason: 'Application not found.' };
+    }
+    const appStatus = String(app.status || '').trim().toLowerCase();
+    if (appStatus === 'rejected' || appStatus === 'cancelled' || appStatus === 'canceled') {
+        return {
+            payable: false,
+            statusCode: 400,
+            code: 'APPLICATION_NOT_PAYABLE',
+            reason: 'Payment is not allowed for cancelled or rejected applications.',
+        };
+    }
+    const payStatus = normalizeServerPaymentStatus(app);
+    if (payStatus === 'completed') {
+        return {
+            payable: false,
+            statusCode: 409,
+            code: 'ALREADY_PAID',
+            reason: 'Payment for this application has already been completed.',
+        };
+    }
+    if (payStatus === 'refunded') {
+        return {
+            payable: false,
+            statusCode: 409,
+            code: 'ALREADY_REFUNDED',
+            reason: 'This application payment was already refunded.',
+        };
+    }
+    const charge = Number(app.charge);
+    if (!Number.isFinite(charge) || charge <= 0) {
+        return {
+            payable: false,
+            statusCode: 400,
+            code: 'ZERO_CHARGE_SERVICE',
+            reason: 'This application has no payable service charge.',
+        };
+    }
+    const method = String(app.paymentMethod || '').trim().toLowerCase();
+    if (method === 'free' || method === 'cash') {
+        return {
+            payable: false,
+            statusCode: 400,
+            code: 'PAYMENT_METHOD_NOT_ONLINE',
+            reason: 'Online payment is not enabled for cash or free applications.',
+        };
+    }
+    if (method && method !== 'pay_after_work' && method !== 'razorpay' && method !== 'online') {
+        return {
+            payable: false,
+            statusCode: 400,
+            code: 'PAYMENT_METHOD_NOT_ONLINE',
+            reason: 'This application payment method cannot be settled online.',
+        };
+    }
+    return { payable: true };
+}
+function sanitizePaymentLedgerKey(paymentId) {
+    return `rzp_${String(paymentId || '').trim().replace(/[/.#$[\]]/g, '_')}`;
+}
+async function withApplicationPaymentLock(appId, fn) {
+    const previous = inFlightApplicationPaymentFinalizations.get(appId) || Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => {
+        release = resolve;
+    });
+    const chained = previous.then(() => current, () => current);
+    inFlightApplicationPaymentFinalizations.set(appId, chained);
+    await previous.catch(() => { });
+    try {
+        return await fn();
+    }
+    finally {
+        release();
+        if (inFlightApplicationPaymentFinalizations.get(appId) === chained) {
+            inFlightApplicationPaymentFinalizations.delete(appId);
+        }
+    }
+}
+async function findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId) {
+    const cleanId = cleanText(razorpayPaymentId, 120);
+    if (!cleanId)
+        return null;
+    const cachedOwner = usedApplicationPaymentIds.get(cleanId);
+    if (cachedOwner)
+        return cachedOwner;
+    const deterministicKey = sanitizePaymentLedgerKey(cleanId);
+    if (isTestMode()) {
+        const store = readTestStore();
+        const directLedger = store.payments?.[deterministicKey] || store.payments?.[`pay_${cleanId}`];
+        if (directLedger?.orderId) {
+            usedApplicationPaymentIds.set(cleanId, String(directLedger.orderId));
+            return String(directLedger.orderId);
+        }
+        for (const p of Object.values(store.payments || {})) {
+            if (p && String(p.paymentId || '') === cleanId && p.orderId) {
+                usedApplicationPaymentIds.set(cleanId, String(p.orderId));
+                return String(p.orderId);
+            }
+        }
+        for (const a of Object.values(store.applications || {})) {
+            if (a && String(a.razorpayPaymentId || '') === cleanId && a.id) {
+                usedApplicationPaymentIds.set(cleanId, String(a.id));
+                return String(a.id);
+            }
+        }
+        return null;
+    }
+    if (ensureAdminInit() && rtdbAdmin) {
+        try {
+            const directSnap = await withTimeout(rtdbAdmin.ref(`payments/${deterministicKey}`).once('value'), 5000, 'Lookup payment ledger key');
+            if (directSnap.exists()) {
+                const val = directSnap.val();
+                if (val?.orderId) {
+                    usedApplicationPaymentIds.set(cleanId, String(val.orderId));
+                    return String(val.orderId);
+                }
+            }
+            const querySnap = await withTimeout(rtdbAdmin.ref('payments').orderByChild('paymentId').equalTo(cleanId).limitToFirst(1).once('value'), 5000, 'Query payment ledger by paymentId');
+            if (querySnap.exists()) {
+                const first = Object.values(querySnap.val() || {})[0];
+                if (first?.orderId) {
+                    usedApplicationPaymentIds.set(cleanId, String(first.orderId));
+                    return String(first.orderId);
+                }
+            }
+        }
+        catch { }
+    }
+    return null;
+}
+function rememberUsedPaymentId(razorpayPaymentId, ownerAppId) {
+    if (!razorpayPaymentId || !ownerAppId)
+        return;
+    if (usedApplicationPaymentIds.size >= 5000) {
+        const first = usedApplicationPaymentIds.keys().next().value;
+        if (first)
+            usedApplicationPaymentIds.delete(first);
+    }
+    usedApplicationPaymentIds.set(razorpayPaymentId, ownerAppId);
+}
+function verifyRazorpayPaymentSignature(params) {
+    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = params;
+    const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+    if (!isTestMode()) {
+        if (!keySecret) {
+            return { ok: false, statusCode: 503, code: 'RAZORPAY_UNCONFIGURED', error: 'Razorpay secret not configured on server.' };
+        }
+        const expected = crypto
+            .createHmac('sha256', keySecret)
+            .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+            .digest('hex');
+        const a = Buffer.from(expected, 'utf8');
+        const b = Buffer.from(String(razorpaySignature), 'utf8');
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+            return { ok: false, statusCode: 400, code: 'INVALID_PAYMENT_SIGNATURE', error: 'Invalid Razorpay signature.' };
+        }
+        return { ok: true };
+    }
+    const testSecret = keySecret || 'test_rzp_secret';
+    const expectedTestSig = crypto
+        .createHmac('sha256', testSecret)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest('hex');
+    const a = Buffer.from(expectedTestSig, 'utf8');
+    const b = Buffer.from(String(razorpaySignature), 'utf8');
+    const validHmac = a.length === b.length && crypto.timingSafeEqual(a, b);
+    if (!validHmac && String(razorpaySignature) !== 'test_valid_sig') {
+        return { ok: false, statusCode: 400, code: 'INVALID_PAYMENT_SIGNATURE', error: 'Invalid test Razorpay signature.' };
+    }
+    return { ok: true };
+}
+async function verifyRazorpayPaymentWithGateway(params) {
+    const { razorpayPaymentId, razorpayOrderId, expectedAmountPaise } = params;
+    const validatePaymentEntity = (pData) => {
+        if (!pData || typeof pData !== 'object') {
+            return { ok: false, statusCode: 400, code: 'PAYMENT_NOT_FOUND', error: 'Unable to verify payment record with Razorpay.' };
+        }
+        if (pData.order_id && String(pData.order_id) !== razorpayOrderId) {
+            return { ok: false, statusCode: 400, code: 'ORDER_MISMATCH', error: 'Payment does not belong to this Razorpay order.' };
+        }
+        if (typeof pData.amount !== 'number' || pData.amount !== expectedAmountPaise) {
+            return { ok: false, statusCode: 400, code: 'AMOUNT_MISMATCH', error: 'Paid amount does not match the service charge.' };
+        }
+        const currency = String(pData.currency || '').toUpperCase();
+        if (currency !== 'INR') {
+            return { ok: false, statusCode: 400, code: 'CURRENCY_MISMATCH', error: 'Payment currency must be INR.' };
+        }
+        const status = String(pData.status || '').toLowerCase();
+        if (status !== 'captured' && status !== 'authorized') {
+            return {
+                ok: false,
+                statusCode: 400,
+                code: 'PAYMENT_NOT_CAPTURED',
+                error: `Payment is not captured (status: ${status || 'unknown'}).`,
+            };
+        }
+        return { ok: true, payment: pData };
+    };
+    if (isTestMode()) {
+        if (testPaymentVerifyMock?.fetchPayment) {
+            const mocked = await testPaymentVerifyMock.fetchPayment(razorpayPaymentId);
+            return validatePaymentEntity(mocked);
+        }
+        return {
+            ok: true,
+            payment: {
+                id: razorpayPaymentId,
+                order_id: razorpayOrderId,
+                amount: expectedAmountPaise,
+                currency: 'INR',
+                status: 'captured',
+            },
+        };
+    }
+    const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+    const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+    if (!keyId || !keySecret) {
+        return { ok: false, statusCode: 503, code: 'RAZORPAY_UNCONFIGURED', error: 'Razorpay credentials not configured on server.' };
+    }
+    try {
+        const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+        const pResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`, {
+            headers: { Authorization: authHeader },
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!pResp.ok) {
+            return {
+                ok: false,
+                statusCode: pResp.status === 404 ? 400 : 502,
+                code: 'RAZORPAY_LOOKUP_FAILED',
+                error: 'Unable to verify payment status with Razorpay. Please retry in a moment.',
+            };
+        }
+        const pData = await pResp.json();
+        return validatePaymentEntity(pData);
+    }
+    catch (err) {
+        const isTimeout = err?.name === 'TimeoutError' || String(err?.message || '').toLowerCase().includes('timed out');
+        return {
+            ok: false,
+            statusCode: isTimeout ? 504 : 502,
+            code: isTimeout ? 'RAZORPAY_TIMEOUT' : 'RAZORPAY_NETWORK_ERROR',
+            error: 'Could not reach Razorpay to confirm payment. Please retry shortly.',
+        };
+    }
+}
+async function fetchCapturedPaymentForOrderFromGateway(razorpayOrderId, expectedAmountPaise) {
+    if (!razorpayOrderId)
+        return null;
+    if (isTestMode()) {
+        if (!testPaymentVerifyMock?.fetchOrderPayments)
+            return null;
+        const items = await testPaymentVerifyMock.fetchOrderPayments(razorpayOrderId);
+        const match = (items || []).find((p) => p &&
+            (p.status === 'captured' || p.status === 'authorized') &&
+            String(p.currency || '').toUpperCase() === 'INR' &&
+            Number(p.amount) === expectedAmountPaise);
+        return match || null;
+    }
+    const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+    const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+    if (!keyId || !keySecret)
+        return null;
+    try {
+        const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+        const resp = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}/payments`, {
+            headers: { Authorization: authHeader },
+            signal: AbortSignal.timeout(8000),
+        });
+        if (!resp.ok)
+            return null;
+        const data = await resp.json();
+        const captured = (data.items || []).find((p) => (p.status === 'captured' || p.status === 'authorized') &&
+            String(p.currency || '').toUpperCase() === 'INR' &&
+            Number(p.amount) === expectedAmountPaise);
+        return captured || null;
+    }
+    catch {
+        return null;
+    }
+}
+async function commitExistingApplicationPayment(params) {
+    const { appId, razorpayOrderId, razorpayPaymentId, source, callerIdToken } = params;
+    return await withApplicationPaymentLock(appId, async () => {
+        const app = await readApplication(appId, callerIdToken);
+        if (!app) {
+            throw Object.assign(new Error('Application not found.'), { statusCode: 404, code: 'APPLICATION_NOT_FOUND' });
+        }
+        const currentStatus = normalizeServerPaymentStatus(app);
+        if (currentStatus === 'completed') {
+            if (String(app.razorpayPaymentId || '') === razorpayPaymentId || source === 'webhook') {
+                return { application: app, alreadyPaid: true };
+            }
+            throw Object.assign(new Error('This application has already been paid.'), {
+                statusCode: 409,
+                code: 'ALREADY_PAID',
+            });
+        }
+        const appStatus = String(app.status || '').trim().toLowerCase();
+        if (appStatus === 'rejected' || appStatus === 'cancelled' || appStatus === 'canceled') {
+            throw Object.assign(new Error('Cannot complete payment for a rejected or cancelled application.'), {
+                statusCode: 400,
+                code: 'APPLICATION_NOT_PAYABLE',
+            });
+        }
+        const existingOwner = await findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId);
+        if (existingOwner && existingOwner !== appId) {
+            throw Object.assign(new Error('This Razorpay payment ID has already been used for another application.'), {
+                statusCode: 409,
+                code: 'DUPLICATE_PAYMENT_ID',
+            });
+        }
+        const nowIso = new Date().toISOString();
+        const originalMethod = app.originalPaymentMethod ||
+            (app.paymentMethod && app.paymentMethod !== 'razorpay' ? app.paymentMethod : app.paymentMethod || 'pay_after_work');
+        const noteId = `pay_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const noteText = source === 'webhook'
+            ? `Payment verified automatically via Razorpay webhook (${razorpayPaymentId}).`
+            : source === 'recover_api' || source === 'order_reconcile'
+                ? `Payment recovered and verified via Razorpay (${razorpayPaymentId}).`
+                : `Online payment completed via Razorpay (${razorpayPaymentId}).`;
+        const paymentNote = {
+            type: 'status',
+            by: 'System',
+            email: 'system@indiacybercafe.com',
+            authorRole: 'system',
+            text: noteText,
+            time: nowIso,
+            createdAt: Date.now(),
+        };
+        const appPatch = {
+            paymentStatus: 'completed',
+            paymentMethod: 'razorpay',
+            originalPaymentMethod: originalMethod,
+            razorpayPaymentId,
+            razorpayOrderId,
+            transactionRef: razorpayPaymentId,
+            paidAt: nowIso,
+            lastPaymentError: null,
+            updatedAt: nowIso,
+        };
+        const payLedgerKey = sanitizePaymentLedgerKey(razorpayPaymentId);
+        const ledgerEntry = {
+            id: payLedgerKey,
+            amount: Math.max(1, Number(app.charge) || 1),
+            currency: 'INR',
+            paymentId: razorpayPaymentId,
+            orderId: appId,
+            razorpayOrderId,
+            status: 'completed',
+            type: 'service_application_post_payment',
+            source,
+            createdAt: nowIso,
+        };
+        let updatedApp;
+        if (isTestMode()) {
+            const store = readTestStore();
+            const currentNotes = store.applications[appId]?.notes;
+            const mergedNotes = Array.isArray(currentNotes)
+                ? [...currentNotes, paymentNote]
+                : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: paymentNote };
+            updatedApp = stripUndefinedDeep({
+                ...store.applications[appId],
+                ...appPatch,
+                notes: mergedNotes,
+            });
+            delete updatedApp.lastPaymentError;
+            store.applications[appId] = updatedApp;
+            store.payments[payLedgerKey] = ledgerEntry;
+            writeTestStore(store);
+        }
+        else if (ensureAdminInit() && rtdbAdmin) {
+            const multiPathUpdates = {
+                [`applications/${appId}/paymentStatus`]: 'completed',
+                [`applications/${appId}/paymentMethod`]: 'razorpay',
+                [`applications/${appId}/originalPaymentMethod`]: originalMethod,
+                [`applications/${appId}/razorpayPaymentId`]: razorpayPaymentId,
+                [`applications/${appId}/razorpayOrderId`]: razorpayOrderId,
+                [`applications/${appId}/transactionRef`]: razorpayPaymentId,
+                [`applications/${appId}/paidAt`]: nowIso,
+                [`applications/${appId}/lastPaymentError`]: null,
+                [`applications/${appId}/updatedAt`]: nowIso,
+                [`applications/${appId}/notes/${noteId}`]: paymentNote,
+                [`payments/${payLedgerKey}`]: ledgerEntry,
+            };
+            await withTimeout(rtdbAdmin.ref().update(multiPathUpdates), 8000, 'Commit verified application payment');
+            const currentNotes = app.notes;
+            const mergedNotes = Array.isArray(currentNotes)
+                ? [...currentNotes, paymentNote]
+                : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: paymentNote };
+            updatedApp = { ...app, ...appPatch, notes: mergedNotes };
+            delete updatedApp.lastPaymentError;
+        }
+        else {
+            throw Object.assign(new Error('Firebase Admin credentials not configured on server.'), {
+                statusCode: 503,
+                code: 'FIREBASE_ADMIN_UNCONFIGURED',
+            });
+        }
+        rememberUsedPaymentId(razorpayPaymentId, appId);
+        const obx = enqueueOutboxNotification({
+            idempotencyKey: `app_payment:${appId}:${razorpayPaymentId}`,
+            kind: 'application_payment',
+            appId,
+            payload: {
+                app: updatedApp,
+                transactionId: razorpayPaymentId,
+                paymentMethod: 'razorpay',
+                razorpayOrderId,
+                timestamp: nowIso,
+            },
+            maxAttempts: 5,
+        });
+        return {
+            application: updatedApp,
+            alreadyPaid: false,
+            outboxJobId: obx.job.jobId,
+        };
+    });
+}
 /**
- * POST /api/applications/:appId/verify-payment
- * Allows verified Application Owner (or Admin) to complete post-work Razorpay payment
- * without granting customers direct RTDB write access to paymentStatus.
+ * GET /api/applications/:appId/payment-status
+ * Returns authoritative server-side payment status & eligibility for an application.
  */
-export async function handleVerifyApplicationPayment(req, res) {
+export async function handleGetApplicationPaymentStatus(req, res) {
     try {
         const caller = await requireAuthenticatedCaller(req, res);
         if (!caller)
             return;
         const appId = cleanText(req.params.appId, 120);
         if (!appId || /[/.#$[\]]/.test(appId)) {
-            return res.status(400).json({ success: false, error: 'Invalid application ID' });
+            return res.status(400).json({ success: false, code: 'INVALID_APP_ID', error: 'Invalid application ID' });
         }
-        const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body || {};
-        if (!razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
-            return res.status(400).json({ success: false, error: 'Missing Razorpay verification fields' });
-        }
-        const app = await readApplication(appId);
+        const app = await readApplication(appId, caller.idToken);
         if (!app) {
-            return res.status(404).json({ success: false, error: 'Application not found' });
+            return res.status(404).json({ success: false, code: 'APPLICATION_NOT_FOUND', error: 'Application not found' });
         }
-        // Operators are strictly forbidden from modifying payment records or marking payments complete
         if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
-            return res.status(403).json({ success: false, error: 'Only the application owner or Admin can complete payment' });
+            return res.status(403).json({ success: false, code: 'ACCESS_DENIED', error: 'Access denied' });
         }
-        const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-        if (!isTestMode()) {
-            if (!keySecret) {
-                return res.status(503).json({ success: false, error: 'Razorpay secret not configured on server' });
-            }
-            const expected = crypto
-                .createHmac('sha256', keySecret)
-                .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-                .digest('hex');
-            const a = Buffer.from(expected, 'utf8');
-            const b = Buffer.from(String(razorpay_signature), 'utf8');
-            if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-                return res.status(400).json({ success: false, error: 'Invalid Razorpay signature' });
-            }
-        }
-        else if (String(razorpay_signature) !== 'test_valid_sig') {
-            return res.status(400).json({ success: false, error: 'Invalid test Razorpay signature' });
-        }
-        const nowIso = new Date().toISOString();
-        if (isTestMode()) {
-            const store = readTestStore();
-            store.applications[appId] = {
-                ...store.applications[appId],
-                paymentStatus: 'completed',
-                paymentMethod: 'razorpay',
-                razorpayPaymentId: String(razorpay_payment_id),
-                razorpayOrderId: String(razorpay_order_id),
-                updatedAt: nowIso,
-            };
-            writeTestStore(store);
-        }
-        else if (ensureAdminInit() && rtdbAdmin) {
-            await withTimeout(rtdbAdmin.ref(`applications/${appId}`).update({
-                paymentStatus: 'completed',
-                paymentMethod: 'razorpay',
-                razorpayPaymentId: String(razorpay_payment_id),
-                razorpayOrderId: String(razorpay_order_id),
-                updatedAt: nowIso,
-            }), 8000, 'Update application payment status');
-        }
-        const obx = enqueueOutboxNotification({
-            idempotencyKey: `app_payment:${appId}:${String(razorpay_payment_id)}`,
-            kind: 'application_payment',
-            appId,
-            payload: {
-                app: { ...app, paymentStatus: 'completed', paymentMethod: 'razorpay' },
-                transactionId: String(razorpay_payment_id),
-                paymentMethod: 'razorpay',
-                razorpayOrderId: String(razorpay_order_id),
-                timestamp: nowIso,
-            },
-            maxAttempts: 5,
-        });
+        const paymentStatus = normalizeServerPaymentStatus(app);
+        const eligibility = evaluateAppPayableOnlineServer(app);
         return res.json({
             success: true,
-            paymentStatus: 'completed',
-            notificationQueued: true,
-            outboxJobId: obx.job.jobId,
-            emailDelivery: buildQueuedEmailDeliverySummary(obx.job.jobId),
+            appId,
+            status: app.status || 'processing',
+            charge: Math.max(0, Number(app.charge) || 0),
+            paymentMethod: app.paymentMethod || '',
+            originalPaymentMethod: app.originalPaymentMethod || app.paymentMethod || '',
+            paymentStatus,
+            payableOnline: eligibility.payable,
+            payableReason: eligibility.reason || null,
+            razorpayOrderId: app.razorpayOrderId || null,
+            razorpayPaymentId: app.razorpayPaymentId || null,
+            transactionRef: app.transactionRef || app.razorpayPaymentId || null,
+            paidAt: app.paidAt || null,
+            refundedAt: app.refundedAt || null,
+            refundAmount: app.refundAmount ?? null,
+            lastPaymentError: app.lastPaymentError || null,
+            application: app,
         });
     }
     catch (err) {
         if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
             return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: err.message });
         }
-        console.error('[operatorService] handleVerifyApplicationPayment error:', err);
-        return res.status(500).json({ success: false, error: 'Failed to verify application payment' });
+        console.error('[operatorService] handleGetApplicationPaymentStatus error:', err);
+        return res.status(500).json({ success: false, error: 'Failed to load application payment status' });
+    }
+}
+/**
+ * POST /api/applications/:appId/create-payment-order
+ * Creates or reuses a server-authoritative Razorpay order for an existing pending application
+ * (e.g., Pay After Work or pending/failed online payment). Never trusts client amount.
+ */
+export async function handleCreateExistingApplicationPaymentOrder(req, res) {
+    const requestId = req.requestId || `app_ord_${Date.now().toString(36)}`;
+    let callerUid;
+    try {
+        const caller = await requireAuthenticatedCaller(req, res);
+        if (!caller)
+            return;
+        callerUid = caller.uid;
+        const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+        if (!checkPublicNotificationRateLimit('existing-app-order', `${caller.uid}:${clientIp}`, 15, 60000)) {
+            return res.status(429).json({
+                success: false,
+                code: 'RATE_LIMITED',
+                requestId,
+                error: 'Too many payment attempts. Please wait a minute.',
+            });
+        }
+        const appId = cleanText(req.params.appId, 120);
+        if (!appId || /[/.#$[\]]/.test(appId)) {
+            return res.status(400).json({ success: false, code: 'INVALID_APP_ID', requestId, error: 'Invalid application ID' });
+        }
+        const outcome = await withApplicationPaymentLock(appId, async () => {
+            const app = await readApplication(appId, caller.idToken);
+            if (!app) {
+                return {
+                    status: 404,
+                    body: { success: false, code: 'APPLICATION_NOT_FOUND', requestId, error: 'Application not found.' },
+                };
+            }
+            if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
+                return {
+                    status: 403,
+                    body: { success: false, code: 'ACCESS_DENIED', requestId, error: 'Only the application owner or Admin can initiate payment.' },
+                };
+            }
+            const eligibility = evaluateAppPayableOnlineServer(app);
+            if (!eligibility.payable) {
+                return {
+                    status: eligibility.statusCode || 400,
+                    body: {
+                        success: false,
+                        code: eligibility.code || 'APPLICATION_NOT_PAYABLE',
+                        requestId,
+                        error: eligibility.reason || 'This application cannot be paid online.',
+                        paymentStatus: normalizeServerPaymentStatus(app),
+                        application: app,
+                    },
+                };
+            }
+            const authoritativeCharge = Number(app.charge);
+            const amountPaise = Math.round(authoritativeCharge * 100);
+            if (!Number.isInteger(amountPaise) || amountPaise < 100 || amountPaise > 10000000) {
+                return {
+                    status: 400,
+                    body: {
+                        success: false,
+                        code: 'INVALID_PAYMENT_AMOUNT',
+                        requestId,
+                        error: 'Application service charge is outside valid online payment limits.',
+                    },
+                };
+            }
+            const keyId = normalizeEnvSecret(process.env.RAZORPAY_KEY_ID);
+            const keySecret = normalizeEnvSecret(process.env.RAZORPAY_KEY_SECRET);
+            // If this application already has a stored Razorpay order for this exact amount, check if already paid or reusable
+            if (typeof app.razorpayOrderId === 'string' &&
+                app.razorpayOrderId.trim() &&
+                Number(app.razorpayOrderAmountPaise || amountPaise) === amountPaise) {
+                const existingOrderId = app.razorpayOrderId.trim();
+                const capturedOnGateway = await fetchCapturedPaymentForOrderFromGateway(existingOrderId, amountPaise);
+                if (capturedOnGateway) {
+                    // Release lock? We are inside lock, so update directly below via internal helper without re-acquiring lock
+                    return {
+                        status: 200,
+                        reconcileCaptured: { orderId: existingOrderId, paymentId: capturedOnGateway.id },
+                    };
+                }
+                const createdAtMs = app.razorpayOrderCreatedAt ? Date.parse(String(app.razorpayOrderCreatedAt)) : 0;
+                const isFresh = createdAtMs > 0 && Date.now() - createdAtMs < 30 * 60 * 1000;
+                if (isFresh && (isTestMode() || keyId)) {
+                    return {
+                        status: 200,
+                        body: {
+                            success: true,
+                            reused: true,
+                            appId,
+                            razorpayOrderId: existingOrderId,
+                            order_id: existingOrderId,
+                            amount: amountPaise,
+                            amountInRupees: authoritativeCharge,
+                            currency: 'INR',
+                            keyId: keyId || 'rzp_test_key',
+                            serviceName: app.serviceName,
+                            subserviceName: app.subserviceName,
+                            requestId,
+                        },
+                    };
+                }
+            }
+            let razorpayOrderId = '';
+            let responseKeyId = keyId;
+            if (isTestMode()) {
+                const rzpSim = testPaymentInitBehavior.razorpayMode || 'ok';
+                if (rzpSim === 'unconfigured') {
+                    return {
+                        status: 503,
+                        body: { success: false, code: 'RAZORPAY_UNCONFIGURED', requestId, error: 'Payment gateway is not configured on the server.' },
+                    };
+                }
+                if (rzpSim === 'network_error' || rzpSim === 'http_error') {
+                    return {
+                        status: 502,
+                        body: { success: false, code: 'RAZORPAY_ORDER_FAILED', requestId, error: 'Unable to start online payment right now.' },
+                    };
+                }
+                razorpayOrderId = `order_test_post_${crypto.randomBytes(6).toString('hex')}`;
+                responseKeyId = keyId || 'rzp_test_key';
+            }
+            else {
+                if (!keyId || !keySecret || (!keyId.startsWith('rzp_test_') && !keyId.startsWith('rzp_live_'))) {
+                    return {
+                        status: 503,
+                        body: { success: false, code: 'RAZORPAY_UNCONFIGURED', requestId, error: 'Payment gateway is not configured on the server.' },
+                    };
+                }
+                const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+                let rzpResp;
+                try {
+                    rzpResp = await fetch('https://api.razorpay.com/v1/orders', {
+                        method: 'POST',
+                        headers: { Authorization: authHeader, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            amount: amountPaise,
+                            currency: 'INR', ...(process.env.RAZORPAY_CHECKOUT_CONFIG_ID ? { checkout_config_id: process.env.RAZORPAY_CHECKOUT_CONFIG_ID.trim() } : {}),
+                            receipt: appId.slice(0, 40),
+                            notes: {
+                                kind: 'existing_service_application',
+                                appId,
+                                uid: app.uid || caller.uid,
+                                serviceId: app.serviceId || '',
+                            },
+                        }),
+                        signal: AbortSignal.timeout(10000),
+                    });
+                }
+                catch (fetchErr) {
+                    const isTimeout = fetchErr?.name === 'TimeoutError' || fetchErr?.name === 'AbortError';
+                    return {
+                        status: isTimeout ? 504 : 502,
+                        body: {
+                            success: false,
+                            code: isTimeout ? 'RAZORPAY_TIMEOUT' : 'RAZORPAY_NETWORK_ERROR',
+                            requestId,
+                            error: 'Unable to reach Razorpay right now. Please try again shortly.',
+                        },
+                    };
+                }
+                if (!rzpResp.ok) {
+                    return {
+                        status: 502,
+                        body: {
+                            success: false,
+                            code: 'RAZORPAY_ORDER_FAILED',
+                            requestId,
+                            error: 'Unable to create Razorpay payment order right now. Please try again.',
+                        },
+                    };
+                }
+                const rzpOrder = await rzpResp.json().catch(() => null);
+                if (!rzpOrder || typeof rzpOrder.id !== 'string' || !rzpOrder.id.trim().startsWith('order_')) {
+                    return {
+                        status: 502,
+                        body: {
+                            success: false,
+                            code: 'RAZORPAY_INVALID_RESPONSE',
+                            requestId,
+                            error: 'Payment gateway returned an invalid order response.',
+                        },
+                    };
+                }
+                razorpayOrderId = rzpOrder.id.trim();
+                responseKeyId = keyId;
+            }
+            const nowIso = new Date().toISOString();
+            const orderUpdates = {
+                razorpayOrderId,
+                razorpayOrderAmountPaise: amountPaise,
+                razorpayOrderCreatedAt: nowIso,
+                updatedAt: nowIso,
+            };
+            if (isTestMode()) {
+                const store = readTestStore();
+                store.applications[appId] = { ...store.applications[appId], ...orderUpdates };
+                writeTestStore(store);
+            }
+            else if (ensureAdminInit() && rtdbAdmin) {
+                await withTimeout(rtdbAdmin.ref(`applications/${appId}`).update(orderUpdates), 8000, 'Persist Razorpay order on existing application');
+            }
+            else {
+                return {
+                    status: 503,
+                    body: {
+                        success: false,
+                        code: 'FIREBASE_ADMIN_UNCONFIGURED',
+                        requestId,
+                        error: 'Server database access is temporarily unavailable.',
+                    },
+                };
+            }
+            return {
+                status: 201,
+                body: {
+                    success: true,
+                    appId,
+                    razorpayOrderId,
+                    order_id: razorpayOrderId,
+                    amount: amountPaise,
+                    amountInRupees: authoritativeCharge,
+                    currency: 'INR',
+                    keyId: responseKeyId || 'rzp_test_key',
+                    serviceName: app.serviceName,
+                    subserviceName: app.subserviceName,
+                    requestId,
+                },
+            };
+        });
+        if (outcome.reconcileCaptured) {
+            const { orderId, paymentId } = outcome.reconcileCaptured;
+            const committed = await commitExistingApplicationPayment({
+                appId,
+                razorpayOrderId: orderId,
+                razorpayPaymentId: paymentId,
+                source: 'order_reconcile',
+                callerIdToken: caller.idToken,
+            });
+            return res.status(200).json({
+                success: true,
+                alreadyPaid: true,
+                verified: true,
+                appId,
+                paymentStatus: 'completed',
+                transactionRef: paymentId,
+                paidAt: committed.application?.paidAt || null,
+                application: committed.application,
+                requestId,
+            });
+        }
+        return res.status(outcome.status).json(outcome.body);
+    }
+    catch (err) {
+        const status = err?.statusCode || 500;
+        const code = err?.code || 'CREATE_PAYMENT_ORDER_FAILED';
+        logStructuredAppError({ req, stage: 'create_existing_app_order', status, code, uid: callerUid, err });
+        return res.status(status).json({
+            success: false,
+            code,
+            requestId,
+            error: status >= 500 && !err?.statusCode ? 'Failed to create payment order.' : (err?.message || 'Failed to create payment order.'),
+        });
+    }
+}
+/**
+ * POST /api/applications/:appId/verify-payment
+ * Allows verified Application Owner (or Admin) to complete Razorpay payment for an existing
+ * application (e.g. Pay After Work) with full cryptographic, order-binding, gateway amount/currency/capture,
+ * and global duplicate-payment verification.
+ */
+export async function handleVerifyApplicationPayment(req, res) {
+    const requestId = req.requestId || `ver_${Date.now().toString(36)}`;
+    let callerUid;
+    try {
+        const caller = await requireAuthenticatedCaller(req, res);
+        if (!caller)
+            return;
+        callerUid = caller.uid;
+        const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+        if (!checkPublicNotificationRateLimit('verify-app-payment', `${caller.uid}:${clientIp}`, 25, 60000)) {
+            return res.status(429).json({ success: false, verified: false, code: 'RATE_LIMITED', requestId, error: 'Too many verification attempts.' });
+        }
+        const appId = cleanText(req.params.appId, 120);
+        if (!appId || /[/.#$[\]]/.test(appId)) {
+            return res.status(400).json({ success: false, verified: false, code: 'INVALID_APP_ID', requestId, error: 'Invalid application ID' });
+        }
+        const razorpay_payment_id = cleanText(req.body?.razorpay_payment_id, 120);
+        const razorpay_order_id = cleanText(req.body?.razorpay_order_id, 120);
+        const razorpay_signature = cleanText(req.body?.razorpay_signature, 256);
+        if (!razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
+            return res.status(400).json({ success: false, verified: false, code: 'MISSING_PAYMENT_FIELDS', requestId, error: 'Missing Razorpay verification fields' });
+        }
+        const app = await readApplication(appId, caller.idToken);
+        if (!app) {
+            return res.status(404).json({ success: false, verified: false, code: 'APPLICATION_NOT_FOUND', requestId, error: 'Application not found' });
+        }
+        // Operators are strictly forbidden from modifying payment records or marking payments complete
+        if (caller.role !== 'admin' && !isCallerOwnerOfApp(app, caller)) {
+            return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', requestId, error: 'Only the application owner or Admin can complete payment' });
+        }
+        const currentStatus = normalizeServerPaymentStatus(app);
+        if (currentStatus === 'completed') {
+            if (String(app.razorpayPaymentId || '') === razorpay_payment_id) {
+                return res.json({
+                    success: true,
+                    verified: true,
+                    duplicate: true,
+                    appId,
+                    paymentStatus: 'completed',
+                    transactionRef: app.transactionRef || app.razorpayPaymentId || razorpay_payment_id,
+                    paidAt: app.paidAt || null,
+                    application: app,
+                    notificationQueued: true,
+                    requestId,
+                });
+            }
+            return res.status(409).json({
+                success: false,
+                verified: false,
+                code: 'ALREADY_PAID',
+                requestId,
+                error: 'Payment for this application has already been completed.',
+            });
+        }
+        const eligibility = evaluateAppPayableOnlineServer(app);
+        if (!eligibility.payable) {
+            return res.status(eligibility.statusCode || 400).json({
+                success: false,
+                verified: false,
+                code: eligibility.code || 'APPLICATION_NOT_PAYABLE',
+                requestId,
+                error: eligibility.reason || 'This application is not eligible for online payment.',
+            });
+        }
+        // Strict server-stored order binding check
+        const storedOrderId = typeof app.razorpayOrderId === 'string' ? app.razorpayOrderId.trim() : '';
+        if (!storedOrderId || storedOrderId !== razorpay_order_id) {
+            return res.status(400).json({
+                success: false,
+                verified: false,
+                code: 'ORDER_ID_MISMATCH',
+                requestId,
+                error: 'Razorpay order ID does not match the server payment order for this application.',
+            });
+        }
+        // Cryptographic HMAC signature verification
+        const sigCheck = verifyRazorpayPaymentSignature({
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
+            razorpaySignature: razorpay_signature,
+        });
+        if (!sigCheck.ok) {
+            return res.status(sigCheck.statusCode || 400).json({
+                success: false,
+                verified: false,
+                code: sigCheck.code || 'INVALID_PAYMENT_SIGNATURE',
+                requestId,
+                error: sigCheck.error || 'Invalid Razorpay signature',
+            });
+        }
+        // Server-side gateway check: order match, exact amount, INR currency, captured/authorized status
+        const expectedAmountPaise = Number(app.razorpayOrderAmountPaise) || Math.round((Number(app.charge) || 0) * 100);
+        const gatewayCheck = await verifyRazorpayPaymentWithGateway({
+            razorpayPaymentId: razorpay_payment_id,
+            razorpayOrderId: razorpay_order_id,
+            expectedAmountPaise,
+        });
+        if (!gatewayCheck.ok) {
+            return res.status(gatewayCheck.statusCode || 400).json({
+                success: false,
+                verified: false,
+                code: gatewayCheck.code || 'GATEWAY_VERIFICATION_FAILED',
+                requestId,
+                error: gatewayCheck.error || 'Payment verification failed with Razorpay.',
+            });
+        }
+        const committed = await commitExistingApplicationPayment({
+            appId,
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
+            source: 'verify_api',
+            callerIdToken: caller.idToken,
+        });
+        return res.json({
+            success: true,
+            verified: true,
+            duplicate: committed.alreadyPaid,
+            appId,
+            paymentStatus: 'completed',
+            transactionRef: razorpay_payment_id,
+            paidAt: committed.application?.paidAt || null,
+            application: committed.application,
+            notificationQueued: true,
+            ...(committed.outboxJobId ? { outboxJobId: committed.outboxJobId } : {}),
+            emailDelivery: buildQueuedEmailDeliverySummary(committed.outboxJobId),
+            requestId,
+        });
+    }
+    catch (err) {
+        if (err?.code === 'FIREBASE_ADMIN_UNCONFIGURED') {
+            return res.status(503).json({ success: false, verified: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', requestId, error: err.message });
+        }
+        const status = err?.statusCode || 500;
+        const code = err?.code || 'VERIFY_PAYMENT_FAILED';
+        logStructuredAppError({ req, stage: 'verify_application_payment', status, code, uid: callerUid, err });
+        return res.status(status).json({
+            success: false,
+            verified: false,
+            code,
+            requestId,
+            error: status >= 500 && !err?.statusCode ? 'Failed to verify application payment' : (err?.message || 'Failed to verify application payment'),
+        });
     }
 }
 /**
@@ -2104,23 +3446,54 @@ export async function handleAdminUpdateApplicationPaymentStatus(req, res) {
         if (!appId || /[/.#$[\]]/.test(appId)) {
             return res.status(400).json({ success: false, error: 'Invalid application ID' });
         }
-        const paymentStatus = typeof req.body?.paymentStatus === 'string' ? req.body.paymentStatus.trim() : '';
-        if (paymentStatus !== 'pending' && paymentStatus !== 'completed') {
-            return res.status(400).json({ success: false, error: 'paymentStatus must be "pending" or "completed"' });
+        const paymentStatus = typeof req.body?.paymentStatus === 'string' ? req.body.paymentStatus.trim().toLowerCase() : '';
+        if (paymentStatus !== 'pending' && paymentStatus !== 'completed' && paymentStatus !== 'failed' && paymentStatus !== 'refunded') {
+            return res.status(400).json({ success: false, error: 'paymentStatus must be "pending", "completed", "failed", or "refunded"' });
         }
         const app = await readApplication(appId);
         if (!app) {
             return res.status(404).json({ success: false, error: 'Application not found' });
         }
-        const previousPaymentStatus = String(app.paymentStatus || 'pending');
+        const previousPaymentStatus = normalizeServerPaymentStatus(app);
         const nowIso = new Date().toISOString();
+        const noteId = `admin_pay_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const adminNote = {
+            type: 'status',
+            by: caller.name || 'Admin',
+            email: caller.email,
+            authorUid: caller.uid,
+            authorRole: 'admin',
+            text: `Admin manually updated payment status from "${previousPaymentStatus}" to "${paymentStatus}".`,
+            time: nowIso,
+            createdAt: Date.now(),
+        };
+        const paymentUpdates = {
+            paymentStatus,
+            paymentUpdatedBy: caller.email,
+            paymentUpdatedByRole: caller.role,
+            paymentUpdatedAt: nowIso,
+            updatedAt: nowIso,
+            ...(paymentStatus === 'completed' && !app.paidAt ? { paidAt: nowIso } : {}),
+            ...(paymentStatus === 'refunded' && !app.refundedAt ? { refundedAt: nowIso } : {}),
+        };
         if (isTestMode()) {
             const store = readTestStore();
-            store.applications[appId] = { ...store.applications[appId], paymentStatus, updatedAt: nowIso };
+            const currentNotes = store.applications[appId]?.notes;
+            const mergedNotes = Array.isArray(currentNotes)
+                ? [...currentNotes, adminNote]
+                : { ...(currentNotes && typeof currentNotes === 'object' ? currentNotes : {}), [noteId]: adminNote };
+            store.applications[appId] = {
+                ...store.applications[appId],
+                ...paymentUpdates,
+                notes: mergedNotes,
+            };
             writeTestStore(store);
         }
         else if (ensureAdminInit() && rtdbAdmin) {
-            await withTimeout(rtdbAdmin.ref(`applications/${appId}`).update({ paymentStatus, updatedAt: nowIso }), 8000, 'Update paymentStatus');
+            await withTimeout(rtdbAdmin.ref(`applications/${appId}`).update({
+                ...paymentUpdates,
+                [`notes/${noteId}`]: adminNote,
+            }), 8000, 'Update paymentStatus');
         }
         else {
             return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_UNCONFIGURED', error: 'Firebase Admin credentials not configured on server' });
@@ -2132,7 +3505,7 @@ export async function handleAdminUpdateApplicationPaymentStatus(req, res) {
                 kind: 'application_payment',
                 appId,
                 payload: {
-                    app: { ...app, paymentStatus },
+                    app: { ...app, ...paymentUpdates },
                     transactionId: String(app.razorpayPaymentId || `ADMIN-${Date.now()}`),
                     paymentMethod: app.paymentMethod || 'manual_admin',
                     timestamp: nowIso,
@@ -2145,6 +3518,8 @@ export async function handleAdminUpdateApplicationPaymentStatus(req, res) {
             success: true,
             paymentStatus,
             updatedAt: nowIso,
+            paymentUpdatedBy: caller.email,
+            paymentUpdatedAt: nowIso,
             notificationQueued: Boolean(obxJobId),
             ...(obxJobId ? { outboxJobId: obxJobId } : {}),
             emailDelivery: obxJobId ? buildQueuedEmailDeliverySummary(obxJobId) : null,
@@ -2192,29 +3567,42 @@ export async function handleUploadApplicationAttachment(req, res) {
         }
         const safeOriginal = sanitizeFilename(file.originalname || `document.${detected.ext}`);
         const attachmentId = `appatt_${Date.now()}_${crypto.randomBytes(8).toString('hex')}.${detected.ext}`;
-        const userDir = path.join(getApplicationAttachmentsDir(), sanitizeFilename(caller.uid));
-        writeAttachmentAtomically(userDir, attachmentId, buf, {
+        const safeUidSegment = sanitizeFilename(caller.uid) || 'user';
+        const storagePath = `${ATTACHMENT_STORAGE_PREFIX}uploads/${safeUidSegment}/${attachmentId}`;
+        const rtdbKey = encodeAttachmentRtdbKey(attachmentId);
+        const savedMeta = await uploadAttachmentToFirebaseStorage({
+            storagePath,
             attachmentId,
-            uploadedByUid: caller.uid,
+            buf,
             originalName: safeOriginal,
             contentType: detected.contentType,
-            size: buf.length,
-            createdAt: new Date().toISOString(),
+            uploadedByUid: caller.uid,
+            uploadedByRole: caller.role,
+            rtdbMetaPath: `applicationFormAttachments/${rtdbKey}`,
         });
         const downloadUrl = `/api/applications/attachments/${encodeURIComponent(attachmentId)}`;
         return res.json({
             success: true,
             url: downloadUrl,
             attachmentName: safeOriginal,
+            storagePath: savedMeta.storagePath,
             requestId,
         });
     }
     catch (err) {
-        logStructuredAppError({ req, stage: 'upload_attachment', status: 500, code: 'UPLOAD_FAILED', err });
-        return res.status(500).json({ success: false, code: 'UPLOAD_FAILED', stage: 'upload_attachment', requestId, error: 'Failed to upload document. Please try again.' });
+        const classified = classifyStorageError(err);
+        logStructuredAppError({ req, stage: 'upload_attachment', status: classified.status, code: classified.code, err });
+        return res.status(classified.status).json({
+            success: false,
+            code: classified.status === 500 ? 'UPLOAD_FAILED' : classified.code,
+            stage: 'upload_attachment',
+            requestId,
+            error: classified.status === 500 ? 'Failed to upload document. Please try again.' : classified.message,
+        });
     }
 }
-function findStoredApplicationAttachment(attachmentId, preferredUid) {
+// Read-only backward-compatible lookup for legacy pre-migration application form attachments stored on disk.
+function findLegacyLocalApplicationAttachment(attachmentId, preferredUid) {
     if (!isSafeAttachmentId(attachmentId))
         return null;
     const rootDir = getApplicationAttachmentsDir();
@@ -2257,6 +3645,26 @@ function findStoredApplicationAttachment(attachmentId, preferredUid) {
     catch { }
     return null;
 }
+async function readApplicationFormAttachmentMetaFromRtdb(attachmentId) {
+    if (!isSafeAttachmentId(attachmentId))
+        return null;
+    const key = encodeAttachmentRtdbKey(attachmentId);
+    if (isTestMode()) {
+        return readTestStore().applicationFormAttachments?.[key] || null;
+    }
+    if (!ensureAdminInit() || !rtdbAdmin)
+        return null;
+    try {
+        const snap = await withTimeout(rtdbAdmin.ref(`applicationFormAttachments/${key}`).once('value'), 6000, 'Read application form attachment metadata from RTDB');
+        if (!snap.exists())
+            return null;
+        const val = snap.val();
+        return val && typeof val === 'object' ? val : null;
+    }
+    catch {
+        return null;
+    }
+}
 /**
  * GET /api/applications/attachments/:attachmentId
  * Authorized retrieval for initial application uploads (uploader, admin, or assigned operator with appId)
@@ -2271,12 +3679,14 @@ export async function handleGetApplicationAttachment(req, res) {
         if (!isSafeAttachmentId(attachmentId)) {
             return res.status(400).json({ success: false, code: 'INVALID_ATTACHMENT_ID', stage: 'get_attachment', requestId, error: 'Invalid attachment reference' });
         }
-        const found = findStoredApplicationAttachment(attachmentId, caller.uid);
-        if (!found) {
+        const rtdbMeta = await readApplicationFormAttachmentMetaFromRtdb(attachmentId);
+        const legacyLocal = !rtdbMeta ? findLegacyLocalApplicationAttachment(attachmentId, caller.uid) : null;
+        if (!rtdbMeta && !legacyLocal) {
             return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
         }
-        const ownerUid = String(found.meta?.uploadedByUid || '');
-        let allowed = caller.role === 'admin' || (ownerUid && ownerUid === caller.uid);
+        const meta = rtdbMeta || legacyLocal?.meta || null;
+        const ownerUid = String(meta?.uploadedByUid || '');
+        let allowed = caller.role === 'admin' || (Boolean(ownerUid) && ownerUid === caller.uid);
         if (!allowed && caller.role === 'operator') {
             const appId = extractQueryString(req.query.appId, 120);
             if (appId && isValidAppId(appId)) {
@@ -2289,23 +3699,70 @@ export async function handleGetApplicationAttachment(req, res) {
         if (!allowed) {
             return res.status(403).json({ success: false, code: 'ACCESS_DENIED', stage: 'get_attachment', requestId, error: 'Access denied to this attachment' });
         }
-        const fileBuf = fs.readFileSync(found.filePath);
+        let fileBuf;
+        let contentType = meta?.contentType && meta.contentType !== 'application/octet-stream' ? String(meta.contentType) : '';
+        let originalName = String(meta?.originalName || meta?.filename || attachmentId);
+        if (rtdbMeta?.storagePath && isSafeStoragePath(rtdbMeta.storagePath)) {
+            const fetched = await fetchAttachmentFromFirebaseStorage(rtdbMeta.storagePath, rtdbMeta.bucket);
+            if (!fetched.exists || !fetched.buf) {
+                const fallbackLocal = findLegacyLocalApplicationAttachment(attachmentId, ownerUid || caller.uid);
+                if (!fallbackLocal) {
+                    return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
+                }
+                fileBuf = fs.readFileSync(fallbackLocal.filePath);
+            }
+            else {
+                if (!contentType && fetched.contentType && fetched.contentType !== 'application/octet-stream') {
+                    contentType = fetched.contentType;
+                }
+                if (fetched.originalName && originalName === attachmentId) {
+                    originalName = fetched.originalName;
+                }
+                if (String(req.query.format || '').trim().toLowerCase() === 'url' && fetched.downloadUrl) {
+                    return res.json({
+                        success: true,
+                        url: fetched.downloadUrl,
+                        storagePath: rtdbMeta.storagePath,
+                        filename: originalName,
+                        contentType: contentType || inferMimeTypeFromExtension(originalName) || 'application/octet-stream',
+                        size: fetched.size ?? fetched.buf.length,
+                        requestId,
+                    });
+                }
+                fileBuf = fetched.buf;
+            }
+        }
+        else if (legacyLocal && fs.existsSync(legacyLocal.filePath)) {
+            fileBuf = fs.readFileSync(legacyLocal.filePath);
+        }
+        else {
+            return res.status(404).json({ success: false, code: 'ATTACHMENT_NOT_FOUND', stage: 'get_attachment', requestId, error: 'Attachment file not found' });
+        }
         const detected = detectAttachmentFileType(fileBuf);
-        const contentType = (found.meta?.contentType && found.meta.contentType !== 'application/octet-stream' ? String(found.meta.contentType) : '') ||
-            detected.contentType ||
-            inferMimeTypeFromExtension(attachmentId) ||
-            'application/octet-stream';
-        const originalName = String(found.meta?.originalName || attachmentId).replace(/[\r\n"\\]/g, '_').trim() || 'attachment';
-        const asciiFallback = originalName.replace(/[^\x20-\x7e]/g, '_');
+        contentType =
+            contentType ||
+                detected.contentType ||
+                inferMimeTypeFromExtension(originalName) ||
+                inferMimeTypeFromExtension(attachmentId) ||
+                'application/octet-stream';
+        const safeOriginalName = originalName.replace(/[\r\n"\\]/g, '_').trim() || 'attachment';
+        const asciiFallback = safeOriginalName.replace(/[^\x20-\x7e]/g, '_');
         res.setHeader('Content-Type', contentType);
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cache-Control', 'private, no-store');
-        res.setHeader('Content-Disposition', `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(originalName)}`);
+        res.setHeader('Content-Disposition', `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(safeOriginalName)}`);
         return res.send(fileBuf);
     }
     catch (err) {
-        logStructuredAppError({ req, stage: 'get_attachment', status: 500, code: 'ATTACHMENT_READ_FAILED', err });
-        return res.status(500).json({ success: false, code: 'ATTACHMENT_READ_FAILED', stage: 'get_attachment', requestId, error: 'Failed to retrieve attachment' });
+        const classified = classifyStorageError(err);
+        logStructuredAppError({ req, stage: 'get_attachment', status: classified.status, code: classified.code, err });
+        return res.status(classified.status).json({
+            success: false,
+            code: classified.status === 500 ? 'ATTACHMENT_READ_FAILED' : classified.code,
+            stage: 'get_attachment',
+            requestId,
+            error: classified.status === 500 ? 'Failed to retrieve attachment' : classified.message,
+        });
     }
 }
 function isAllowedApplicationAttachmentUrl(val) {
@@ -2563,6 +4020,13 @@ async function buildAndValidateApplicationDraft(params) {
             stage: 'validate_payment_method',
         });
     }
+    if (authoritativeCharge === 0 && paymentMethod === 'razorpay') {
+        throw Object.assign(new Error('Online payment is not applicable for zero-charge services.'), {
+            statusCode: 400,
+            code: 'ZERO_CHARGE_SERVICE',
+            stage: 'validate_payment_method',
+        });
+    }
     const normalizedAllowed = new Set(allowedMethods.map((m) => String(m || '').toLowerCase().trim()));
     if (normalizedAllowed.has('both')) {
         normalizedAllowed.add('cash');
@@ -2571,7 +4035,7 @@ async function buildAndValidateApplicationDraft(params) {
     if (normalizedAllowed.has('online')) {
         normalizedAllowed.add('razorpay');
     }
-    if (authoritativeCharge > 0 && !normalizedAllowed.has(paymentMethod) && paymentMethod !== 'razorpay') {
+    if (authoritativeCharge > 0 && !normalizedAllowed.has(paymentMethod)) {
         throw Object.assign(new Error(`Payment method "${paymentMethod}" is not enabled for this service.`), {
             statusCode: 400,
             code: 'INVALID_PAYMENT_METHOD',
@@ -2765,12 +4229,27 @@ export async function handleCreateApplication(req, res) {
             return res.status(429).json({ success: false, code: 'RATE_LIMITED', stage: 'rate_limit', requestId, error: 'Too many submissions. Please wait a moment.' });
         }
         const body = req.body || {};
-        const rawMethod = String(body.paymentMethod || 'cash').trim();
-        const paymentMethod = rawMethod === 'pay_after_work'
-            ? 'pay_after_work'
-            : rawMethod === 'free'
-                ? 'free'
-                : 'cash';
+        const rawMethod = String(body.paymentMethod ?? '').trim().toLowerCase();
+        if (rawMethod === 'razorpay' || rawMethod === 'online') {
+            return res.status(400).json({
+                success: false,
+                code: 'PAYMENT_FLOW_REQUIRED',
+                stage: 'validate_payment_method',
+                requestId,
+                error: 'Paid Razorpay applications must go through /api/applications/create-payment and /confirm-payment.',
+            });
+        }
+        const effectiveRawMethod = rawMethod || 'cash';
+        if (effectiveRawMethod !== 'pay_after_work' && effectiveRawMethod !== 'free' && effectiveRawMethod !== 'cash') {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_PAYMENT_METHOD',
+                stage: 'validate_payment_method',
+                requestId,
+                error: `Unsupported payment method "${effectiveRawMethod}".`,
+            });
+        }
+        const paymentMethod = effectiveRawMethod;
         const clientRequestId = cleanText(body.clientRequestId || body.idempotencyKey, 120);
         const dedupKey = clientRequestId ? `app_create:${caller.uid}:${clientRequestId}` : undefined;
         const cached = checkAppIdempotency(dedupKey);
@@ -2783,18 +4262,6 @@ export async function handleCreateApplication(req, res) {
         }
         const executeCreate = async () => {
             const draft = await buildAndValidateApplicationDraft({ caller, body, paymentMethod });
-            if (rawMethod === 'razorpay' && draft.charge > 0) {
-                return {
-                    status: 400,
-                    body: {
-                        success: false,
-                        code: 'PAYMENT_FLOW_REQUIRED',
-                        stage: 'validate_payment_method',
-                        requestId,
-                        error: 'Paid Razorpay applications must go through /api/applications/create-payment and /confirm-payment.',
-                    },
-                };
-            }
             if (isTestMode() && clientRequestId) {
                 const store = readTestStore();
                 const existing = Object.values(store.applications || {}).find((a) => a?.uid === caller.uid && a?.clientRequestId === clientRequestId);
@@ -2806,6 +4273,13 @@ export async function handleCreateApplication(req, res) {
             }
             const nowIso = new Date().toISOString();
             const appId = `ICC-APP-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+            if (draft.charge > 0 && draft.paymentMethod === 'razorpay') {
+                throw Object.assign(new Error('Online Razorpay payments must use the verified payment checkout flow.'), {
+                    statusCode: 400,
+                    code: 'PAYMENT_FLOW_REQUIRED',
+                });
+            }
+            const resolvedPaymentMethod = draft.charge === 0 ? 'free' : draft.paymentMethod;
             const paymentStatus = draft.charge === 0 ? 'completed' : 'pending';
             const appRecord = {
                 id: appId,
@@ -2820,7 +4294,8 @@ export async function handleCreateApplication(req, res) {
                 charge: draft.charge,
                 status: 'processing',
                 paymentStatus,
-                paymentMethod: draft.paymentMethod,
+                paymentMethod: resolvedPaymentMethod,
+                originalPaymentMethod: resolvedPaymentMethod,
                 details: draft.details,
                 ...(draft.fileUrl ? { fileUrl: draft.fileUrl } : {}),
                 date: nowIso,
@@ -2833,7 +4308,7 @@ export async function handleCreateApplication(req, res) {
                         email: 'system@indiacybercafe.com',
                         text: draft.charge === 0
                             ? 'Application submitted (no service fee).'
-                            : draft.paymentMethod === 'pay_after_work'
+                            : resolvedPaymentMethod === 'pay_after_work'
                                 ? 'Application submitted with Pay After Work.'
                                 : 'Application submitted with Cash / Pay at Center.',
                         time: nowIso,
@@ -3332,43 +4807,52 @@ export async function handleCreateApplicationPayment(req, res) {
 }
 async function finalizePendingApplicationRecord(params) {
     const { appId, pendingDraft, razorpayOrderId, razorpayPaymentId, callerIdToken } = params;
-    const nowIso = new Date().toISOString();
-    const existingCommitted = await readApplication(appId, callerIdToken).catch(() => null);
-    if (existingCommitted && existingCommitted.paymentStatus === 'completed') {
-        removeLocalPendingDraft(appId);
-        return existingCommitted;
-    }
-    const finalRecord = stripUndefinedDeep({
-        ...(pendingDraft || {}),
-        id: appId,
-        uid: pendingDraft?.uid || '',
-        userId: pendingDraft?.uid || '',
-        status: 'processing',
-        paymentStatus: 'completed',
-        paymentMethod: 'razorpay',
-        razorpayOrderId,
-        razorpayPaymentId,
-        date: pendingDraft?.date || nowIso,
-        updatedAt: nowIso,
-        notes: {
-            [`pay_${Date.now()}`]: {
-                type: 'status',
-                by: 'System',
-                email: 'system@indiacybercafe.com',
-                text: `Application submitted and payment verified via Razorpay (${razorpayPaymentId}).`,
-                time: nowIso,
-                createdAt: Date.now(),
+    return await withApplicationPaymentLock(appId, async () => {
+        const nowIso = new Date().toISOString();
+        const existingCommitted = await readApplication(appId, callerIdToken).catch(() => null);
+        if (existingCommitted && normalizeServerPaymentStatus(existingCommitted) === 'completed') {
+            removeLocalPendingDraft(appId);
+            return existingCommitted;
+        }
+        const existingOwner = await findPaymentOwnerByRazorpayPaymentId(razorpayPaymentId);
+        if (existingOwner && existingOwner !== appId) {
+            throw Object.assign(new Error('This Razorpay payment ID has already been used for another application.'), {
+                statusCode: 409,
+                code: 'DUPLICATE_PAYMENT_ID',
+                stage: 'confirm_duplicate_payment',
+            });
+        }
+        const payLedgerKey = sanitizePaymentLedgerKey(razorpayPaymentId);
+        const finalRecord = stripUndefinedDeep({
+            ...(pendingDraft || {}),
+            id: appId,
+            uid: pendingDraft?.uid || '',
+            userId: pendingDraft?.uid || '',
+            status: 'processing',
+            paymentStatus: 'completed',
+            paymentMethod: 'razorpay',
+            originalPaymentMethod: 'razorpay',
+            razorpayOrderId,
+            razorpayPaymentId,
+            transactionRef: razorpayPaymentId,
+            paidAt: nowIso,
+            date: pendingDraft?.date || nowIso,
+            updatedAt: nowIso,
+            notes: {
+                [`pay_${Date.now()}`]: {
+                    type: 'status',
+                    by: 'System',
+                    email: 'system@indiacybercafe.com',
+                    authorRole: 'system',
+                    text: `Application submitted and payment verified via Razorpay (${razorpayPaymentId}).`,
+                    time: nowIso,
+                    createdAt: Date.now(),
+                },
             },
-        },
-    });
-    if (isTestMode()) {
-        const store = readTestStore();
-        store.applications[appId] = finalRecord;
-        if (store.pendingApplications)
-            delete store.pendingApplications[appId];
-        store.payments[`pay_${razorpayPaymentId}`] = {
-            id: `pay_${razorpayPaymentId}`,
-            amount: Number(finalRecord.charge) || 0,
+        });
+        const ledgerEntry = {
+            id: payLedgerKey,
+            amount: Math.max(1, Number(finalRecord.charge) || 1),
             currency: 'INR',
             paymentId: razorpayPaymentId,
             orderId: appId,
@@ -3377,63 +4861,60 @@ async function finalizePendingApplicationRecord(params) {
             type: 'service_application',
             createdAt: nowIso,
         };
-        writeTestStore(store);
-    }
-    else if (ensureAdminInit() && rtdbAdmin) {
-        const payKey = `app_${appId}_${razorpayPaymentId}`.replace(/[/.#$[\]]/g, '_');
-        await withTimeout(rtdbAdmin.ref().update({
-            [`applications/${appId}`]: finalRecord,
-            [`pendingApplications/${appId}`]: null,
-            [`payments/${payKey}`]: {
-                id: payKey,
-                amount: Number(finalRecord.charge) || 0,
-                currency: 'INR',
-                paymentId: razorpayPaymentId,
-                orderId: appId,
-                razorpayOrderId,
-                status: 'completed',
-                type: 'service_application',
-                createdAt: nowIso,
-            },
-        }), 8000, 'Commit verified application');
-        removeLocalPendingDraft(appId);
-    }
-    else if (callerIdToken) {
-        const resp = await fetch(`${getRtdbUrl()}/applications/${encodeURIComponent(appId)}.json?auth=${encodeURIComponent(callerIdToken)}`, {
-            method: 'PUT',
-            signal: AbortSignal.timeout(8000),
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(finalRecord),
-        });
-        if (!resp.ok) {
-            const errText = await resp.text().catch(() => '');
-            throw Object.assign(new Error(`Database commit failed (${resp.status})${errText ? ': ' + errText.slice(0, 120) : ''}`), {
-                statusCode: resp.status === 401 || resp.status === 403 ? 403 : 503,
-                code: resp.status === 401 || resp.status === 403 ? 'RTDB_PERMISSION_DENIED' : 'RTDB_WRITE_FAILED',
-                stage: 'commit_payment_rest',
+        if (isTestMode()) {
+            const store = readTestStore();
+            store.applications[appId] = finalRecord;
+            if (store.pendingApplications)
+                delete store.pendingApplications[appId];
+            store.payments[payLedgerKey] = ledgerEntry;
+            writeTestStore(store);
+        }
+        else if (ensureAdminInit() && rtdbAdmin) {
+            await withTimeout(rtdbAdmin.ref().update({
+                [`applications/${appId}`]: finalRecord,
+                [`pendingApplications/${appId}`]: null,
+                [`payments/${payLedgerKey}`]: ledgerEntry,
+            }), 8000, 'Commit verified application');
+            removeLocalPendingDraft(appId);
+        }
+        else if (callerIdToken) {
+            const resp = await fetch(`${getRtdbUrl()}/applications/${encodeURIComponent(appId)}.json?auth=${encodeURIComponent(callerIdToken)}`, {
+                method: 'PUT',
+                signal: AbortSignal.timeout(8000),
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(finalRecord),
+            });
+            if (!resp.ok) {
+                const errText = await resp.text().catch(() => '');
+                throw Object.assign(new Error(`Database commit failed (${resp.status})${errText ? ': ' + errText.slice(0, 120) : ''}`), {
+                    statusCode: resp.status === 401 || resp.status === 403 ? 403 : 503,
+                    code: resp.status === 401 || resp.status === 403 ? 'RTDB_PERMISSION_DENIED' : 'RTDB_WRITE_FAILED',
+                    stage: 'commit_payment_rest',
+                });
+            }
+            removeLocalPendingDraft(appId);
+        }
+        else {
+            throw Object.assign(new Error('Database service is temporarily unavailable to commit paid application.'), {
+                statusCode: 503,
+                code: 'FIREBASE_ADMIN_UNCONFIGURED',
+                stage: 'commit_payment',
             });
         }
-        removeLocalPendingDraft(appId);
-    }
-    else {
-        throw Object.assign(new Error('Database service is temporarily unavailable to commit paid application.'), {
-            statusCode: 503,
-            code: 'FIREBASE_ADMIN_UNCONFIGURED',
-            stage: 'commit_payment',
+        rememberUsedPaymentId(razorpayPaymentId, appId);
+        enqueueOutboxNotification({
+            idempotencyKey: `app_submitted:${appId}`,
+            kind: 'application_submitted',
+            appId,
+            payload: { app: finalRecord, timestamp: nowIso },
+            maxAttempts: 5,
         });
-    }
-    enqueueOutboxNotification({
-        idempotencyKey: `app_submitted:${appId}`,
-        kind: 'application_submitted',
-        appId,
-        payload: { app: finalRecord, timestamp: nowIso },
-        maxAttempts: 5,
+        return finalRecord;
     });
-    return finalRecord;
 }
 /**
  * POST /api/applications/:appId/confirm-payment
- * Atomically verifies Razorpay signature + amount and commits the application in RTDB
+ * Atomically verifies Razorpay signature + gateway amount/currency/capture and commits the application in RTDB
  */
 export async function handleConfirmApplicationPayment(req, res) {
     const requestId = req.requestId || `conf_${Date.now().toString(36)}`;
@@ -3444,7 +4925,9 @@ export async function handleConfirmApplicationPayment(req, res) {
             return;
         callerUid = caller.uid;
         const appId = cleanText(req.params.appId, 120);
-        const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body || {};
+        const razorpay_payment_id = cleanText(req.body?.razorpay_payment_id, 120);
+        const razorpay_order_id = cleanText(req.body?.razorpay_order_id, 120);
+        const razorpay_signature = cleanText(req.body?.razorpay_signature, 256);
         if (!appId || !razorpay_payment_id || !razorpay_order_id || !razorpay_signature) {
             return res.status(400).json({ success: false, verified: false, code: 'MISSING_PAYMENT_FIELDS', stage: 'confirm_validate', requestId, error: 'Missing payment verification details.' });
         }
@@ -3453,8 +4936,16 @@ export async function handleConfirmApplicationPayment(req, res) {
             if (caller.role !== 'admin' && !isCallerOwnerOfApp(existingApp, caller)) {
                 return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', stage: 'confirm_authz', requestId, error: 'Access denied' });
             }
-            if (existingApp.paymentStatus === 'completed') {
-                return res.json({ success: true, verified: true, appId, application: existingApp, notificationQueued: true, requestId });
+            if (normalizeServerPaymentStatus(existingApp) === 'completed') {
+                return res.json({
+                    success: true,
+                    verified: true,
+                    appId,
+                    transactionRef: existingApp.transactionRef || existingApp.razorpayPaymentId || razorpay_payment_id,
+                    application: existingApp,
+                    notificationQueued: true,
+                    requestId,
+                });
             }
         }
         const pendingDraft = await loadPendingDraft(appId);
@@ -3464,68 +4955,53 @@ export async function handleConfirmApplicationPayment(req, res) {
         if (caller.role !== 'admin' && pendingDraft.uid !== caller.uid) {
             return res.status(403).json({ success: false, verified: false, code: 'ACCESS_DENIED', stage: 'confirm_authz', requestId, error: 'Access denied.' });
         }
-        if (pendingDraft.razorpayOrderId && pendingDraft.razorpayOrderId !== razorpay_order_id) {
+        if (!pendingDraft.razorpayOrderId || pendingDraft.razorpayOrderId !== razorpay_order_id) {
             return res.status(400).json({ success: false, verified: false, code: 'ORDER_ID_MISMATCH', stage: 'confirm_validate', requestId, error: 'Order ID mismatch.' });
         }
-        const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-        const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-        if (!isTestMode()) {
-            if (!keySecret) {
-                return res.status(503).json({ success: false, verified: false, code: 'RAZORPAY_UNCONFIGURED', stage: 'confirm_secret', requestId, error: 'Payment secret is not configured.' });
-            }
-            const expected = crypto
-                .createHmac('sha256', keySecret)
-                .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-                .digest('hex');
-            const a = Buffer.from(expected, 'utf8');
-            const b = Buffer.from(String(razorpay_signature), 'utf8');
-            if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-                return res.status(400).json({ success: false, verified: false, code: 'INVALID_PAYMENT_SIGNATURE', stage: 'confirm_signature', requestId, error: 'Invalid payment signature.' });
-            }
-            if (keyId && pendingDraft.amountPaise) {
-                try {
-                    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-                    const pResp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(String(razorpay_payment_id))}`, {
-                        headers: { Authorization: authHeader },
-                        signal: AbortSignal.timeout(6000),
-                    });
-                    if (pResp.ok) {
-                        const pData = await pResp.json();
-                        if (pData.order_id && pData.order_id !== razorpay_order_id) {
-                            return res.status(400).json({ success: false, verified: false, code: 'ORDER_MISMATCH', stage: 'confirm_gateway', requestId, error: 'Payment does not belong to this order.' });
-                        }
-                        if (typeof pData.amount === 'number' && pData.amount !== Number(pendingDraft.amountPaise)) {
-                            return res.status(400).json({ success: false, verified: false, code: 'AMOUNT_MISMATCH', stage: 'confirm_gateway', requestId, error: 'Paid amount mismatch.' });
-                        }
-                    }
-                }
-                catch { }
-            }
+        const sigCheck = verifyRazorpayPaymentSignature({
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
+            razorpaySignature: razorpay_signature,
+        });
+        if (!sigCheck.ok) {
+            return res.status(sigCheck.statusCode || 400).json({
+                success: false,
+                verified: false,
+                code: sigCheck.code || 'INVALID_PAYMENT_SIGNATURE',
+                stage: 'confirm_signature',
+                requestId,
+                error: sigCheck.error || 'Invalid payment signature.',
+            });
         }
-        else {
-            const testSecret = keySecret || 'test_rzp_secret';
-            const expectedTestSig = crypto
-                .createHmac('sha256', testSecret)
-                .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-                .digest('hex');
-            const a = Buffer.from(expectedTestSig, 'utf8');
-            const b = Buffer.from(String(razorpay_signature), 'utf8');
-            const validTestHmac = a.length === b.length && crypto.timingSafeEqual(a, b);
-            if (!validTestHmac && String(razorpay_signature) !== 'test_valid_sig') {
-                return res.status(400).json({ success: false, verified: false, code: 'INVALID_PAYMENT_SIGNATURE', stage: 'confirm_signature', requestId, error: 'Invalid test payment signature.' });
-            }
+        const expectedAmountPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
+        const gatewayCheck = await verifyRazorpayPaymentWithGateway({
+            razorpayPaymentId: razorpay_payment_id,
+            razorpayOrderId: razorpay_order_id,
+            expectedAmountPaise,
+        });
+        if (!gatewayCheck.ok) {
+            return res.status(gatewayCheck.statusCode || 400).json({
+                success: false,
+                verified: false,
+                code: gatewayCheck.code || 'GATEWAY_VERIFICATION_FAILED',
+                stage: 'confirm_gateway',
+                requestId,
+                error: gatewayCheck.error || 'Payment verification failed with Razorpay.',
+            });
         }
         const finalApp = await finalizePendingApplicationRecord({
             appId,
             pendingDraft,
-            razorpayOrderId: String(razorpay_order_id),
-            razorpayPaymentId: String(razorpay_payment_id),
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
             callerIdToken: caller.idToken,
         });
         return res.status(200).json({
             success: true,
             verified: true,
             appId,
+            transactionRef: razorpay_payment_id,
+            paidAt: finalApp?.paidAt || null,
             application: finalApp,
             notificationQueued: true,
             emailDelivery: buildQueuedEmailDeliverySummary(),
@@ -3542,7 +5018,8 @@ export async function handleConfirmApplicationPayment(req, res) {
 }
 /**
  * POST /api/applications/:appId/recover-payment
- * Recovers a paid service application if the browser tab closed before /confirm-payment finished
+ * Recovers a paid service application (either a pending draft OR an existing Pay After Work application)
+ * if the browser tab closed or network dropped before verification finished.
  */
 export async function handleRecoverApplicationPayment(req, res) {
     const requestId = req.requestId || `rec_${Date.now().toString(36)}`;
@@ -3553,33 +5030,68 @@ export async function handleRecoverApplicationPayment(req, res) {
             return;
         callerUid = caller.uid;
         const appId = cleanText(req.params.appId, 120);
+        if (!appId || /[/.#$[\]]/.test(appId)) {
+            return res.status(400).json({ success: false, code: 'INVALID_APP_ID', stage: 'recover_validate', requestId, error: 'Invalid application ID.' });
+        }
         const existingApp = await readApplication(appId, caller.idToken).catch(() => null);
         if (existingApp) {
             if (caller.role !== 'admin' && !isCallerOwnerOfApp(existingApp, caller)) {
                 return res.status(403).json({ success: false, code: 'ACCESS_DENIED', stage: 'recover_authz', requestId, error: 'Access denied' });
             }
-            return res.json({ success: true, verified: existingApp.paymentStatus === 'completed', appId, application: existingApp, requestId });
+            if (normalizeServerPaymentStatus(existingApp) === 'completed') {
+                return res.json({
+                    success: true,
+                    verified: true,
+                    appId,
+                    transactionRef: existingApp.transactionRef || existingApp.razorpayPaymentId || null,
+                    application: existingApp,
+                    requestId,
+                });
+            }
+            // Existing pending/failed application with a stored Razorpay order — check gateway for captured payment
+            const storedOrderId = typeof existingApp.razorpayOrderId === 'string' ? existingApp.razorpayOrderId.trim() : '';
+            const expectedPaise = Number(existingApp.razorpayOrderAmountPaise) || Math.round((Number(existingApp.charge) || 0) * 100);
+            if (storedOrderId && expectedPaise > 0) {
+                const captured = await fetchCapturedPaymentForOrderFromGateway(storedOrderId, expectedPaise);
+                if (captured) {
+                    const committed = await commitExistingApplicationPayment({
+                        appId,
+                        razorpayOrderId: storedOrderId,
+                        razorpayPaymentId: captured.id,
+                        source: 'recover_api',
+                        callerIdToken: caller.idToken,
+                    });
+                    return res.json({
+                        success: true,
+                        verified: true,
+                        recovered: true,
+                        appId,
+                        transactionRef: captured.id,
+                        paidAt: committed.application?.paidAt || null,
+                        application: committed.application,
+                        notificationQueued: true,
+                        requestId,
+                    });
+                }
+            }
+            return res.json({
+                success: true,
+                verified: false,
+                appId,
+                paymentStatus: normalizeServerPaymentStatus(existingApp),
+                application: existingApp,
+                requestId,
+            });
         }
         const pendingDraft = await loadPendingDraft(appId);
         if (!pendingDraft || (caller.role !== 'admin' && pendingDraft.uid !== caller.uid)) {
             return res.status(404).json({ success: false, code: 'DRAFT_NOT_FOUND', stage: 'recover_read_draft', requestId, error: 'Application draft not found.' });
         }
-        const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-        const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-        if (!keyId || !keySecret || isTestMode() || !pendingDraft.razorpayOrderId) {
+        if (!pendingDraft.razorpayOrderId) {
             return res.json({ success: false, verified: false, code: 'PAYMENT_PENDING', stage: 'recover_gateway', requestId, error: 'Payment is still pending.' });
         }
-        const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-        const resp = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(pendingDraft.razorpayOrderId)}/payments`, {
-            headers: { Authorization: authHeader },
-            signal: AbortSignal.timeout(8000),
-        });
-        if (!resp.ok) {
-            return res.status(502).json({ success: false, code: 'RAZORPAY_LOOKUP_FAILED', stage: 'recover_gateway', requestId, error: 'Failed to check payment status.' });
-        }
-        const data = await resp.json();
         const expectedPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
-        const captured = (data.items || []).find((p) => (p.status === 'captured' || p.status === 'authorized') && p.currency === 'INR' && p.amount === expectedPaise);
+        const captured = await fetchCapturedPaymentForOrderFromGateway(pendingDraft.razorpayOrderId, expectedPaise);
         if (!captured) {
             return res.json({ success: false, verified: false, code: 'PAYMENT_NOT_CAPTURED', stage: 'recover_gateway', requestId, error: 'No captured payment found yet.' });
         }
@@ -3590,7 +5102,17 @@ export async function handleRecoverApplicationPayment(req, res) {
             razorpayPaymentId: captured.id,
             callerIdToken: caller.idToken,
         });
-        return res.json({ success: true, verified: true, appId, application: finalApp, notificationQueued: true, requestId });
+        return res.json({
+            success: true,
+            verified: true,
+            recovered: true,
+            appId,
+            transactionRef: captured.id,
+            paidAt: finalApp?.paidAt || null,
+            application: finalApp,
+            notificationQueued: true,
+            requestId,
+        });
     }
     catch (err) {
         const status = err?.statusCode || 500;
@@ -3600,52 +5122,214 @@ export async function handleRecoverApplicationPayment(req, res) {
         return res.status(status).json({ success: false, code, stage, requestId, error: 'Failed to recover application payment.' });
     }
 }
-export async function reconcilePendingApplicationFromWebhook(params) {
-    const { razorpayOrderId, razorpayPaymentId, amountPaise, notes } = params;
-    const candidateAppId = notes?.appId ? cleanText(String(notes.appId), 120) : '';
+async function findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId) {
     if (isTestMode()) {
         const store = readTestStore();
-        const match = candidateAppId
+        if (candidateAppId && store.applications?.[candidateAppId]) {
+            return store.applications[candidateAppId];
+        }
+        if (razorpayOrderId) {
+            const byOrder = Object.values(store.applications || {}).find((a) => a && String(a.razorpayOrderId || '') === razorpayOrderId);
+            if (byOrder)
+                return byOrder;
+        }
+        if (razorpayPaymentId) {
+            const byPay = Object.values(store.applications || {}).find((a) => a && String(a.razorpayPaymentId || '') === razorpayPaymentId);
+            if (byPay)
+                return byPay;
+        }
+        return null;
+    }
+    if (!ensureAdminInit() || !rtdbAdmin)
+        return null;
+    if (candidateAppId) {
+        const snap = await withTimeout(rtdbAdmin.ref(`applications/${candidateAppId}`).once('value'), 5000, 'Read webhook existing app').catch(() => null);
+        if (snap?.exists())
+            return snap.val();
+    }
+    if (razorpayOrderId) {
+        const snap = await withTimeout(rtdbAdmin.ref('applications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'), 5000, 'Query webhook existing app by orderId').catch(() => null);
+        if (snap?.exists()) {
+            const first = Object.values(snap.val() || {})[0];
+            if (first)
+                return first;
+        }
+    }
+    if (razorpayPaymentId) {
+        const snap = await withTimeout(rtdbAdmin.ref('applications').orderByChild('razorpayPaymentId').equalTo(razorpayPaymentId).limitToFirst(1).once('value'), 5000, 'Query webhook existing app by paymentId').catch(() => null);
+        if (snap?.exists()) {
+            const first = Object.values(snap.val() || {})[0];
+            if (first)
+                return first;
+        }
+    }
+    return null;
+}
+export async function reconcilePendingApplicationFromWebhook(params) {
+    const { event = 'payment.captured', razorpayOrderId, razorpayPaymentId, amountPaise, currency, errorDescription, notes } = params;
+    const candidateAppId = notes?.appId ? cleanText(String(notes.appId), 120) : '';
+    // 1. Handle payment.failed — NEVER mark paid; record failure cleanly so customer can retry
+    if (event === 'payment.failed') {
+        const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+        if (!existingApp || !existingApp.id)
+            return false;
+        const currentStatus = normalizeServerPaymentStatus(existingApp);
+        if (currentStatus === 'completed' || currentStatus === 'refunded') {
+            return true;
+        }
+        const nowIso = new Date().toISOString();
+        const safeError = cleanText(errorDescription || 'Payment failed at gateway. You can try paying again.', 240);
+        const noteId = `payfail_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const failNote = {
+            type: 'status',
+            by: 'System',
+            email: 'system@indiacybercafe.com',
+            authorRole: 'system',
+            text: `Online payment attempt failed (${razorpayPaymentId || razorpayOrderId}): ${safeError}`,
+            time: nowIso,
+            createdAt: Date.now(),
+        };
+        if (isTestMode()) {
+            const store = readTestStore();
+            const cur = store.applications[existingApp.id];
+            if (!cur)
+                return false;
+            const curNotes = cur.notes;
+            const mergedNotes = Array.isArray(curNotes)
+                ? [...curNotes, failNote]
+                : { ...(curNotes && typeof curNotes === 'object' ? curNotes : {}), [noteId]: failNote };
+            store.applications[existingApp.id] = {
+                ...cur,
+                paymentStatus: 'failed',
+                lastPaymentError: safeError,
+                updatedAt: nowIso,
+                notes: mergedNotes,
+            };
+            writeTestStore(store);
+            return true;
+        }
+        if (ensureAdminInit() && rtdbAdmin) {
+            await withTimeout(rtdbAdmin.ref(`applications/${existingApp.id}`).update({
+                paymentStatus: 'failed',
+                lastPaymentError: safeError,
+                updatedAt: nowIso,
+                [`notes/${noteId}`]: failNote,
+            }), 6000, 'Record application payment failure');
+            return true;
+        }
+        return false;
+    }
+    // 2. Handle payment.refunded — track refund separately
+    if (event === 'payment.refunded') {
+        const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+        if (!existingApp || !existingApp.id)
+            return false;
+        if (normalizeServerPaymentStatus(existingApp) === 'refunded')
+            return true;
+        const nowIso = new Date().toISOString();
+        const refundAmount = typeof amountPaise === 'number' ? amountPaise / 100 : Number(existingApp.charge) || 0;
+        const noteId = `payref_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const refundNote = {
+            type: 'status',
+            by: 'System',
+            email: 'system@indiacybercafe.com',
+            authorRole: 'system',
+            text: `Payment refunded via Razorpay (₹${refundAmount}).`,
+            time: nowIso,
+            createdAt: Date.now(),
+        };
+        if (isTestMode()) {
+            const store = readTestStore();
+            const cur = store.applications[existingApp.id];
+            if (!cur)
+                return false;
+            const curNotes = cur.notes;
+            const mergedNotes = Array.isArray(curNotes)
+                ? [...curNotes, refundNote]
+                : { ...(curNotes && typeof curNotes === 'object' ? curNotes : {}), [noteId]: refundNote };
+            store.applications[existingApp.id] = {
+                ...cur,
+                paymentStatus: 'refunded',
+                refundAmount,
+                refundedAt: nowIso,
+                updatedAt: nowIso,
+                notes: mergedNotes,
+            };
+            writeTestStore(store);
+            return true;
+        }
+        if (ensureAdminInit() && rtdbAdmin) {
+            await withTimeout(rtdbAdmin.ref(`applications/${existingApp.id}`).update({
+                paymentStatus: 'refunded',
+                refundAmount,
+                refundedAt: nowIso,
+                updatedAt: nowIso,
+                [`notes/${noteId}`]: refundNote,
+            }), 6000, 'Record application payment refund');
+            return true;
+        }
+        return false;
+    }
+    // 3. Handle payment.captured / order.paid
+    if (currency && String(currency).toUpperCase() !== 'INR') {
+        console.warn(`[operatorService] Ignoring non-INR webhook currency (${currency}) for order ${razorpayOrderId}`);
+        return false;
+    }
+    // 3a. Check pendingApplications (new upfront Razorpay application draft)
+    let pendingDraft = null;
+    if (isTestMode()) {
+        const store = readTestStore();
+        pendingDraft = candidateAppId
             ? store.pendingApplications?.[candidateAppId]
             : Object.values(store.pendingApplications || {}).find((p) => p?.razorpayOrderId === razorpayOrderId);
-        if (!match)
+    }
+    else if (ensureAdminInit() && rtdbAdmin) {
+        if (candidateAppId) {
+            const snap = await withTimeout(rtdbAdmin.ref(`pendingApplications/${candidateAppId}`).once('value'), 5000, 'Read webhook pending app').catch(() => null);
+            if (snap?.exists())
+                pendingDraft = snap.val();
+        }
+        if (!pendingDraft) {
+            const snap = await withTimeout(rtdbAdmin.ref('pendingApplications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'), 5000, 'Query webhook pending app').catch(() => null);
+            if (snap?.exists()) {
+                const first = Object.values(snap.val() || {})[0];
+                if (first)
+                    pendingDraft = first;
+            }
+        }
+    }
+    if (pendingDraft) {
+        const expectedPaise = Number(pendingDraft.amountPaise) || Math.round((Number(pendingDraft.charge) || 0) * 100);
+        if (typeof amountPaise === 'number' && expectedPaise > 0 && amountPaise !== expectedPaise) {
+            console.warn(`[operatorService] Webhook amount mismatch on pending app ${pendingDraft.id}: got ${amountPaise}, expected ${expectedPaise}`);
             return false;
-        if (typeof amountPaise === 'number' && match.amountPaise && amountPaise !== Number(match.amountPaise))
-            return false;
+        }
         await finalizePendingApplicationRecord({
-            appId: match.id,
-            pendingDraft: match,
+            appId: pendingDraft.id,
+            pendingDraft,
             razorpayOrderId,
             razorpayPaymentId: razorpayPaymentId || razorpayOrderId,
         });
         return true;
     }
-    if (!ensureAdminInit() || !rtdbAdmin)
+    // 3b. Check existing applications (e.g., Pay After Work / pending post-work payment)
+    const existingApp = await findExistingApplicationForWebhook(candidateAppId, razorpayOrderId, razorpayPaymentId);
+    if (!existingApp || !existingApp.id)
         return false;
-    let pendingDraft = null;
-    if (candidateAppId) {
-        const snap = await withTimeout(rtdbAdmin.ref(`pendingApplications/${candidateAppId}`).once('value'), 5000, 'Read webhook pending app');
-        if (snap.exists())
-            pendingDraft = snap.val();
-    }
-    if (!pendingDraft) {
-        const snap = await withTimeout(rtdbAdmin.ref('pendingApplications').orderByChild('razorpayOrderId').equalTo(razorpayOrderId).limitToFirst(1).once('value'), 5000, 'Query webhook pending app').catch(() => null);
-        if (snap?.exists()) {
-            const first = Object.values(snap.val() || {})[0];
-            if (first)
-                pendingDraft = first;
-        }
-    }
-    if (!pendingDraft)
-        return false;
-    if (typeof amountPaise === 'number' && pendingDraft.amountPaise && amountPaise !== Number(pendingDraft.amountPaise)) {
+    if (existingApp.razorpayOrderId && String(existingApp.razorpayOrderId) !== razorpayOrderId) {
+        console.warn(`[operatorService] Webhook order mismatch on existing app ${existingApp.id}`);
         return false;
     }
-    await finalizePendingApplicationRecord({
-        appId: pendingDraft.id,
-        pendingDraft,
+    const expectedPaise = Number(existingApp.razorpayOrderAmountPaise) || Math.round((Number(existingApp.charge) || 0) * 100);
+    if (typeof amountPaise === 'number' && expectedPaise > 0 && amountPaise !== expectedPaise) {
+        console.warn(`[operatorService] Webhook amount mismatch on existing app ${existingApp.id}: got ${amountPaise}, expected ${expectedPaise}`);
+        return false;
+    }
+    await commitExistingApplicationPayment({
+        appId: existingApp.id,
         razorpayOrderId,
         razorpayPaymentId: razorpayPaymentId || razorpayOrderId,
+        source: 'webhook',
     });
     return true;
 }

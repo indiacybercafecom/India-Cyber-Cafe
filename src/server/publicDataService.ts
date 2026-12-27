@@ -318,6 +318,9 @@ export function getAllPublicUrls(baseUrl: string = 'https://b.indiacybercafe.com
   add('/legal/refund', 'Refund and Cancellation Policy', '0.5', 'monthly');
   add('/legal/disclaimer', 'Disclaimer and Non-Affiliation Notice', '0.5', 'monthly');
   add('/privacy-request', 'Submit Privacy & Grievance Redressal Request', '0.5', 'monthly');
+  add('/account/delete', 'Data & Account Deletion', '0.4', 'monthly');
+  add('/account/delete-data', 'Delete Personal Data', '0.3', 'monthly');
+  add('/account/delete-account', 'Delete Account Permanently', '0.3', 'monthly');
   add('/sitemap.html', 'HTML Sitemap & Directory - Complete Website Services', '0.7', 'weekly');
 
   // 2. Services

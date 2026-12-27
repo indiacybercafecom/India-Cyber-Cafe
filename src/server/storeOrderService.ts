@@ -1554,6 +1554,52 @@ function readLocalOrders(): Record<string, any> {
   return {};
 }
 
+/**
+ * Replaces the local backup copy of an order (if present) with an anonymized version.
+ * Used by the account deletion workflow so PII does not survive in the on-disk backup.
+ * Returns true when a local copy existed and was updated.
+ */
+export function replaceLocalOrderBackup(orderId: string, transform: (order: any) => any): boolean {
+  try {
+    const orders = readLocalOrders();
+    let changed = false;
+    for (const [key, value] of Object.entries(orders)) {
+      if (!value || typeof value !== 'object') continue;
+      if (key === orderId || (value as any).id === orderId) {
+        orders[key] = transform(value);
+        changed = true;
+      }
+    }
+    if (changed) {
+      if (isTestMode()) {
+        fs.mkdirSync(path.dirname(ORDERS_STORE_PATH), { recursive: true });
+        fs.writeFileSync(ORDERS_STORE_PATH, JSON.stringify(orders, null, 2), 'utf-8');
+      } else {
+        scheduleLocalOrdersFlush();
+      }
+    }
+    return changed;
+  } catch (err) {
+    console.warn('Local order backup anonymization notice:', err);
+    return false;
+  }
+}
+
+/** Lists local order backups that belong to a uid or (unlinked) email. */
+export function findLocalOrderBackups(uid: string, email: string): any[] {
+  try {
+    const orders = readLocalOrders();
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    return Object.values(orders).filter((o: any) => {
+      if (!o || typeof o !== 'object') return false;
+      if (o.uid === uid || o.userId === uid) return true;
+      return Boolean(cleanEmail) && !o.uid && !o.userId && String(o.email || '').toLowerCase().trim() === cleanEmail;
+    });
+  } catch {
+    return [];
+  }
+}
+
 function saveLocalOrder(order: any) {
   try {
     const orders = readLocalOrders();

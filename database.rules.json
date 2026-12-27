@@ -130,7 +130,7 @@
     },
 
     "productReviews": {
-      ".indexOn": ["productId", "rating"],
+      ".indexOn": ["productId", "rating", "uid"],
       ".read": true,
 
       "$reviewId": {
@@ -161,9 +161,23 @@
     },
 
     "privacy_requests": {
-      ".indexOn": ["ticketId", "email", "status", "category"],
+      ".indexOn": ["ticketId", "email", "status", "category", "uid", "deletionStatus"],
       ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
+    },
+
+    "accountDeletionRequests": {
+      ".indexOn": ["deletionStatus", "updatedAt"],
+      ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && $uid === auth.uid",
+        ".write": false
+      }
+    },
+
+    "applicationFormAttachments": {
+      ".indexOn": ["uploadedByUid"]
     },
 
     "pendingApplications": {
@@ -176,12 +190,13 @@
     },
 
     "callbackRequests": {
-      ".indexOn": ["createdAt", "mobileNumber"],
+      ".indexOn": ["createdAt", "mobileNumber", "uid"],
       ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       ".write": false
     },
 
     "phoneIndex": {
+      ".indexOn": ["uid"],
       ".read": false,
       ".write": false
     },

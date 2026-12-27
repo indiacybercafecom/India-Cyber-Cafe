@@ -17,6 +17,7 @@ export interface UserProfile {
   createdAt: number;
   updatedAt?: number;
   registrationNotified?: any;
+  personalDataDeletedAt?: number;
 }
 
 export interface ServiceField {
@@ -288,6 +289,8 @@ export type PrivacyRequestCategory =
   | 'data_deletion'
   | 'consent_withdrawal'
   | 'consumer_grievance'
+  | 'personal_data_deletion'
+  | 'account_deletion'
   | 'other';
 
 export type PrivacyRequestStatus =
@@ -310,4 +313,30 @@ export interface PrivacyRequest {
   updatedAt: string;
   adminNotes?: string;
   resolvedAt?: string;
+  // Self-service Data & Account Deletion fields (source === 'account_deletion_portal')
+  source?: 'account_deletion_portal' | string;
+  uid?: string;
+  deletionType?: AccountDeletionType;
+  deletionStatus?: AccountDeletionStatus;
+  progress?: number;
+  steps?: Record<string, { label: string; status: AccountDeletionStepStatus; detail?: string; error?: string; order?: number; updatedAt?: string }>;
+  attempts?: number;
+  lastError?: string;
+  completedAt?: string;
+}
+
+export type AccountDeletionType = 'personal_data' | 'account';
+export type AccountDeletionStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type AccountDeletionStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+
+export interface AccountDeletionRequestView {
+  ticketId: string;
+  deletionType: AccountDeletionType;
+  deletionStatus: AccountDeletionStatus;
+  progress: number;
+  steps: Array<{ key: string; label: string; status: AccountDeletionStepStatus; detail: string; order: number }>;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string;
 }

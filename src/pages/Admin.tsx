@@ -17,6 +17,8 @@ import { generateSlug } from '../utils/slugGenerator';
 import { secureUrl } from '../utils/secureUrl';
 import { deleteOwnedImage } from '../services/uploadService';
 import { fetchAdminPrivacyRequests, updatePrivacyRequestStatus, PRIVACY_REQUEST_CATEGORIES } from '../services/privacyRequestService';
+import { adminProcessDeletionRequest } from '../services/accountDeletionService';
+import { auth as firebaseAuth } from '../firebase';
 import { UserAvatar } from '../components/UserAvatar';
 import { VisitorAnalyticsDashboard } from '../components/VisitorAnalyticsDashboard';
 import {
@@ -175,6 +177,27 @@ export function Admin({
   const [adminNoteText, setAdminNoteText] = useState('');
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [updatingPrivacy, setUpdatingPrivacy] = useState(false);
+  const [processingDeletionId, setProcessingDeletionId] = useState<string | null>(null);
+
+  const handleProcessDeletion = async (req: PrivacyRequest, force = false) => {
+    if (processingDeletionId) return;
+    const idToken = await firebaseAuth.currentUser?.getIdToken();
+    if (!idToken) {
+      showToast('Please sign in again.', 'error');
+      return;
+    }
+    setProcessingDeletionId(req.id);
+    try {
+      const res = await adminProcessDeletionRequest(idToken, req.id, force);
+      if (res.request) {
+        setPrivacyRequests(prev => prev.map(item => (item.id === req.id ? { ...item, ...res.request } : item)));
+        setSelectedPrivacyReq(prev => (prev && prev.id === req.id ? { ...prev, ...res.request } : prev));
+      }
+      showToast(res.success ? 'Deletion processed successfully.' : res.error || 'Processing failed.', res.success ? 'success' : 'error');
+    } finally {
+      setProcessingDeletionId(null);
+    }
+  };
 
   const sectionOptions = [
     { id: 'apps', label: 'Applications', icon: 'clipboard-list' },
@@ -1872,6 +1895,24 @@ export function Admin({
                           >
                             {item.status.replace('_', ' ')}
                           </span>
+                          {item.source === 'account_deletion_portal' && item.deletionStatus && (
+                            <div className="mt-1.5 space-y-1 min-w-[120px]">
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold capitalize ${
+                                item.deletionStatus === 'completed' ? 'bg-status-success-bg text-status-success'
+                                  : item.deletionStatus === 'failed' ? 'bg-status-danger-bg text-status-danger'
+                                  : item.deletionStatus === 'processing' ? 'bg-status-info-bg text-status-info'
+                                  : 'bg-status-warning-bg text-status-warning'
+                              }`}>
+                                Deletion: {item.deletionStatus} · {Number(item.progress) || 0}%
+                              </span>
+                              <div className="h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                                <div className={`h-full ${item.deletionStatus === 'failed' ? 'bg-status-danger' : 'bg-primary'}`} style={{ width: `${Math.max(3, Number(item.progress) || 0)}%` }} />
+                              </div>
+                              {item.deletionStatus === 'failed' && item.lastError && (
+                                <p className="text-[11px] text-status-danger max-w-[220px] truncate" title={item.lastError}>{item.lastError}</p>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="p-4 sm:p-5 text-right">
                           <button
@@ -1951,6 +1992,55 @@ export function Admin({
                   {selectedPrivacyReq.description}
                 </div>
               </div>
+
+              {selectedPrivacyReq.source === 'account_deletion_portal' && (
+                <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700 text-xs">
+                      {selectedPrivacyReq.deletionType === 'account' ? 'Delete Account Permanently' : 'Delete Personal Data'} · {selectedPrivacyReq.deletionStatus} · {Number(selectedPrivacyReq.progress) || 0}% · attempts {selectedPrivacyReq.attempts || 0}
+                    </span>
+                    {selectedPrivacyReq.deletionStatus !== 'completed' && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={processingDeletionId === selectedPrivacyReq.id}
+                          onClick={() => handleProcessDeletion(selectedPrivacyReq)}
+                          className="px-3 py-1.5 rounded-lg bg-navy text-white hover:bg-navy-light text-xs font-semibold transition disabled:opacity-50"
+                        >
+                          {processingDeletionId === selectedPrivacyReq.id ? 'Processing…' : selectedPrivacyReq.deletionStatus === 'failed' ? 'Retry deletion' : 'Process now'}
+                        </button>
+                        {selectedPrivacyReq.deletionStatus === 'processing' && (
+                          <button
+                            type="button"
+                            disabled={processingDeletionId === selectedPrivacyReq.id}
+                            onClick={() => { if (window.confirm('Force takeover of a request that looks stuck?')) handleProcessDeletion(selectedPrivacyReq, true); }}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold disabled:opacity-50"
+                          >
+                            Force
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <ol className="space-y-1.5">
+                    {Object.entries(selectedPrivacyReq.steps || {})
+                      .sort(([, a], [, b]) => (Number(a.order) || 0) - (Number(b.order) || 0))
+                      .map(([key, step]) => (
+                        <li key={key} className="text-xs">
+                          <span className={`font-semibold ${step.status === 'done' ? 'text-status-success' : step.status === 'failed' ? 'text-status-danger' : step.status === 'running' ? 'text-status-info' : 'text-slate-500'}`}>
+                            [{step.status}]
+                          </span>{' '}
+                          <span className="text-slate-700">{step.label}</span>
+                          {step.detail && <span className="block text-slate-500 pl-4">{step.detail}</span>}
+                          {step.error && <span className="block text-status-danger pl-4">{step.error}</span>}
+                        </li>
+                      ))}
+                  </ol>
+                  {selectedPrivacyReq.lastError && selectedPrivacyReq.deletionStatus === 'failed' && (
+                    <p className="text-xs text-status-danger">Error: {selectedPrivacyReq.lastError}</p>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <label className="font-bold text-slate-700 block text-xs">

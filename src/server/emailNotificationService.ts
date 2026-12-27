@@ -1450,6 +1450,50 @@ export const serverEmailTemplates = {
      <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`
   ),
 
+  customerAccountDeletionReceived: (p: { name: string; ticketId: string; deletionType: 'personal_data' | 'account' }) => wrapEmailHtml(
+    p.deletionType === 'account' ? 'Account Deletion Request Received' : 'Personal Data Deletion Request Received',
+    `<p>Hello <strong>${escapeHtml(p.name || 'User')}</strong>,</p>
+     <p>We have received your verified request to ${p.deletionType === 'account' ? '<strong>permanently delete your India Cyber Cafe account</strong>' : '<strong>delete your personal data</strong> (your login account will stay active)'}.</p>
+     <div style="background-color:#f8fafc;padding:14px;border-left:4px solid #FF9933;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Request Type:</strong> ${p.deletionType === 'account' ? 'Delete Account Permanently' : 'Delete Personal Data'}</p>
+     </div>
+     <p>Deletion is processed automatically and usually finishes within a few minutes. Invoices, tax records and payment metadata are kept in anonymized form for the period required by law (GST Act and RBI guidelines).</p>
+     <p>If you did not make this request, reply to this email or contact <a href="mailto:icc@indiacybercafe.com">icc@indiacybercafe.com</a> immediately.</p>
+     <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`
+  ),
+
+  customerAccountDeletionCompleted: (p: { name: string; ticketId: string; deletionType: 'personal_data' | 'account' }) => wrapEmailHtml(
+    p.deletionType === 'account' ? 'Your Account Has Been Deleted' : 'Your Personal Data Has Been Deleted',
+    `<p>Hello <strong>${escapeHtml(p.name || 'User')}</strong>,</p>
+     <p>${p.deletionType === 'account'
+       ? 'Your India Cyber Cafe account and the personal data linked to it have been permanently deleted. You can no longer sign in with this account.'
+       : 'The personal data linked to your India Cyber Cafe account has been deleted. Your login account is still active and you can keep using it.'}</p>
+     <div style="background-color:#f8fafc;padding:14px;border-left:4px solid #15803D;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Status:</strong> Completed</p>
+     </div>
+     <p>As required by law, anonymized order, invoice and payment records are retained (up to 7 years for tax and payment records). They no longer contain your name, email, phone number or address.</p>
+     <p>This is the last email we will send about this request.</p>
+     <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`
+  ),
+
+  adminAccountDeletionAlert: (p: { ticketId: string; deletionType: 'personal_data' | 'account'; phase: 'received' | 'completed' | 'failed'; email: string; error?: string; timestamp: string }) => wrapEmailHtml(
+    `Admin Alert: ${p.deletionType === 'account' ? 'Account' : 'Personal Data'} Deletion ${p.phase === 'received' ? 'Requested' : p.phase === 'completed' ? 'Completed' : 'Failed'}`,
+    `<p>Hello <strong>Admin Team</strong>,</p>
+     <p>A self-service deletion request has been ${p.phase === 'received' ? 'submitted and verified' : p.phase === 'completed' ? 'completed' : '<strong>stopped with an error</strong> and needs a retry'}.</p>
+     <div style="background-color:#eff6ff;padding:14px;border-left:4px solid #1d4ed8;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Type:</strong> ${p.deletionType === 'account' ? 'Delete Account Permanently' : 'Delete Personal Data'}</p>
+       <p style="margin:4px 0;"><strong>Requester Email:</strong> ${escapeHtml(p.email)}</p>
+       ${p.error ? `<p style="margin:4px 0;"><strong>Error:</strong> ${escapeHtml(p.error)}</p>` : ''}
+       <p style="margin:4px 0;"><strong>Timestamp:</strong> ${escapeHtml(p.timestamp)}</p>
+     </div>
+     ${renderButton('Open Privacy Requests', '/admin/privacy-requests', '#1e293b')}
+     <p>Best Regards,<br/><strong>India Cyber Cafe Notification System</strong></p>`,
+    'Admin Grievance Alert'
+  ),
+
   adminPrivacyRequestReceived: (p: {
     ticketId: string;
     category: string;
@@ -2424,6 +2468,62 @@ export async function notifyReviewSubmitted(params: {
   return dispatchNotificationBatch(queue);
 }
 
+export async function notifyAccountDeletionUpdate(params: {
+  ticketId: string;
+  deletionType: 'personal_data' | 'account';
+  phase: 'received' | 'completed' | 'failed';
+  name: string;
+  email: string;
+  error?: string;
+  timestamp?: string;
+}): Promise<NotificationDispatchReport> {
+  const timestamp = params.timestamp || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const email = normalizeEmailAddress(params.email);
+  const deletionType = params.deletionType === 'account' ? 'account' : 'personal_data';
+  const baseKey = `account_deletion:${params.ticketId}:${params.phase}`;
+  const queue: NotificationDispatchItem[] = [];
+
+  if (params.phase === 'received' || params.phase === 'completed') {
+    queue.push({
+      templateId: params.phase === 'received' ? 'customerAccountDeletionReceived' : 'customerAccountDeletionCompleted',
+      recipient: email,
+      recipientRole: 'customer',
+      subject: params.phase === 'received'
+        ? `[${params.ticketId}] We received your ${deletionType === 'account' ? 'account deletion' : 'data deletion'} request`
+        : `[${params.ticketId}] Your ${deletionType === 'account' ? 'account has been deleted' : 'personal data has been deleted'}`,
+      html: params.phase === 'received'
+        ? serverEmailTemplates.customerAccountDeletionReceived({ name: params.name, ticketId: params.ticketId, deletionType })
+        : serverEmailTemplates.customerAccountDeletionCompleted({ name: params.name, ticketId: params.ticketId, deletionType }),
+      fromName: 'India Cyber Cafe Grievance Cell',
+      idempotencyKey: baseKey,
+      required: true,
+      context: { ticketId: params.ticketId },
+    });
+  }
+
+  for (const adminEmail of getAdminEmails()) {
+    queue.push({
+      templateId: 'adminAccountDeletionAlert',
+      recipient: adminEmail,
+      recipientRole: 'admin' as const,
+      subject: `[Admin Alert] ${deletionType === 'account' ? 'Account' : 'Personal data'} deletion ${params.phase} [${params.ticketId}]`,
+      html: serverEmailTemplates.adminAccountDeletionAlert({
+        ticketId: params.ticketId,
+        deletionType,
+        phase: params.phase,
+        email,
+        error: params.error,
+        timestamp,
+      }),
+      fromName: 'India Cyber Cafe Portal',
+      idempotencyKey: `${baseKey}:admin:${adminEmail}`,
+      context: { ticketId: params.ticketId },
+    });
+  }
+
+  return dispatchNotificationBatch(queue);
+}
+
 export async function notifyPrivacyRequestSubmitted(params: {
   ticketId: string;
   category: string;
@@ -2494,6 +2594,7 @@ export type OutboxJobKind =
   | 'order_refund'
   | 'pay_link_payment'
   | 'privacy_request'
+  | 'account_deletion'
   | 'user_registration'
   | 'profile_updated'
   | 'review_submitted'
@@ -2883,6 +2984,16 @@ async function executeOutboxDispatch(job: OutboxJobRecord): Promise<Notification
         phone: p.phone,
         referenceId: p.referenceId,
         description: p.description,
+        timestamp: p.timestamp,
+      });
+    case 'account_deletion':
+      return notifyAccountDeletionUpdate({
+        ticketId: p.ticketId || job.ticketId || '',
+        deletionType: p.deletionType,
+        phase: p.phase,
+        name: p.name,
+        email: p.email,
+        error: p.error,
         timestamp: p.timestamp,
       });
     case 'user_registration':

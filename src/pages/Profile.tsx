@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { UserProfile, OrderAddress } from '../types';
 import { auth } from '../firebase';
 import { updatePassword } from 'firebase/auth';
@@ -381,6 +382,19 @@ export function Profile({ user }: ProfileProps) {
             {loading ? 'Saving...' : 'Save Changes'}
           </button>
         </form>
+
+        <section className="mt-6 sm:mt-8 p-4 sm:p-6 rounded-2xl border border-red-200 bg-white space-y-2">
+          <h3 className="font-bold text-navy flex items-center gap-2 text-sm sm:text-base">
+            <IconRenderer name="trash" className="w-4 h-4 text-status-danger" />
+            Data & Account Deletion
+          </h3>
+          <p className="text-xs sm:text-sm text-ink-muted">
+            Delete your personal data and uploaded documents, or delete your account permanently. You will confirm your identity first.
+          </p>
+          <Link to="/account/delete" className="inline-block mt-1 px-4 py-2.5 rounded-xl border border-red-200 text-status-danger font-semibold text-xs sm:text-sm hover:bg-red-50 transition">
+            Manage data deletion
+          </Link>
+        </section>
       </div>
     </>
   );

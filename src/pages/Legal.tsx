@@ -81,6 +81,12 @@ export function Legal() {
                   >
                     Track Request
                   </Link>
+                  <Link
+                    to="/account/delete"
+                    className="bg-white hover:bg-red-50 text-status-danger border border-red-200 font-semibold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap transition-colors"
+                  >
+                    Delete Data / Account
+                  </Link>
                 </div>
               </div>
 

@@ -11,8 +11,17 @@ const APP_ROOT = fs.existsSync(path.join(process.cwd(), 'package.json'))
 const NOTIFICATION_LEDGER_PATH = path.join(APP_ROOT, 'data/notification_events.json');
 const NOTIFICATION_OUTBOX_PATH = path.join(APP_ROOT, 'data/notification_outbox.json');
 const DEFAULT_ADMIN_EMAILS = ['icc@indiacybercafe.com', 'indiacybercafe.com@gmail.com'];
-const BRAND_LOGO_URL = 'https://indiacybercafe.com/wp-content/uploads/2025/12/india-cyber-cafe-main-logo-headeer.png';
 const SITE_URL = 'https://b.indiacybercafe.com';
+const EMAIL_ASSET_BASE_URL = (process.env.EMAIL_ASSET_BASE_URL || SITE_URL).replace(/\/+$/, '');
+const BRAND_LOGO_GIF_URL = `${EMAIL_ASSET_BASE_URL}/assets/email/icc-logo-animation.gif`;
+const BRAND_LOGO_STATIC_URL = `${EMAIL_ASSET_BASE_URL}/assets/email/icc-logo-static.png`;
+export const EMAIL_BRAND_ASSETS = {
+    siteUrl: SITE_URL,
+    logoGifUrl: BRAND_LOGO_GIF_URL,
+    logoStaticUrl: BRAND_LOGO_STATIC_URL,
+    logoWidth: 340,
+    logoHeight: 133,
+};
 const isTestMode = () => process.env.STORE_ORDER_TEST_MODE === '1' || process.env.OPERATOR_TEST_MODE === '1';
 let testingTransport = null;
 const memoryLedger = new Map();
@@ -62,7 +71,12 @@ export function safePortalUrl(pathOrUrl, fallback = SITE_URL) {
     }
     try {
         const parsed = new URL(pathOrUrl);
-        if (parsed.protocol === 'https:' && (parsed.hostname === 'b.indiacybercafe.com' || parsed.hostname === 'indiacybercafe.com')) {
+        const allowedHosts = new Set(['b.indiacybercafe.com', 'indiacybercafe.com']);
+        try {
+            allowedHosts.add(new URL(SITE_URL).hostname);
+        }
+        catch { }
+        if (parsed.protocol === 'https:' && allowedHosts.has(parsed.hostname)) {
             return parsed.toString();
         }
     }
@@ -478,33 +492,75 @@ export async function retryNotificationEvent(eventId) {
 // =============================================================================
 // GMAIL-MOBILE-SAFE RESPONSIVE HTML LAYOUT & ROLE-SEPARATED TEMPLATES
 // =============================================================================
-function wrapEmailHtml(title, contentHtml, badgeLabel = 'Digital Seva Simplified') {
+export function wrapEmailHtml(title, contentHtml, badgeLabel = 'Customer Notification') {
+    const safeTitle = escapeHtml(title);
+    const safeBadge = escapeHtml(badgeLabel);
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${escapeHtml(title)}</title>
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="x-apple-disable-message-reformatting" />
+<title>${safeTitle}</title>
+<!--[if mso]>
+<xml>
+  <o:OfficeDocumentSettings>
+    <o:AllowPNG/>
+    <o:PixelsPerInch>96</o:PixelsPerInch>
+  </o:OfficeDocumentSettings>
+</xml>
+<![endif]-->
 </head>
-<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f6f9;padding:16px 8px;">
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1e293b;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background-color:#f4f6f9;margin:0;padding:16px 8px;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+      <td align="center" style="padding:0;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;width:100%;margin:0 auto;background-color:#ffffff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;border-collapse:separate;">
           <tr>
-            <td style="background-color:#FF9933;padding:24px 20px;text-align:center;">
-              <img src="${BRAND_LOGO_URL}" alt="India Cyber Cafe" width="160" style="max-width:160px;width:100%;height:auto;display:inline-block;margin-bottom:8px;" />
-              <div style="font-size:20px;font-weight:700;color:#ffffff;margin:4px 0 0 0;">India Cyber Cafe</div>
-              <div style="font-size:12px;color:#fff7ed;margin:4px 0 0 0;">${escapeHtml(badgeLabel)}</div>
+            <td align="center" bgcolor="#FFFDF9" style="background-color:#FFFDF9;padding:24px 20px 18px 20px;text-align:center;border-bottom:1px solid #E2E8F0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td align="center" style="padding:0 0 12px 0;text-align:center;">
+                    <!--[if mso]>
+                    <v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${EMAIL_BRAND_ASSETS.logoWidth}px;height:${EMAIL_BRAND_ASSETS.logoHeight}px;">
+                      <v:fill type="frame" src="${BRAND_LOGO_STATIC_URL}" color="#FFFDF9" />
+                      <v:textbox style="mso-fit-shape-to-text:false" inset="0,0,0,0"></v:textbox>
+                    </v:rect>
+                    <![endif]-->
+                    <!--[if !mso]><!-->
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center" style="width:100%;max-width:${EMAIL_BRAND_ASSETS.logoWidth}px;margin:0 auto;border-collapse:collapse;">
+                      <tr>
+                        <td role="img" aria-label="India Cyber Cafe" align="center" valign="middle" width="${EMAIL_BRAND_ASSETS.logoWidth}" height="${EMAIL_BRAND_ASSETS.logoHeight}" bgcolor="#FFFDF9" background="${BRAND_LOGO_GIF_URL}" style="width:${EMAIL_BRAND_ASSETS.logoWidth}px;max-width:100%;height:${EMAIL_BRAND_ASSETS.logoHeight}px;background-color:#FFFDF9;background-image:url(${BRAND_LOGO_GIF_URL});background-repeat:no-repeat;background-position:center center;background-size:contain;font-size:0;line-height:0;user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;-webkit-touch-callout:none;pointer-events:none;">
+                          <div style="width:100%;height:${EMAIL_BRAND_ASSETS.logoHeight}px;min-height:${EMAIL_BRAND_ASSETS.logoHeight}px;line-height:${EMAIL_BRAND_ASSETS.logoHeight}px;font-size:0;overflow:hidden;user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;-webkit-touch-callout:none;pointer-events:none;"></div>
+                        </td>
+                      </tr>
+                    </table>
+                    <!--<![endif]-->
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding:0;text-align:center;">
+                    <div style="font-size:15px;line-height:1.3;font-weight:700;color:#0f172a;letter-spacing:0.2px;margin:0 0 6px 0;">India Cyber Cafe</div>
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;border-collapse:separate;">
+                      <tr>
+                        <td align="center" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:999px;padding:4px 12px;font-size:11px;line-height:1.2;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:#475569;">
+                          ${safeBadge}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="background-color:#fffaf5;padding:16px 20px;border-bottom:2px solid #FF9933;">
-              <h2 style="margin:0;font-size:18px;font-weight:700;color:#c2410c;">${escapeHtml(title)}</h2>
+            <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:18px 24px 14px 24px;border-bottom:1px solid #E2E8F0;text-align:left;">
+              <h2 style="margin:0;font-size:18px;line-height:1.35;font-weight:700;color:#0f172a;">${safeTitle}</h2>
             </td>
           </tr>
           <tr>
-            <td style="padding:22px 20px;font-size:14px;line-height:1.65;color:#334155;word-break:break-word;">
+            <td style="padding:22px 24px;font-size:14px;line-height:1.65;color:#334155;word-break:break-word;">
               ${contentHtml}
             </td>
           </tr>
@@ -553,18 +609,18 @@ function renderItemsTable(items) {
         const lineTotal = qty * unitPrice;
         return `<tr>
       <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;">${escapeHtml(name)}</td>
-      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${qty}</td>
-      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">&#8377;${unitPrice.toFixed(2)}</td>
-      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">&#8377;${lineTotal.toFixed(2)}</td>
+      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;word-break:normal;">${qty}</td>
+      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;word-break:normal;">&#8377;${unitPrice.toFixed(2)}</td>
+      <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;word-break:normal;">&#8377;${lineTotal.toFixed(2)}</td>
     </tr>`;
     }).join('');
     return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;">
     <thead>
       <tr style="background-color:#f1f5f9;border-bottom:2px solid #FF9933;">
         <th style="padding:8px;text-align:left;">Product</th>
-        <th style="padding:8px;text-align:center;">Qty</th>
-        <th style="padding:8px;text-align:right;">Price</th>
-        <th style="padding:8px;text-align:right;">Total</th>
+        <th style="padding:8px;text-align:center;white-space:nowrap;word-break:normal;">Qty</th>
+        <th style="padding:8px;text-align:right;white-space:nowrap;word-break:normal;">Price</th>
+        <th style="padding:8px;text-align:right;white-space:nowrap;word-break:normal;">Total</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -771,14 +827,16 @@ export const serverEmailTemplates = {
        <p style="margin:4px 0;"><strong>Total Amount:</strong> &#8377;${Number(p.totalAmount || 0).toFixed(2)}</p>
      </div>
     ${renderItemsTable(p.items)}
-    ${(p.digitalDownloads || []).map((product) => `<div style="margin:20px 0;padding:14px;border:1px solid #e2e8f0;border-radius:6px;"><h3 style="margin:0 0 10px;color:#1e293b;font-size:16px;">${escapeHtml(product.productName)}</h3>${(product.resources || []).map((resource) => `<p style="margin:8px 0 4px;"><strong>${escapeHtml(resource.fileName)}</strong></p>${renderButton(resource.label || 'Download Now', resource.downloadUrl)}${resource.expiresAt ? `<p style="margin:0;color:#64748b;font-size:12px;">Available until ${escapeHtml(new Date(resource.expiresAt).toLocaleString('en-IN'))}</p>` : ''}`).join('')}</div>`).join('')}
-     ${p.address ? `<p><strong>Delivery Address:</strong> ${escapeHtml(p.address.addressLine1 || '')}, ${escapeHtml(p.address.city || '')}, ${escapeHtml(p.address.state || '')} - ${escapeHtml(p.address.pincode || '')}</p>` : ''}
+    ${(p.digitalDownloads || []).map((product) => `<div style="margin:20px 0;padding:16px;background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;"><h3 style="margin:0 0 8px;color:#14532d;font-size:16px;">Your Digital Download: ${escapeHtml(product.productName)}</h3><p style="margin:0 0 10px;color:#166534;font-size:13px;">Sign in with your buyer account to securely download your file.</p>${(product.resources || []).map((resource) => { const safeUrl = safePortalUrl(resource.downloadPageUrl || resource.downloadUrl); return `<p style="margin:8px 0 4px;"><strong>${escapeHtml(resource.fileName)}</strong></p>${renderButton(resource.label || 'Download Now', safeUrl, '#15803d')}<p style="margin:4px 0 8px;font-size:12px;word-break:break-all;color:#475569;">Download link: <a href="${escapeHtml(safeUrl)}" style="color:#1d4ed8;">${escapeHtml(safeUrl)}</a></p>${resource.expiresAt ? `<p style="margin:0;color:#64748b;font-size:12px;">Available until ${escapeHtml(new Date(resource.expiresAt).toLocaleString('en-IN'))}</p>` : ''}`; }).join('')}</div>`).join('')}
+     ${p.address && (p.address.addressLine1 || p.address.city || p.address.state || p.address.pincode)
+        ? `<p><strong>Delivery Address:</strong> ${escapeHtml(p.address.addressLine1 || '')}, ${escapeHtml(p.address.city || '')}, ${escapeHtml(p.address.state || '')} - ${escapeHtml(p.address.pincode || '')}</p>`
+        : `<p><strong>Delivery Mode:</strong> Instant Digital Delivery (No physical shipping required)</p>`}
      ${renderButton('Track Your Order', p.isGuest ? `/track-order?orderId=${encodeURIComponent(p.orderId)}` : '/track')}
      <p>Best Regards,<br/><strong>India Cyber Cafe Store Team</strong></p>`),
     customerDigitalDelivery: (p) => wrapEmailHtml('Your Digital Downloads Are Ready', `<p>Hello <strong>${escapeHtml(p.customerName || 'Customer')}</strong>,</p>
-      <p>Your payment has been confirmed and your digital purchase is ready to download.</p>
+      <p>Your payment has been confirmed and your digital purchase is ready. Sign in with the account used to place this order to download your file securely.</p>
       <p><strong>Order ID:</strong> <code>${escapeHtml(p.orderId)}</code><br/><strong>Payment:</strong> COMPLETED<br/><strong>Total paid:</strong> &#8377;${Number(p.totalAmount || 0).toFixed(2)}</p>
-      ${(p.downloads || []).map((product) => `<div style="margin:20px 0;padding:14px;border:1px solid #e2e8f0;border-radius:6px;"><h3 style="margin:0 0 10px;color:#1e293b;font-size:16px;">${escapeHtml(product.productName)}</h3>${(product.resources || []).map((resource) => `<p style="margin:8px 0 4px;"><strong>${escapeHtml(resource.fileName)}</strong></p>${renderButton(resource.label || 'Download Now', resource.downloadUrl)}${resource.expiresAt ? `<p style="margin:0;color:#64748b;font-size:12px;">Available until ${escapeHtml(new Date(resource.expiresAt).toLocaleString('en-IN'))}</p>` : ''}`).join('')}</div>`).join('')}
+      ${(p.downloads || []).map((product) => `<div style="margin:20px 0;padding:16px;background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;"><h3 style="margin:0 0 10px;color:#14532d;font-size:16px;">${escapeHtml(product.productName)}</h3>${(product.resources || []).map((resource) => { const safeUrl = safePortalUrl(resource.downloadPageUrl || resource.downloadUrl); return `<p style="margin:8px 0 4px;"><strong>${escapeHtml(resource.fileName)}</strong></p>${renderButton(resource.label || 'Download Now', safeUrl, '#15803d')}<p style="margin:4px 0 8px;font-size:12px;word-break:break-all;color:#475569;">Download link: <a href="${escapeHtml(safeUrl)}" style="color:#1d4ed8;">${escapeHtml(safeUrl)}</a></p>${resource.expiresAt ? `<p style="margin:0;color:#64748b;font-size:12px;">Available until ${escapeHtml(new Date(resource.expiresAt).toLocaleString('en-IN'))}</p>` : ''}`; }).join('')}</div>`).join('')}
       <p>Questions? Contact <a href="mailto:support@indiacybercafe.com">support@indiacybercafe.com</a> or call +91 9203251821.</p>
       <p>Best Regards,<br/><strong>India Cyber Cafe Store Team</strong></p>`),
     adminOrderCreated: (p) => wrapEmailHtml('Admin Alert: New Store Order Received', `<p>Hello <strong>Admin Team</strong>,</p>
@@ -794,7 +852,9 @@ export const serverEmailTemplates = {
        <p style="margin:4px 0;"><strong>Timestamp:</strong> ${escapeHtml(p.timestamp)}</p>
      </div>
      ${renderItemsTable(p.items)}
-     ${p.address ? `<p><strong>Shipping Address:</strong> ${escapeHtml(p.address.addressLine1 || '')}, ${escapeHtml(p.address.city || '')}, ${escapeHtml(p.address.state || '')} - ${escapeHtml(p.address.pincode || '')}</p>` : ''}
+     ${p.address && (p.address.addressLine1 || p.address.city || p.address.state || p.address.pincode)
+        ? `<p><strong>Shipping Address:</strong> ${escapeHtml(p.address.addressLine1 || '')}, ${escapeHtml(p.address.city || '')}, ${escapeHtml(p.address.state || '')} - ${escapeHtml(p.address.pincode || '')}</p>`
+        : `<p><strong>Delivery Mode:</strong> Instant Digital Delivery (Virtual Product)</p>`}
      ${renderButton('Manage Order in Admin Panel', '/admin', '#1e293b')}
      <p>Best Regards,<br/><strong>India Cyber Cafe Notification System</strong></p>`, 'Admin Order Alert'),
     customerOrderStatusUpdated: (p) => wrapEmailHtml('Store Order Status Updated', `<p>Hello <strong>${escapeHtml(p.customerName || 'Customer')}</strong>,</p>
@@ -927,6 +987,37 @@ export const serverEmailTemplates = {
      <p>Our Grievance Redressal Officer will review your request and respond within 48 hours, with resolution within 15 to 30 days as applicable.</p>
      ${renderButton('Track Your Request', '/privacy-request/track')}
      <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`),
+    customerAccountDeletionReceived: (p) => wrapEmailHtml(p.deletionType === 'account' ? 'Account Deletion Request Received' : 'Personal Data Deletion Request Received', `<p>Hello <strong>${escapeHtml(p.name || 'User')}</strong>,</p>
+     <p>We have received your verified request to ${p.deletionType === 'account' ? '<strong>permanently delete your India Cyber Cafe account</strong>' : '<strong>delete your personal data</strong> (your login account will stay active)'}.</p>
+     <div style="background-color:#f8fafc;padding:14px;border-left:4px solid #FF9933;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Request Type:</strong> ${p.deletionType === 'account' ? 'Delete Account Permanently' : 'Delete Personal Data'}</p>
+     </div>
+     <p>Deletion is processed automatically and usually finishes within a few minutes. Invoices, tax records and payment metadata are kept in anonymized form for the period required by law (GST Act and RBI guidelines).</p>
+     <p>If you did not make this request, reply to this email or contact <a href="mailto:icc@indiacybercafe.com">icc@indiacybercafe.com</a> immediately.</p>
+     <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`),
+    customerAccountDeletionCompleted: (p) => wrapEmailHtml(p.deletionType === 'account' ? 'Your Account Has Been Deleted' : 'Your Personal Data Has Been Deleted', `<p>Hello <strong>${escapeHtml(p.name || 'User')}</strong>,</p>
+     <p>${p.deletionType === 'account'
+        ? 'Your India Cyber Cafe account and the personal data linked to it have been permanently deleted. You can no longer sign in with this account.'
+        : 'The personal data linked to your India Cyber Cafe account has been deleted. Your login account is still active and you can keep using it.'}</p>
+     <div style="background-color:#f8fafc;padding:14px;border-left:4px solid #15803D;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Status:</strong> Completed</p>
+     </div>
+     <p>As required by law, anonymized order, invoice and payment records are retained (up to 7 years for tax and payment records). They no longer contain your name, email, phone number or address.</p>
+     <p>This is the last email we will send about this request.</p>
+     <p>Regards,<br/><strong>Grievance Officer, India Cyber Cafe</strong></p>`),
+    adminAccountDeletionAlert: (p) => wrapEmailHtml(`Admin Alert: ${p.deletionType === 'account' ? 'Account' : 'Personal Data'} Deletion ${p.phase === 'received' ? 'Requested' : p.phase === 'completed' ? 'Completed' : 'Failed'}`, `<p>Hello <strong>Admin Team</strong>,</p>
+     <p>A self-service deletion request has been ${p.phase === 'received' ? 'submitted and verified' : p.phase === 'completed' ? 'completed' : '<strong>stopped with an error</strong> and needs a retry'}.</p>
+     <div style="background-color:#eff6ff;padding:14px;border-left:4px solid #1d4ed8;border-radius:6px;margin:14px 0;">
+       <p style="margin:4px 0;"><strong>Ticket ID:</strong> <code>${escapeHtml(p.ticketId)}</code></p>
+       <p style="margin:4px 0;"><strong>Type:</strong> ${p.deletionType === 'account' ? 'Delete Account Permanently' : 'Delete Personal Data'}</p>
+       <p style="margin:4px 0;"><strong>Requester Email:</strong> ${escapeHtml(p.email)}</p>
+       ${p.error ? `<p style="margin:4px 0;"><strong>Error:</strong> ${escapeHtml(p.error)}</p>` : ''}
+       <p style="margin:4px 0;"><strong>Timestamp:</strong> ${escapeHtml(p.timestamp)}</p>
+     </div>
+     ${renderButton('Open Privacy Requests', '/admin/privacy-requests', '#1e293b')}
+     <p>Best Regards,<br/><strong>India Cyber Cafe Notification System</strong></p>`, 'Admin Grievance Alert'),
     adminPrivacyRequestReceived: (p) => wrapEmailHtml('Admin Alert: New Privacy / Grievance Request', `<p>Hello <strong>Admin Team</strong>,</p>
      <p>A new privacy or grievance request has been filed.</p>
      <div style="background-color:#eff6ff;padding:14px;border-left:4px solid #1d4ed8;border-radius:6px;margin:14px 0;">
@@ -1741,6 +1832,50 @@ export async function notifyReviewSubmitted(params) {
     ];
     return dispatchNotificationBatch(queue);
 }
+export async function notifyAccountDeletionUpdate(params) {
+    const timestamp = params.timestamp || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const email = normalizeEmailAddress(params.email);
+    const deletionType = params.deletionType === 'account' ? 'account' : 'personal_data';
+    const baseKey = `account_deletion:${params.ticketId}:${params.phase}`;
+    const queue = [];
+    if (params.phase === 'received' || params.phase === 'completed') {
+        queue.push({
+            templateId: params.phase === 'received' ? 'customerAccountDeletionReceived' : 'customerAccountDeletionCompleted',
+            recipient: email,
+            recipientRole: 'customer',
+            subject: params.phase === 'received'
+                ? `[${params.ticketId}] We received your ${deletionType === 'account' ? 'account deletion' : 'data deletion'} request`
+                : `[${params.ticketId}] Your ${deletionType === 'account' ? 'account has been deleted' : 'personal data has been deleted'}`,
+            html: params.phase === 'received'
+                ? serverEmailTemplates.customerAccountDeletionReceived({ name: params.name, ticketId: params.ticketId, deletionType })
+                : serverEmailTemplates.customerAccountDeletionCompleted({ name: params.name, ticketId: params.ticketId, deletionType }),
+            fromName: 'India Cyber Cafe Grievance Cell',
+            idempotencyKey: baseKey,
+            required: true,
+            context: { ticketId: params.ticketId },
+        });
+    }
+    for (const adminEmail of getAdminEmails()) {
+        queue.push({
+            templateId: 'adminAccountDeletionAlert',
+            recipient: adminEmail,
+            recipientRole: 'admin',
+            subject: `[Admin Alert] ${deletionType === 'account' ? 'Account' : 'Personal data'} deletion ${params.phase} [${params.ticketId}]`,
+            html: serverEmailTemplates.adminAccountDeletionAlert({
+                ticketId: params.ticketId,
+                deletionType,
+                phase: params.phase,
+                email,
+                error: params.error,
+                timestamp,
+            }),
+            fromName: 'India Cyber Cafe Portal',
+            idempotencyKey: `${baseKey}:admin:${adminEmail}`,
+            context: { ticketId: params.ticketId },
+        });
+    }
+    return dispatchNotificationBatch(queue);
+}
 export async function notifyPrivacyRequestSubmitted(params) {
     const timestamp = params.timestamp || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
     const email = normalizeEmailAddress(params.email);
@@ -2145,6 +2280,16 @@ async function executeOutboxDispatch(job) {
                 phone: p.phone,
                 referenceId: p.referenceId,
                 description: p.description,
+                timestamp: p.timestamp,
+            });
+        case 'account_deletion':
+            return notifyAccountDeletionUpdate({
+                ticketId: p.ticketId || job.ticketId || '',
+                deletionType: p.deletionType,
+                phase: p.phase,
+                name: p.name,
+                email: p.email,
+                error: p.error,
                 timestamp: p.timestamp,
             });
         case 'user_registration':

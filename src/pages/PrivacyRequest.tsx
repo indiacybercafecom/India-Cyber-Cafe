@@ -151,6 +151,17 @@ export function PrivacyRequestPage() {
           </p>
         </motion.div>
 
+        {/* Self-service deletion */}
+        <div className="mb-6 rounded-2xl border border-red-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-navy">Have an account? Delete your data instantly</p>
+            <p className="text-xs text-slate-600">Signed-in users can delete personal data or the whole account themselves, with live progress tracking.</p>
+          </div>
+          <Link to="/account/delete" className="px-4 py-2.5 rounded-xl border border-red-200 text-status-danger font-semibold text-xs sm:text-sm text-center hover:bg-red-50 transition whitespace-nowrap">
+            Data & Account Deletion
+          </Link>
+        </div>
+
         {/* Tab switcher */}
         <div className="mb-8 flex rounded-2xl bg-slate-200/80 p-1.5 max-w-md">
           <button
@@ -249,7 +260,7 @@ export function PrivacyRequestPage() {
                       className="input-field py-3 text-xs sm:text-sm"
                       required
                     >
-                      {PRIVACY_REQUEST_CATEGORIES.map((cat) => (
+                      {PRIVACY_REQUEST_CATEGORIES.filter((cat) => cat.value !== 'personal_data_deletion' && cat.value !== 'account_deletion').map((cat) => (
                         <option key={cat.value} value={cat.value}>
                           {cat.label}
                         </option>

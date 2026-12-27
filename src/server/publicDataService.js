@@ -188,8 +188,9 @@ export function getAllPublicUrls(baseUrl = 'https://b.indiacybercafe.com', appRo
     add('/legal/refund', 'Refund and Cancellation Policy', '0.5', 'monthly');
     add('/legal/disclaimer', 'Disclaimer and Non-Affiliation Notice', '0.5', 'monthly');
     add('/privacy-request', 'Submit Privacy & Grievance Redressal Request', '0.5', 'monthly');
-    add('/privacy-request/track', 'Track Privacy Request Status', '0.4', 'monthly');
-    add('/pay', 'Online Payment Portal - Pay by Link', '0.6', 'weekly');
+    add('/account/delete', 'Data & Account Deletion', '0.4', 'monthly');
+    add('/account/delete-data', 'Delete Personal Data', '0.3', 'monthly');
+    add('/account/delete-account', 'Delete Account Permanently', '0.3', 'monthly');
     add('/sitemap.html', 'HTML Sitemap & Directory - Complete Website Services', '0.7', 'weekly');
     // 2. Services
     for (const s of data.services) {
@@ -206,12 +207,15 @@ export function getAllPublicUrls(baseUrl = 'https://b.indiacybercafe.com', appRo
     for (const cat of data.productCategories) {
         if (!cat.id)
             continue;
+        // Empty categories are thin pages; keep them out of the sitemap until products are added.
+        if (!data.products.some(p => p.category === cat.id && p.inStock))
+            continue;
         add(`/store/${cat.id}`, `${cat.name} - Store Category`, '0.7', 'weekly');
     }
     for (const p of data.products) {
         if (!p.id || !p.category)
             continue;
-        add(`/store/${p.category}/${p.id}`, `${p.seoTitle || p.name} - India Cyber Cafe Store`, '0.7', 'weekly');
+        add(`/store/${p.category}/${(p.permalink && String(p.permalink).trim()) || p.id}`, `${p.seoTitle || p.name} - India Cyber Cafe Store`, '0.7', 'weekly');
     }
     // 4. Document Categories & Documents
     for (const docCat of data.documentCategories) {
