@@ -372,8 +372,8 @@ export function PrivacyRequestPage() {
             <div className="space-y-6">
               <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100 space-y-4">
                 <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-navy">
-                    <IconRenderer name="user-check" className="h-5 w-5" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy text-white shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                    <IconRenderer name="shield-check" className="h-6 w-6" />
                   </div>
                   <div>
                     <h3 className="font-bold text-navy text-sm sm:text-base">Grievance Redressal Officer</h3>

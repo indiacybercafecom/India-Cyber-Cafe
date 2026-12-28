@@ -44,8 +44,8 @@ export function Legal() {
           {activeType === 'privacy' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="shield-check" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="shield-check" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
@@ -381,8 +381,8 @@ export function Legal() {
           {activeType === 'terms' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="document-text" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="document-text" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
@@ -487,8 +487,8 @@ export function Legal() {
           {activeType === 'refund' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="currency-rupee" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="currency-rupee" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
@@ -561,8 +561,8 @@ export function Legal() {
           {activeType === 'disclaimer' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="exclamation-circle" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="alert-triangle" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
@@ -613,8 +613,8 @@ export function Legal() {
           {activeType === 'contact' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="phone" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="phone" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">
@@ -692,8 +692,8 @@ export function Legal() {
           {activeType === 'about' && (
             <div className="space-y-8">
               <div className="flex items-start sm:items-center gap-3 sm:gap-4 border-b pb-5 sm:pb-6">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-2xl flex items-center justify-center shrink-0">
-                  <IconRenderer name="information-circle" className="w-6 h-6 text-navy" />
+                <div className="w-11 h-11 sm:w-14 sm:h-14 bg-navy rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-navy/20 ring-4 ring-primary/10">
+                  <IconRenderer name="information-circle" className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-3xl font-bold text-navy leading-tight">

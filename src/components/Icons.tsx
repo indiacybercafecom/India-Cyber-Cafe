@@ -154,6 +154,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName.includes('envelope') || lowerName.includes('mail')) return <Icons.Mail className={className} />;
   if (lowerName.includes('phone')) return <Icons.Phone className={className} />;
   if (lowerName.includes('lock')) return <Icons.Lock className={className} />;
+  if (lowerName.includes('document-text')) return <Icons.FileText className={className} />;
   if (lowerName.includes('file-text')) return <Icons.FileText className={className} />;
   if (lowerName === 'x' || lowerName.includes('close') || lowerName.includes('xmark')) return <Icons.X className={className} />;
   if (lowerName.includes('file-check') || lowerName.includes('check-circle')) return <Icons.CheckCircle className={className} />;
@@ -171,6 +172,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName.includes('trash')) return <Icons.Trash2 className={className} />;
   if (lowerName.includes('plus')) return <Icons.Plus className={className} />;
   if (lowerName.includes('credit-card')) return <Icons.CreditCard className={className} />;
+  if (lowerName.includes('currency') || lowerName.includes('rupee')) return <Icons.HandCoins className={className} />;
   if (lowerName.includes('hand-holding-dollar')) return <Icons.HandCoins className={className} />;
   if (lowerName.includes('calendar-check')) return <Icons.CalendarCheck className={className} />;
   if (lowerName.includes('history')) return <Icons.History className={className} />;

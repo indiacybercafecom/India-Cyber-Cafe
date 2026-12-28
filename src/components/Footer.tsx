@@ -82,7 +82,7 @@ export function Footer() {
 
       <div className="max-w-[1200px] mx-auto pt-8 border-t border-white/10 flex items-center justify-center text-center">
         <p className="text-slate-300 text-xs text-center">
-          © {new Date().getFullYear()} India Cyber Cafe. All rights reserved. Designed for speed and security.
+          © {new Date().getFullYear()} India Cyber Cafe. All rights reserved.
         </p>
       </div>
       <ConsentPreferencesModal
