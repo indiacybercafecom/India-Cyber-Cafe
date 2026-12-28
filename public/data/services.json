@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-25T04:14:54.273Z",
+  "generatedAt": "2026-12-28T16:02:55.003Z",
   "services": [
     {
       "id": "aadhaar-ucl-opretor",
-      "name": "Aadhaar UCL Opretor",
+      "name": "Aadhaar UCL Operator",
       "icon": "https://indiacybercafe.com/wp-content/uploads/2026/06/aadhaar-card-correction-service.webp",
       "iconType": "url",
       "description": "Apply for Aadhaar UCL Operator registration by submitting your personal information, Aadhaar and PAN details, address, and device information.",
@@ -204,9 +204,10 @@
               "type": "multiselect"
             }
           ],
+          "hidden": false,
           "image": "https://indiacybercafe.com/wp-content/uploads/2026/06/aadhaar-card-correction-service.webp",
           "imageType": "url",
-          "name": "Opretor ID",
+          "name": "Operator ID",
           "originalCharge": 1999,
           "paymentMethods": [
             "razorpay"
@@ -298,13 +299,606 @@
               "type": "file"
             }
           ],
+          "hidden": false,
           "image": "https://indiacybercafe.com/wp-content/uploads/2026/06/aadhaar-card-correction-service.webp",
           "imageType": "url",
-          "name": "Advance Opretor ID",
+          "name": "Advance Operator ID",
           "originalCharge": 2999,
           "paymentMethods": [
-            "razorpay",
-            "cash"
+            "razorpay"
+          ]
+        }
+      ],
+      "css": ""
+    },
+    {
+      "id": "birth-certificate-services",
+      "name": "Birth Certificate Services",
+      "icon": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fservices%2F1798342600952_4tjl64v2qie.webp?alt=media&token=44147f5b-b939-4679-898a-d77ac060187d",
+      "iconType": "url",
+      "description": "Apply for new birth registration, delayed birth registration, certificate download, name inclusion and correction services.",
+      "fields": [
+        {
+          "label": "Mobile Number",
+          "name": "mobile",
+          "required": true,
+          "type": "phone"
+        },
+        {
+          "label": "Email Address",
+          "name": "email",
+          "required": false,
+          "type": "email"
+        }
+      ],
+      "subservices": [
+        {
+          "charge": 149,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Hospital Birth Report / Birth Slip",
+              "multiple": true,
+              "name": "birth_report",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Hospital Discharge Summary",
+              "multiple": true,
+              "name": "discharge_summary",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Mother ID Proof - Front",
+              "name": "mother_id_front",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Mother ID Proof - Back",
+              "name": "mother_id_back",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Father ID Proof - Front",
+              "name": "father_id_front",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Father ID Proof - Back",
+              "name": "father_id_back",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342615327_m3dxrfouy2.webp?alt=media&token=54b80dd1-e713-45ec-883b-23b7543dd76b",
+          "imageType": "url",
+          "name": "New Birth Certificate Registration",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 199,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Hospital Birth Proof",
+              "multiple": true,
+              "name": "birth_proof",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Mother ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "mother_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Father ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "father_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Late Registration Declaration (if required)",
+              "multiple": true,
+              "name": "declaration",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342630915_rahtdau45sn.webp?alt=media&token=669d3440-1d83-4b0f-aacb-ebebe6ebee50",
+          "imageType": "url",
+          "name": "Late Birth Registration (21–30 Days)",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 299,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Birth Proof / Hospital Records",
+              "multiple": true,
+              "name": "birth_proof",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Mother ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "mother_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Father ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "father_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Non-Registration / Registrar Report (if available)",
+              "multiple": true,
+              "name": "non_registration_proof",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Declaration / Affidavit (if required)",
+              "multiple": true,
+              "name": "declaration",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342645966_poe1fxo8o8s.webp?alt=media&token=c66e9d6c-85ff-46fc-a74c-734cfbd8136f",
+          "imageType": "url",
+          "name": "Delayed Birth Registration (30 Days–1 Year)",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 499,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Birth Date & Place Proof",
+              "multiple": true,
+              "name": "birth_proof",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Parents ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "parent_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "School / Vaccination / Hospital Records",
+              "multiple": true,
+              "name": "school_record",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Competent Authority / Magistrate Order (if available)",
+              "multiple": true,
+              "name": "magistrate_order",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Non-Availability / Non-Registration Proof",
+              "multiple": true,
+              "name": "non_registration_proof",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342659615_a863aync5yr.webp?alt=media&token=f97b55a4-d613-4d6b-8cf5-a5123960ff2a",
+          "imageType": "url",
+          "name": "Birth Registration After 1 Year",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 49,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Old Birth Certificate (if available)",
+              "multiple": true,
+              "name": "old_certificate",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Registration Receipt / Acknowledgement",
+              "multiple": true,
+              "name": "registration_receipt",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Parent / Applicant ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "parent_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342673317_ivrqmbbxy1.webp?alt=media&token=11bcf14a-0dcc-43c0-91a7-2d637a073662",
+          "imageType": "url",
+          "name": "Birth Certificate Download",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 149,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Existing Birth Certificate",
+              "name": "existing_certificate",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Parent ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "parent_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Child Name Declaration / Signed Request",
+              "multiple": true,
+              "name": "name_declaration",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Supporting Documents",
+              "multiple": true,
+              "name": "supporting_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342686890_2mnttwyt6oj.webp?alt=media&token=c1d75cde-83f9-4c22-8a66-597f39593267",
+          "imageType": "url",
+          "name": "Birth Certificate Name Inclusion",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 199,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Existing Birth Certificate",
+              "name": "existing_certificate",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Parent / Applicant ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "parent_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Correct Information Proof",
+              "multiple": true,
+              "name": "correction_proof",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Signed Correction Request",
+              "multiple": true,
+              "name": "correction_application",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342382219_uvqck3qkrm.webp?alt=media&token=3785ac0d-c8c5-41d8-9d0f-0fd6966b688d",
+          "imageType": "url",
+          "name": "Birth Certificate Correction",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 149,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Applicant ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "applicant_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Hospital / Birth Related Records",
+              "multiple": true,
+              "name": "hospital_records",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "School / Vaccination / Other Old Records",
+              "multiple": true,
+              "name": "school_records",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Self Declaration / Affidavit (if required)",
+              "multiple": true,
+              "name": "declaration",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342702729_z5p9rcvbyyj.webp?alt=media&token=4333f635-f76e-49fb-978d-5db56aa34f9e",
+          "imageType": "url",
+          "name": "Birth Non-Availability Certificate (NAC)",
+          "paymentMethods": [
+            "razorpay"
+          ]
+        },
+        {
+          "charge": 99,
+          "fields": [
+            {
+              "label": "Mobile Number",
+              "name": "mobile",
+              "required": true,
+              "type": "phone"
+            },
+            {
+              "label": "Email Address",
+              "name": "email",
+              "required": false,
+              "type": "email"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Any Old Birth Related Document",
+              "multiple": true,
+              "name": "old_document",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Parent / Applicant ID Proof (Front & Back)",
+              "multiple": true,
+              "name": "parent_id",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Hospital / School / Vaccination Records",
+              "multiple": true,
+              "name": "hospital_records",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "accept": "image/*,application/pdf",
+              "label": "Other Supporting Documents",
+              "multiple": true,
+              "name": "other_documents",
+              "required": false,
+              "type": "file"
+            }
+          ],
+          "image": "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/site-images%2Fsubservices%2F1798342716818_9gnm6q9527v.webp?alt=media&token=d72a677e-443f-4e19-b8ba-97a7d8ff7190",
+          "imageType": "url",
+          "name": "Old Birth Record Search",
+          "paymentMethods": [
+            "razorpay"
           ]
         }
       ],
@@ -540,7 +1134,8 @@
           "name": "GST Registration",
           "originalCharge": 999,
           "paymentMethods": [
-            "razorpay"
+            "razorpay",
+            "pay_after_work"
           ]
         },
         {
@@ -596,7 +1191,8 @@
           "name": "GST Return Filing",
           "originalCharge": 499,
           "paymentMethods": [
-            "razorpay"
+            "razorpay",
+            "pay_after_work"
           ]
         }
       ],
@@ -1421,6 +2017,223 @@
       "css": ""
     },
     {
+      "id": "rgpv-portal-registration-&-enrollment",
+      "name": "RGPV Portal Registration & Enrollment",
+      "icon": "https://indiacybercafe.com/wp-content/uploads/2026/12/rgpv-portal-registration-enrollment-2026-27.webp",
+      "iconType": "url",
+      "description": "Complete online portal registration, ABC/APAAR ID linking, and RGPV enrollment form submission for 2026–27 admitted students (B.Tech, Diploma, M.Tech, Lateral Entry). Includes official fee payment and print-ready SDF/Enrollment receipt generation.",
+      "fields": [
+        {
+          "label": "Mobile Number",
+          "type": "phone"
+        }
+      ],
+      "subservices": [
+        {
+          "charge": 449,
+          "fields": [
+            {
+              "id": "doc_school_id",
+              "label": "School ID Card (Optional) / स्कूल आईडी कार्ड",
+              "multiple": true,
+              "placeholder": "Upload school ID card",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "id": "student_name",
+              "label": "Student Full Name (As per 10th Marksheet) / छात्र का पूरा नाम",
+              "placeholder": "Enter full name / पूरा नाम लिखें",
+              "required": true,
+              "type": "text"
+            },
+            {
+              "id": "mobile_no",
+              "label": "Active Mobile Number (WhatsApp) / चालू मोबाइल नंबर",
+              "placeholder": "10-digit mobile number",
+              "required": true,
+              "type": "tel"
+            },
+            {
+              "id": "doc_10th_marksheet",
+              "label": "Class 10th Marksheet / कक्षा 10वीं की अंकसूची",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_12th_marksheet",
+              "label": "Class 12th / Diploma Marksheet",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_aadhaar",
+              "label": "Aadhaar Card (Front & Back) / आधार कार्ड (आगे और पीछे)",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_apaar_abc",
+              "label": "APAAR / ABC ID Card (PDF/Screenshot)",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_migration",
+              "label": "Original Migration Certificate (or Online Copy + ₹150 Affidavit)",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_tc",
+              "label": "Original Transfer Certificate (TC)",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_admission_slip",
+              "label": "College Admission Slip / कॉलेज एडमिशन स्लिप",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_gap_certificate",
+              "label": "Gap Certificate on ₹100 Stamp (If Passed Before 2026)",
+              "multiple": true,
+              "required": false,
+              "type": "file"
+            },
+            {
+              "id": "doc_photo",
+              "label": "Passport Size Photo / पासपोर्ट साइज फोटो",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_signature",
+              "label": "Student Signature / छात्र के हस्ताक्षर",
+              "required": true,
+              "type": "file"
+            }
+          ],
+          "image": "https://indiacybercafe.com/wp-content/uploads/2026/12/rgpv-enrollment-mp-domicile-students.webp",
+          "imageType": "url",
+          "name": "MP Domicile Students (म.प्र. के छात्रों के लिए)",
+          "originalCharge": 999,
+          "paymentMethods": [
+            "razorpay",
+            "pay_after_work"
+          ]
+        },
+        {
+          "charge": 950,
+          "fields": [
+            {
+              "id": "doc_school_id",
+              "label": "School ID Card (Optional) / स्कूल आईडी कार्ड (अनिवार्य नहीं)",
+              "multiple": true,
+              "placeholder": "Upload school ID card (if available)",
+              "required": false,
+              "type": "file"
+            },
+            {
+              "id": "student_name",
+              "label": "Student Full Name (As per 10th Marksheet) / छात्र का पूरा नाम (10वीं की अंकसूची के अनुसार)",
+              "placeholder": "Enter full name / पूरा नाम लिखें",
+              "required": true,
+              "type": "text"
+            },
+            {
+              "id": "mobile_no",
+              "label": "Active Mobile Number (WhatsApp) / चालू मोबाइल नंबर",
+              "placeholder": "10-digit mobile number / 10 अंकों का मोबाइल नंबर",
+              "required": true,
+              "type": "tel"
+            },
+            {
+              "id": "doc_10th_marksheet",
+              "label": "Class 10th Marksheet / कक्षा 10वीं की अंकसूची",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_12th_marksheet",
+              "label": "Class 12th / Diploma Marksheet / कक्षा 12वीं या डिप्लोमा की अंकसूची",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_aadhaar",
+              "label": "Aadhaar Card (Front & Back) / आधार कार्ड (आगे और पीछे)",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_apaar_abc",
+              "label": "APAAR / ABC ID Card (PDF/Screenshot) / अपार या एबीसी आईडी कार्ड",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_migration",
+              "label": "Original Migration Certificate (or Online Copy + ₹150 Affidavit) / मूल माइग्रेशन प्रमाण पत्र",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_tc",
+              "label": "Original Transfer Certificate (TC) / मूल स्थानांतरण प्रमाण पत्र (TC)",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_admission_slip",
+              "label": "College Admission Slip / कॉलेज एडमिशन स्लिप (रसीद)",
+              "multiple": true,
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_gap_certificate",
+              "label": "Gap Certificate on ₹100 Stamp (If Passed Before 2026) / गैप सर्टिफिकेट (यदि 2026 से पहले पास हैं)",
+              "multiple": true,
+              "required": false,
+              "type": "file"
+            },
+            {
+              "id": "doc_photo",
+              "label": "Passport Size Photo / पासपोर्ट साइज फोटो",
+              "required": true,
+              "type": "file"
+            },
+            {
+              "id": "doc_signature",
+              "label": "Student Signature / छात्र के हस्ताक्षर",
+              "required": true,
+              "type": "file"
+            }
+          ],
+          "image": "https://indiacybercafe.com/wp-content/uploads/2026/12/rgpv-enrollment-outside-mp-students.webp",
+          "imageType": "url",
+          "name": "Outside MP Domicile (म.प्र. के बाहर के छात्रों के लिए))",
+          "originalCharge": 1499,
+          "paymentMethods": [
+            "razorpay",
+            "pay_after_work"
+          ]
+        }
+      ],
+      "css": ""
+    },
+    {
       "id": "super-fast-service",
       "name": "Explore All Services",
       "icon": "https://indiacybercafe.com/wp-content/uploads/2026/03/speedy.png",
@@ -1501,7 +2314,9 @@
           "name": "Form filling fast (Instant)",
           "originalCharge": 1000,
           "paymentMethods": [
-            "razorpay"
+            "razorpay",
+            "pay_after_work",
+            "cash"
           ]
         },
         {
@@ -1561,7 +2376,8 @@
           "name": "Fast Service (Instant work)",
           "originalCharge": 500,
           "paymentMethods": [
-            "razorpay"
+            "razorpay",
+            "pay_after_work"
           ]
         }
       ],

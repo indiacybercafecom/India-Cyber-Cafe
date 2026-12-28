@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-25T04:41:18.519Z",
+  "generatedAt": "2026-12-28T16:02:55.860Z",
   "products": [
     {
       "id": "-OnAp1lEhlTb3WRi_rsw",
@@ -38,11 +38,15 @@
       "productType": "virtual",
       "category": "engineering-notes",
       "price": 50,
-      "discountedPrice": 9,
-      "shortDescription": "Complete RGPV BT-105 Engineering Graphics Unit V AutoCAD solved notes (2022–2026). Detailed answers in English and Hindi, with important commands and exam-oriented explanations.",
+      "discountedPrice": 1,
+      "shortDescription": "Complete RGPV BT-105 Engineering Graphics Unit V AutoCAD solved notes (2022–2026). Detailed answers in English and Hindi, with important commands and exam-oriented explanations. Attached free audio for explanation.",
       "longDescription": "Prepare for RGPV B.Tech Engineering Graphics (BT-105) with comprehensive AutoCAD & CAD Theory notes.\n\nWhat's Included:\n• June 2022 to June 2026 Question Coverage\n• Detailed Solved University Questions\n• English + Hindi Explanations\n• AutoCAD Commands and Practical Examples\n• 2D & 3D CAD Concepts\n• Wireframe and Solid Modeling\n• BIM Concepts and Applications\n• Exam-Oriented Answers (7 Marks)\n\nSubject: BT-105 Engineering Graphics\nUnit: V – AutoCAD & CAD Theory\nUniversity: RGPV\nFormat: PDF",
       "images": [
-        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795537239024_vg62tme0jvk.png?alt=media&token=7c399862-4bc0-4627-86ed-d7c10506f6f5"
+        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795537239024_vg62tme0jvk.png?alt=media&token=7c399862-4bc0-4627-86ed-d7c10506f6f5",
+        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795603439363_pmfelx44t7.jpg?alt=media&token=bfd3dd2d-35cb-4f00-b34c-93ba65cc69c5",
+        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795603462478_pwbqhgxh74b.jpg?alt=media&token=ae773133-3937-449e-a01b-1b28e7dede66",
+        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795712266436_ar9hgb30xkr.jpg?alt=media&token=2dd4b028-f958-4eba-9f8d-df1c67bcdf86",
+        "https://firebasestorage.googleapis.com/v0/b/india-cyber-cafe-free/o/products%2F1795884684685_6kto7xu3od3.jpg?alt=media&token=9363926f-cfb2-41c3-98bb-9e221489b817"
       ],
       "requiresCustomImage": false,
       "customImageInstructions": "",

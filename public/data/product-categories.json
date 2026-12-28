@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-25T04:14:54.943Z",
+  "generatedAt": "2026-12-28T16:02:56.406Z",
   "categories": [
     {
       "id": "devices",
@@ -24,16 +24,9 @@
       "order": 3
     },
     {
-      "id": "shirts",
-      "name": "Shirts",
-      "description": "Buy Shirts",
-      "icon": "shopping-bag",
-      "order": 0
-    },
-    {
       "id": "t-shirts",
       "name": "T-Shirts",
-      "description": "Get Costom Printed T-Shirts",
+      "description": "Get Custom Printed T-Shirts",
       "icon": "shopping-bag",
       "order": 0
     }

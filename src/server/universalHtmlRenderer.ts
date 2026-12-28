@@ -165,7 +165,6 @@ function renderFooter(): string {
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div class="space-y-4">
             <div class="flex items-center gap-3">
-              <img src="${DEFAULT_ICC_IMAGE}" alt="India Cyber Cafe" class="w-10 h-10 object-contain rounded-lg bg-white p-1" width="40" height="40" loading="lazy" />
               <span class="text-lg font-bold text-white">India Cyber Cafe</span>
             </div>
             <p class="text-xs text-slate-400 leading-relaxed">
@@ -210,9 +209,8 @@ function renderFooter(): string {
             </ul>
           </div>
         </div>
-        <div class="mt-12 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© 2026 India Cyber Cafe. All rights reserved. Managed with strict consumer protection &amp; DPDP 2023 compliance.</p>
-          <p><a href="/sitemap.html" class="hover:text-slate-400">HTML Sitemap</a> • <a href="/sitemap.xml" class="hover:text-slate-400">XML Sitemap</a> • <a href="/robots.txt" class="hover:text-slate-400">Robots.txt</a></p>
+        <div class="mt-12 pt-6 border-t border-slate-800 flex items-center justify-center text-center text-xs text-slate-500">
+          <p class="text-center">© 2026 India Cyber Cafe. All rights reserved. Managed with strict consumer protection &amp; DPDP 2023 compliance.</p>
         </div>
       </div>
     </footer>

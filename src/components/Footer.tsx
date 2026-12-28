@@ -11,12 +11,6 @@ export function Footer() {
       <div className="max-w-[1200px] mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 mb-12">
         {/* Brand Section */}
         <div className="space-y-4 col-span-1 md:col-span-1">
-          <img 
-            src="https://indiacybercafe.com/wp-content/uploads/2026/02/icc-logo-bgremoved.png" 
-            alt="India Cyber Cafe" 
-            className="h-12 brightness-0 invert"
-            referrerPolicy="no-referrer"
-          />
           <p className="text-slate-300 text-sm leading-relaxed">
             India's most trusted digital service portal. We help you with government applications, cyber services, and digital solutions with speed and transparency.
           </p>
@@ -86,17 +80,10 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-        <p className="text-slate-300 text-xs">
+      <div className="max-w-[1200px] mx-auto pt-8 border-t border-white/10 flex items-center justify-center text-center">
+        <p className="text-slate-300 text-xs text-center">
           © {new Date().getFullYear()} India Cyber Cafe. All rights reserved. Designed for speed and security.
         </p>
-        <div className="flex items-center gap-3 text-xs text-slate-300">
-          <Link to="/sitemap.html" className="hover:text-white hover:underline underline-offset-4 transition-colors">HTML Sitemap</Link>
-          <span>•</span>
-          <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-white hover:underline underline-offset-4 transition-colors">XML Sitemap</a>
-          <span>•</span>
-          <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="hover:text-white hover:underline underline-offset-4 transition-colors">Robots.txt</a>
-        </div>
       </div>
       <ConsentPreferencesModal
         isOpen={isPreferencesOpen}
