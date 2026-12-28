@@ -46,6 +46,36 @@
     @apply bg-surface-page text-ink-strong font-sans antialiased selection:bg-primary/30 selection:text-navy;
   }
 
+  /* Keep scrollbars consistently slim and brand-colored on pages and nested scroll containers. */
+  *,
+  *::before,
+  *::after {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 1px !important;
+    height: 1px !important;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-primary);
+    border: 0;
+  }
+
+  *::-webkit-scrollbar-button,
+  *::-webkit-scrollbar-corner {
+    width: 0;
+    height: 0;
+    background: transparent;
+    display: none;
+  }
+
   :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
     outline: 2px solid var(--color-navy);
     outline-offset: 2px;
