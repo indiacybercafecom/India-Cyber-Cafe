@@ -27,7 +27,11 @@ export function GatewayModal({ gateway, onClose, onSave }: GatewayModalProps) {
       type,
       description,
       active,
-      credentials
+      // Only public identifiers are stored in the database (readable by every
+      // signed-in customer). Secrets live in server env vars (RAZORPAY_KEY_SECRET).
+      credentials: Object.fromEntries(
+        Object.entries(credentials || {}).filter(([key]) => !/secret/i.test(key))
+      )
     };
     onSave(newGateway);
   };
@@ -129,16 +133,9 @@ export function GatewayModal({ gateway, onClose, onSave }: GatewayModalProps) {
                       onChange={e => setCredentials({...credentials, keyId: e.target.value})} 
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-2">Razorpay Key Secret *</label>
-                    <input 
-                      type="password" 
-                      className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-navy focus:ring-2 focus:ring-navy/20 outline-none transition font-mono text-xs sm:text-sm" 
-                      placeholder="••••••••••••••••" 
-                      value={credentials.keySecret || ''} 
-                      onChange={e => setCredentials({...credentials, keySecret: e.target.value})} 
-                    />
-                  </div>
+                  <p className="text-xs text-slate-500">
+                    The Key Secret is never stored here. Set <code>RAZORPAY_KEY_SECRET</code> in the server environment (hPanel).
+                  </p>
                 </div>
               )}
               

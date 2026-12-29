@@ -37,7 +37,7 @@
 
       "$appId": {
         ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || data.child('uid').val() === auth.uid || data.child('userId').val() === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'operator' && root.child('users').child(auth.uid).child('disabled').val() !== true && data.child('assignedToUid').val() === auth.uid))",
-        ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && (!newData.hasChild('userId') || newData.child('userId').val() === auth.uid) && !newData.hasChild('assignedTo') && !newData.hasChild('assignedToUid') && newData.child('status').val() === 'processing'))",
+        ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
 
         "status": {
           ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (data.parent().exists() && newData.exists() && root.child('users').child(auth.uid).child('role').val() === 'operator' && root.child('users').child(auth.uid).child('disabled').val() !== true && data.parent().child('assignedToUid').val() === auth.uid))",
@@ -115,7 +115,7 @@
       "$orderId": {
         ".read": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || data.child('uid').val() === auth.uid || data.child('userId').val() === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'operator' && root.child('users').child(auth.uid).child('disabled').val() !== true && data.child('assignedToUid').val() === auth.uid))",
         ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
-        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus']) && newData.child('total').isNumber() && newData.child('total').val() >= 0)"
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus']) && newData.child('total').isNumber() && newData.child('total').val() >= 0) || (!newData.hasChild('id') && !newData.hasChild('total') && !newData.hasChild('orderStatus'))"
       }
     },
 
@@ -135,21 +135,28 @@
 
       "$reviewId": {
         ".read": true,
-        ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
-        ".validate": "newData.hasChildren(['productId', 'rating', 'uid', 'userName', 'comment']) && newData.child('productId').isString() && newData.child('rating').isNumber() && newData.child('rating').val() >= 1 && newData.child('rating').val() <= 5 && newData.child('uid').val() === auth.uid && (!newData.hasChild('comment') || (newData.child('comment').isString() && newData.child('comment').val().length <= 2000))"
+        ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['productId', 'rating', 'uid', 'userName']) && newData.child('productId').isString() && newData.child('rating').isNumber() && newData.child('rating').val() >= 1 && newData.child('rating').val() <= 5 && newData.child('uid').isString() && (!newData.hasChild('comment') || (newData.child('comment').isString() && newData.child('comment').val().length <= 2000)) && (!newData.hasChild('text') || (newData.child('text').isString() && newData.child('text').val().length <= 2000)))"
       }
     },
 
     "gateways": {
       ".read": "auth != null",
-      ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
+      ".write": "auth != null && (auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      "$gatewayId": {
+        "credentials": {
+          "$credKey": {
+            ".validate": "!$credKey.toLowerCase().contains('secret') && !$credKey.toLowerCase().contains('password') && !$credKey.toLowerCase().contains('token')"
+          }
+        }
+      }
     },
 
     "driveConnections": {
       "$uid": {
         ".read": "auth != null && ($uid === auth.uid || auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
         ".write": "auth != null && ($uid === auth.uid || auth.uid === 'fC9a8NWCx7XsnPb2iJKMa1UtZMr2' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
-        ".validate": "!newData.hasChild('refreshToken') && !newData.hasChild('clientSecret')"
+        ".validate": "!newData.hasChild('refreshToken') && !newData.hasChild('clientSecret') && !newData.hasChild('accessToken')"
       }
     },
 

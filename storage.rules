@@ -28,7 +28,8 @@ service firebase.storage {
     function isAllowedAttachmentType() {
       return request.resource != null && (
         request.resource.contentType == 'application/pdf' ||
-        request.resource.contentType.matches('image/(jpeg|jpg|png|webp)')
+        (request.resource.contentType != null &&
+          request.resource.contentType.matches('image/(jpeg|jpg|png|webp)'))
       );
     }
 
@@ -46,6 +47,7 @@ service firebase.storage {
 
     function isImageType() {
       return request.resource != null &&
+        request.resource.contentType != null &&
         request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
     }
 
@@ -61,45 +63,74 @@ service firebase.storage {
         && !request.resource.name.matches('(?i).*\\.(html|htm|xhtml|shtml|mhtml|mht|svg|svgz|js|mjs|cjs|jse|vbs|vbe|hta|php|phtml|phar|asp|aspx|jsp|jspx|cgi|exe|msi|msp|bat|cmd|com|scr|pif|cpl|dll|sys|drv|ps1|psm1|wsf|wsh|reg|lnk|inf|sh|bash|zsh)$');
     }
 
-    // Owner-scoped application reply attachments (up to 5MB PDF/JPG/PNG/WEBP)
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // NOTE: `read` = get + list. Customer folders only allow `get` so nobody can
+    // enumerate other people's files. Download URLs (with token) keep working for
+    // admins/operators because tokens bypass these rules.
+
+    // Owner-scoped application reply attachments (up to 5MB PDF/JPG/PNG/WEBP).
+    // Create-only: an existing file can never be overwritten.
     match /application-replies/{userId}/{appId}/{fileName} {
-      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow create, update: if isSignedIn()
-        && request.auth.uid == userId
-        && isUnder5MB()
-        && isAllowedAttachmentType();
-      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isUnder5MB() && isAllowedAttachmentType();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // Service application initial uploads
-    match /applications/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && isUnder5MB() && isAllowedAttachmentType();
+    // Service application uploads (Aadhaar, PAN, photos...) - owner-scoped.
+    match /applications/{userId}/{fileName} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isUnder5MB() && isAllowedAttachmentType();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+    // Legacy flat uploads (applications/<id>.pdf) - no new writes, admin only.
+    match /applications/{fileName} {
+      allow read, delete: if isAdmin();
     }
 
-    // User profile avatars
-    match /avatars/{allPaths=**} {
-      allow read: if true;
-      allow write: if isSignedIn() && isUnder5MB() && isImageType();
+    // User profile avatars (public image, owner-managed)
+    match /avatars/{userId}/{fileName} {
+      allow get: if true;
+      allow create, update: if isOwner(userId) && isUnder5MB() && isImageType();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+    match /avatars/{fileName} {
+      allow get: if true;
+      allow delete: if isAdmin();
     }
 
-    // Store order note attachments
-    match /order-notes/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && isUnder5MB() && isAllowedAttachmentType();
+    // Store order note attachments (uploaded from the admin panel)
+    match /order-notes/{userId}/{fileName} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isUnder5MB() && isAllowedAttachmentType();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+    match /order-notes/{fileName} {
+      allow read, delete: if isAdmin();
     }
 
-    // Store custom print uploads
-    match /custom-images/{allPaths=**} {
-      allow read: if true;
-      allow write: if isSignedIn() && isUnder5MB() && isImageType();
+    // Store custom print uploads (customer private)
+    match /custom-images/{userId}/{fileName} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isUnder5MB() && isImageType();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+    match /custom-images/{fileName} {
+      allow read, delete: if isAdmin();
     }
 
     // Product catalog images (Admin only). New uploads are WebP from the central
     // image pipeline; existing JPG/PNG objects stay readable. Delete is separate
     // because request.resource is null on delete (replaced/removed images).
     match /products/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isAdmin();
       allow create, update: if isAdmin() && isUnder5MB() && isImageType();
       allow delete: if isAdmin();
     }
@@ -107,7 +138,8 @@ service firebase.storage {
     // Admin catalog images (WebP only): service icons, sub-service display
     // images, product category images and PDF thumbnails.
     match /site-images/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isAdmin();
       allow create, update: if isAdmin() && isUnder5MB() && isWebpImage();
       allow delete: if isAdmin();
     }
@@ -122,10 +154,16 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Product review images
-    match /reviews/{allPaths=**} {
-      allow read: if true;
-      allow write: if isSignedIn() && isUnder5MB() && isImageType();
+    // Product review images (public, owner-created)
+    match /reviews/{productId}/{userId}/{fileName} {
+      allow get: if true;
+      allow create: if isOwner(userId) && isUnder5MB() && isImageType();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+    // Legacy review images (reviews/<productId>/<file>)
+    match /reviews/{productId}/{fileName} {
+      allow get: if true;
+      allow delete: if isAdmin();
     }
 
     // Default deny catch-all

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { getUsableAdminRtdb } from './operatorService.js';
 import { generateOAuthState, validateOAuthState, buildOAuthUrl, exchangeOAuthCode, saveUserCredentials, getValidAccessToken, disconnectUserDrive, hasDriveToken, getUserDriveEmail, getPersistedMeta, ensureDefaultFolders, listFolderContents, createSubFolder, renameDriveItem, moveDriveItem, trashDriveItem, uploadFileToDrive, getFileDownloadStream, searchUserDrive, getDriveStorageQuota, } from './driveService.js';
 export const driveRouter = Router();
 // Memory-only upload handler (Zero local disk persistence)
@@ -13,7 +14,6 @@ const upload = multer({
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY ||
     process.env.VITE_FIREBASE_API_KEY ||
     'AIzaSyAMTND9rIAw-76Oey3c7c43-TW2t6mxEfw';
-const RTDB_URL = 'https://india-cyber-cafe-default-rtdb.firebaseio.com';
 /**
  * Verifies the caller's Firebase ID token via Google Identity Toolkit
  * Never trusts frontend-supplied UIDs.
@@ -64,11 +64,14 @@ async function verifyFirebaseToken(req) {
  */
 async function syncConnectionMetaToRtdb(uid, data) {
     try {
-        await fetch(`${RTDB_URL}/driveConnections/${uid}.json`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
-        });
+        // Database rules only let the owner/admin touch driveConnections/{uid}, so an
+        // unauthenticated REST call is always rejected. Write with the Admin SDK.
+        const adminDb = await getUsableAdminRtdb();
+        if (!adminDb) {
+            console.warn(`[driveRoutes] RTDB metadata sync skipped for ${uid}: Firebase Admin not configured`);
+            return;
+        }
+        await adminDb.ref(`driveConnections/${uid}`).update(data);
     }
     catch (err) {
         console.warn(`[driveRoutes] RTDB metadata sync notice for ${uid}:`, err);
@@ -79,10 +82,11 @@ async function syncConnectionMetaToRtdb(uid, data) {
  */
 async function getRtdbConnectionMeta(uid) {
     try {
-        const res = await fetch(`${RTDB_URL}/driveConnections/${uid}.json`);
-        if (res.ok) {
-            return await res.json();
-        }
+        const adminDb = await getUsableAdminRtdb();
+        if (!adminDb)
+            return null;
+        const snap = await adminDb.ref(`driveConnections/${uid}`).once('value');
+        return snap.exists() ? snap.val() : null;
     }
     catch (err) {
         console.warn(`[driveRoutes] RTDB read notice for ${uid}:`, err);
@@ -97,11 +101,13 @@ async function getAuthoritativeUserEmail(uid, fallbackEmail) {
         return fallbackEmail.toLowerCase().trim();
     }
     try {
-        const userRes = await fetch(`${RTDB_URL}/users/${uid}.json`);
-        if (userRes.ok) {
-            const data = await userRes.json();
-            if (data?.email && typeof data.email === 'string') {
-                return data.email.toLowerCase().trim();
+        // users/{uid} is not publicly readable, so read it with the Admin SDK.
+        const adminDb = await getUsableAdminRtdb();
+        if (adminDb) {
+            const snap = await adminDb.ref(`users/${uid}/email`).once('value');
+            const email = snap.val();
+            if (email && typeof email === 'string') {
+                return email.toLowerCase().trim();
             }
         }
     }

@@ -33,6 +33,9 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const ALLOWED_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
 
+/** Upload categories whose objects live at `<category>/<uid>/<file>` (see storage.rules). */
+const OWNER_SCOPED_CATEGORIES = new Set(['applications', 'custom-images', 'order-notes']);
+
 export interface UploadFileOptions {
   category?: string;
   uploadId?: string;
@@ -361,7 +364,12 @@ export async function uploadFileWithRetry(
   const safeCategory = category.replace(/[^a-zA-Z0-9_-]/g, '') || 'general';
   const randomString = Math.random().toString(36).substring(2, 14);
   const uploadId = options.uploadId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${randomString}`;
-  const filePath = `${safeCategory}/${uploadId}.${cleanExt}`;
+  // Customer uploads are stored under the uploader's UID so Storage rules can
+  // restrict them to their owner (and admins) instead of every signed-in user.
+  const ownerUid = auth.currentUser?.uid?.replace(/[^a-zA-Z0-9_-]/g, '') || '';
+  const filePath = OWNER_SCOPED_CATEGORIES.has(safeCategory) && ownerUid
+    ? `${safeCategory}/${ownerUid}/${uploadId}.${cleanExt}`
+    : `${safeCategory}/${uploadId}.${cleanExt}`;
 
   // If direct Firebase Storage upload is blocked by older deployed storage.rules
   // (e.g., for .mp3, .mp4, or files > 5MB), seamlessly fall back to the admin server streaming upload.
@@ -444,7 +452,12 @@ export async function uploadImageAsWebP(file: File, options: ImageUploadOptions)
   if (options.signal?.aborted) throw new DOMException('Upload cancelled', 'AbortError');
   options.onProgress?.(CONVERSION_PROGRESS_SHARE);
 
-  const folder = sanitizeStorageFolder(options.folder, 'images');
+  const baseFolder = sanitizeStorageFolder(options.folder, 'images');
+  // Customer image folders (avatars, review photos) are scoped to the uploader's
+  // UID so Storage rules only let the owner create/replace/delete them.
+  const imageOwnerUid = auth.currentUser.uid.replace(/[^a-zA-Z0-9_-]/g, '');
+  const isOwnerScopedImageFolder = baseFolder === 'avatars' || /^reviews\/[^/]+$/.test(baseFolder);
+  const folder = isOwnerScopedImageFolder && imageOwnerUid ? `${baseFolder}/${imageOwnerUid}` : baseFolder;
   const randomString = Math.random().toString(36).substring(2, 14);
   const uploadId = options.uploadId?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100) || `${Date.now()}_${randomString}`;
   const objectPath = `${folder}/${uploadId}.${WEBP_EXTENSION}`;
