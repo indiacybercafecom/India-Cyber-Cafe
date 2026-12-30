@@ -1,6 +1,7 @@
 /**
- * /api/tools/intent — AI only *understands* what the user wants and picks a
- * tool + settings. The real conversion always runs in the browser with the
+ * /api/tools/intent — LOCAL-FIRST. The local engine (toolsPlanCore) runs here
+ * too, and Gemini is called ONLY when it classifies the message UNRESOLVED.
+ * Resolved / clarification messages never reach Gemini, even if a client sends them. The real conversion always runs in the browser with the
  * existing PDF to Image / Images to PDF code. Files never reach this server:
  * the client sends only the text command and file info (name, type, size, pages).
  *
@@ -9,7 +10,7 @@
  *   GEMINI_MODEL     (optional, default gemini-4-hydrogen)
  */
 import express from 'express';
-import { sanitizePlan, validateAiAction, type FileInfo, type IntentResult, type ToolPlan } from './toolsPlanCore.js';
+import { createChatState, geminiToolDeclarations, resolveLocal, sanitizePlan, validateAiAction, type FileInfo, type IntentResult, type ToolPlan } from './toolsPlanCore.js';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
@@ -26,49 +27,7 @@ export interface IntentAction {
   args: Record<string, unknown>;
 }
 
-const TOOLS = [
-  {
-    type: 'function',
-    name: 'pdf_to_image',
-    description: 'Convert pages of ONE PDF file into images (JPG or PNG). Use when the user wants a PDF as image/photo/jpg/png.',
-    parameters: {
-      type: 'object',
-      properties: {
-        format: { type: 'string', enum: ['jpeg', 'png'], description: 'Only if the user asks for a format in THIS message.' },
-        quality: { type: 'string', enum: ['normal', 'high'], description: 'Only if the user asks for a quality in THIS message.' },
-        pages: { type: 'string', description: 'Only the pages the user mentions in THIS message, e.g. "2", "1-3", "7,8", or "all". Omit if pages are not mentioned.' },
-        pages_mode: { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages ("only page 7 and 8", "sirf 7 aur 8"); add = keep previous pages and add these ("page 5 bhi", "also 5"); remove = previous pages minus these ("page 3 hatao", "except 3"). Default replace.' },
-        fileIndex: { type: 'integer', description: 'Index (0-based) of the PDF in the file list. Default: first PDF.' },
-      },
-      required: [],
-    },
-  },
-  {
-    type: 'function',
-    name: 'images_to_pdf',
-    description: 'Combine one or more image files (JPG, PNG, WebP, GIF, HEIC) into ONE PDF.',
-    parameters: {
-      type: 'object',
-      properties: {
-        pageSize: { type: 'string', enum: ['a4', 'fit'], description: 'Only if mentioned in THIS message. a4 = A4 pages, fit = page same as image.' },
-        order: { type: 'string', enum: ['as_uploaded', 'reverse', 'by_name'], description: 'Only if mentioned in THIS message.' },
-      },
-      required: [],
-    },
-  },
-  {
-    type: 'function',
-    name: 'reply',
-    description: 'Reply with a short message and run NO tool. Use for greetings, questions, missing files, wrong file type, or tools that are not available yet (Word, Excel, ZIP, video, compress, merge, etc.).',
-    parameters: {
-      type: 'object',
-      properties: {
-        message: { type: 'string', description: 'Short reply in simple English. Max 2 sentences.' },
-      },
-      required: ['message'],
-    },
-  },
-];
+const TOOLS = geminiToolDeclarations(); // built from the Tool Registry
 
 const SYSTEM_INSTRUCTION = `You are the helper inside India Cyber Cafe's free online Tools page.
 You never touch files. You only choose ONE function to call.
@@ -99,6 +58,29 @@ function toAction(r: IntentResult): IntentAction & { note?: string } {
 function describeContext(prev: ToolPlan | null): string {
   if (!prev) return 'none (first request)';
   return JSON.stringify(prev);
+}
+
+/* ---------------- stats (no secrets, no extra Gemini calls) ---------------- */
+export const toolsStats = {
+  totalMessages: 0, local: 0, clarification: 0, geminiCalls: 0, geminiFailures: 0, geminiCacheHits: 0, blockedResolved: 0,
+  toolUsage: {} as Record<string, number>, since: new Date().toISOString(),
+};
+function countTool(r: IntentResult) { if (r.kind === 'plan') toolsStats.toolUsage[r.plan.tool] = (toolsStats.toolUsage[r.plan.tool] || 0) + 1; }
+export function statsSnapshot() {
+  const t = toolsStats.totalMessages || 0;
+  return { ...toolsStats, localResolutionRate: t ? Math.round(((toolsStats.local + toolsStats.clarification) / t) * 1000) / 10 : 100 };
+}
+
+/* ---------------- same unresolved message -> one Gemini call ---------------- */
+const CACHE_MS = 10 * 60_000;
+const aiCache = new Map<string, { at: number; body: any }>();
+function cacheKey(message: string, files: FileInfo[], context: ToolPlan | null) {
+  return JSON.stringify([message.toLowerCase().replace(/\s+/g, ' ').trim(), files.map(f => [f.type, f.pages]), context]);
+}
+function cacheGet(k: string) { const v = aiCache.get(k); if (v && Date.now() - v.at < CACHE_MS) return v.body; aiCache.delete(k); return null; }
+function cacheSet(k: string, body: any) {
+  aiCache.set(k, { at: Date.now(), body });
+  if (aiCache.size > 2000) for (const [key, v] of aiCache) if (Date.now() - v.at > CACHE_MS) aiCache.delete(key);
 }
 
 /* ---------------- rate limit ---------------- */
@@ -241,16 +223,48 @@ export function createToolsIntentRouter() {
 
     // Never trust the client's context blindly: rebuild it as a clean plan.
     const context = sanitizePlan(req.body?.context, files);
+    const previousPlans = (Array.isArray(req.body?.previousPlans) ? req.body.previousPlans.slice(-10) : [])
+      .map((p: unknown) => sanitizePlan(p, files)).filter(Boolean) as ToolPlan[];
     const history: string[] = Array.isArray(req.body?.history)
       ? req.body.history.slice(-6).map((h: unknown) => String(h ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean)
       : [];
+    const text = message || 'Convert this';
+    toolsStats.totalMessages++;
+
+    // 1) LOCAL ENGINE FIRST. Safeguard: anything it understands never reaches Gemini.
+    const local = resolveLocal(text, files, { ...createChatState(), plan: context, previousPlans, instructions: history });
+    if (local.status !== 'UNRESOLVED') {
+      if (req.body?.unresolved) toolsStats.blockedResolved++;
+      if (local.status === 'RESOLVED') toolsStats.local++; else toolsStats.clarification++;
+      countTool(local.result);
+      return res.json({ success: true, source: 'local', status: local.status, action: toAction(local.result) });
+    }
+
+    // 2) UNRESOLVED -> Gemini fallback (once per identical message).
+    const key = cacheKey(text, files, context);
+    const cached = cacheGet(key);
+    if (cached) { toolsStats.geminiCacheHits++; return res.json(cached); }
+    if (!process.env.GEMINI_API_KEY) {
+      toolsStats.clarification++;
+      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', action: toAction(local.result) });
+    }
     try {
-      const raw = await askGemini(message || 'Convert this', files, context, history);
-      return res.json({ success: true, source: 'ai', action: validateAction(raw, files, message || 'Convert this', context) });
+      toolsStats.geminiCalls++;
+      const raw = await askGemini(text, files, context, history);
+      const result = validateAiAction(raw, text, files, context);
+      countTool(result);
+      const body = { success: true, source: 'ai', status: 'GEMINI', action: toAction(result) };
+      cacheSet(key, body);
+      return res.json(body);
     } catch (e: any) {
+      toolsStats.geminiFailures++;
       console.warn('[tools-intent]', e?.code || '', e?.message || e);
       return res.status(200).json({ success: false, fallback: true, code: e?.code || 'AI_ERROR', status: e?.status, detail: e?.detail });
     }
+  });
+  router.get('/api/tools/stats', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, stats: statsSnapshot() });
   });
   return router;
 }

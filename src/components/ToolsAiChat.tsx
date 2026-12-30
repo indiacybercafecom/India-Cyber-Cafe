@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { CornerLeftUp } from 'lucide-react';
 import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
-import { imagesToPdf } from '../utils/imagesToPdf';
-import { countPdfPages, renderPdfToImages, type RenderedPage } from '../utils/pdfToImages';
+import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
-  askIntent, checkPlan, formatAiTest, runAiTest, describePlan, isImageFile, isPdfFile,
-  type FileInfo, type IntentResult, type ToolPlan,
+  checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatAiTest, formatStats, isPdfFile, isToolsDebug,
+  runAiTest, setPlan, understand,
+  type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
+import { getToolHandler } from '../utils/toolHandlers';
 
 /* AI chat on /tools: AI only picks the tool + settings, the real browser tool does the work. */
 
@@ -15,7 +16,7 @@ interface Attached { id: string; file: File; pages?: number }
 
 type Msg =
   | { id: string; role: 'user'; text: string; files: string[] }
-  | { id: string; role: 'bot'; text: string; offerButtons?: boolean }
+  | { id: string; role: 'bot'; text: string; offerButtons?: boolean; via?: string }
   | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled' }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
@@ -38,10 +39,6 @@ function downloadBlob(blob: Blob, name: string) {
 }
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
-async function pdfPageCount(blob: Blob): Promise<number> {
-  const text = new TextDecoder('latin1').decode(await blob.arrayBuffer());
-  return (text.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
-}
 
 const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Only page 2 as PNG'];
 
@@ -87,9 +84,9 @@ export function ToolsAiChat() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const lastPlan = useRef<ToolPlan | null>(null);
-  const history = useRef<string[]>([]);
+  const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
+  const debug = useRef(isToolsDebug());
   const inputRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -121,13 +118,12 @@ export function ToolsAiChat() {
 
   const infos = (): FileInfo[] => files.map(f => ({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
 
-  const handle = (result: IntentResult) => {
+  const handle = (result: IntentResult, via?: string) => {
     if (result.kind === 'reply') {
-      push({ id: uid(), role: 'bot', text: result.message, offerButtons: result.offerButtons });
+      push({ id: uid(), role: 'bot', text: result.message, offerButtons: result.offerButtons, via });
       return;
     }
-    lastPlan.current = result.plan;
-    if (result.note) push({ id: uid(), role: 'bot', text: result.note });
+    if (result.note || via) push({ id: uid(), role: 'bot', text: result.note || 'Here is the plan.', via });
     push({ id: uid(), role: 'plan', plan: result.plan, state: 'ready' });
   };
 
@@ -142,61 +138,66 @@ export function ToolsAiChat() {
       try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
       return;
     }
+    if (message.toLowerCase().replace(/\s+/g, '') === 'ai-stats') {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      push({ id: uid(), role: 'bot', text: formatStats(await fetchServerStats()) });
+      return;
+    }
     push({ id: uid(), role: 'user', text: message || 'Convert', files: files.map(f => f.file.name) });
     setText('');
     setThinking(true);
     sending.current = true;
     const said = message || 'Convert this';
     try {
-      handle(await askIntent(said, infos(), lastPlan.current, history.current));
+      const u = await understand(said, infos(), chat.current);
+      chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
+      handle(u.result, debug.current ? `${u.handledBy} · ${u.status} · ${u.reason}` : undefined);
     } finally {
-      history.current = [...history.current, said].slice(-6);
       sending.current = false;
       setThinking(false);
     }
   };
 
   const pickTool = (tool: ToolPlan['tool']) => {
-    const prev = lastPlan.current?.tool === tool ? lastPlan.current : null; // keep earlier choices
+    const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
     const plan: ToolPlan = prev ? prev : tool === 'pdf_to_image'
       ? { tool, args: { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 } }
       : { tool, args: { pageSize: 'a4', order: 'as_uploaded' } };
-    handle(checkPlan(plan, infos()));
+    const r = checkPlan(plan, infos());
+    if (r.kind === 'plan') chat.current = setPlan(chat.current, r.plan);
+    handle(r);
   };
 
   const run = async (msgId: string, plan: ToolPlan) => {
     const checked = checkPlan(plan, infos());
     if (checked.kind === 'reply') { push({ id: uid(), role: 'bot', text: checked.message }); return; }
     plan = checked.plan;
-    lastPlan.current = plan;
+    chat.current = setPlan(chat.current, plan);
     setEditing(null);
     setBusy(true);
     patch(msgId, m => (m.role === 'plan' ? { ...m, plan, state: 'running' } : m));
     const progId = uid();
     try {
-      if (plan.tool === 'pdf_to_image') {
-        const src = files[plan.args.fileIndex].file;
-        push({ id: progId, role: 'progress', text: 'Converting', done: 0, total: 0 });
-        const pages = await renderPdfToImages(src, plan.args, (done, total) =>
-          patch(progId, m => (m.role === 'progress' ? { ...m, done, total } : m)));
-        pages.forEach(p => urls.current.push(p.url));
-        setMsgs(prev => prev.filter(m => m.id !== progId));
-        push({ id: uid(), role: 'images', pages, ext: plan.args.format === 'png' ? 'png' : 'jpg', base: baseName(src.name) });
-        if (pages.some(p => p.blankWarning)) push({ id: uid(), role: 'bot', text: 'Some pages look blank (all white). The PDF may really have blank pages, please check.' });
-        showToast(`${pages.length} page${pages.length > 1 ? 's' : ''} converted`);
+      const handler = getToolHandler(plan.tool);
+      if (!handler) throw new Error('This tool is coming soon.');
+      let shown = false;
+      const out = await handler(plan, {
+        files: files.map(f => f.file),
+        onProgress: (label, done, total) => {
+          if (!shown) { shown = true; push({ id: progId, role: 'progress', text: label, done, total }); }
+          else patch(progId, m => (m.role === 'progress' ? { ...m, done, total } : m));
+        },
+      });
+      setMsgs(prev => prev.filter(m => m.id !== progId));
+      if (out.kind === 'images') {
+        out.pages.forEach(p => urls.current.push(p.url));
+        push({ id: uid(), role: 'images', pages: out.pages, ext: out.ext, base: out.base });
       } else {
-        let imgs = files.filter(f => isImageFile(f.file)).map(f => f.file);
-        if (plan.args.order === 'reverse') imgs = [...imgs].reverse();
-        if (plan.args.order === 'by_name') imgs = [...imgs].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-        push({ id: progId, role: 'progress', text: 'Creating PDF', done: 0, total: imgs.length });
-        const blob = await imagesToPdf(imgs, plan.args.pageSize);
-        const count = await pdfPageCount(blob);
-        setMsgs(prev => prev.filter(m => m.id !== progId));
-        const name = imgs.length === 1 ? `${baseName(imgs[0].name)}.pdf` : `images-${imgs.length}-pages.pdf`;
-        push({ id: uid(), role: 'pdf', blob, name, pages: count || imgs.length });
-        if (count && count !== imgs.length) push({ id: uid(), role: 'bot', text: `The PDF has ${count} pages but you added ${imgs.length} photos. Please try again.` });
-        showToast('PDF created');
+        push({ id: uid(), role: 'pdf', blob: out.blob, name: out.name, pages: out.pages });
       }
+      if (out.warning) push({ id: uid(), role: 'bot', text: out.warning });
+      showToast(out.toast);
       patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'done' } : m));
     } catch (e: any) {
       setMsgs(prev => prev.filter(m => m.id !== progId));
@@ -240,6 +241,7 @@ export function ToolsAiChat() {
             if (m.role === 'bot') return (
               <div key={m.id} className="max-w-[90%] space-y-2">
                 <div className="rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap">{m.text}</div>
+                {m.via && <p className="text-[10px] font-mono text-slate-500">{m.via}</p>}
                 {m.offerButtons && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn-outline" onClick={() => pickTool('pdf_to_image')}><IconRenderer name="image" className="w-4 h-4" /> PDF to Image</button>
@@ -256,7 +258,7 @@ export function ToolsAiChat() {
                   ))}
                 </div>
                 {m.state === 'ready' && editing === m.id && (
-                  <PlanEditor plan={m.plan} onChange={plan => { lastPlan.current = plan; patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
+                  <PlanEditor plan={m.plan} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">

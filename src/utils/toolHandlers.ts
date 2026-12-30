@@ -1,0 +1,57 @@
+/**
+ * Execution handlers for registered tools (browser only). The Tool Registry
+ * (src/server/toolsRegistry.ts) describes a tool; this file says how to run it
+ * with the existing conversion code. A new tool registers its handler here.
+ */
+import { imagesToPdf } from './imagesToPdf';
+import { renderPdfToImages, type RenderedPage } from './pdfToImages';
+import { isImageFile, type ToolPlan } from './toolsIntent';
+
+export type ToolOutput =
+  | { kind: 'images'; pages: RenderedPage[]; ext: string; base: string; warning?: string; toast: string }
+  | { kind: 'pdf'; blob: Blob; name: string; pages: number; warning?: string; toast: string };
+
+export interface ToolRunContext {
+  files: File[];
+  onProgress: (label: string, done: number, total: number) => void;
+}
+export type ToolHandler = (plan: ToolPlan, ctx: ToolRunContext) => Promise<ToolOutput>;
+
+const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'file';
+async function pdfPageCount(blob: Blob): Promise<number> {
+  const text = new TextDecoder('latin1').decode(await blob.arrayBuffer());
+  return (text.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+}
+
+const HANDLERS = new Map<string, ToolHandler>();
+export function registerToolHandler(toolId: string, handler: ToolHandler) { HANDLERS.set(toolId, handler); }
+export function getToolHandler(toolId: string): ToolHandler | undefined { return HANDLERS.get(toolId); }
+
+registerToolHandler('pdf_to_image', async (plan, ctx) => {
+  if (plan.tool !== 'pdf_to_image') throw new Error('Wrong tool');
+  const src = ctx.files[plan.args.fileIndex];
+  if (!src) throw new Error('PDF not found. Attach it again with +.');
+  ctx.onProgress('Converting', 0, 0);
+  const pages = await renderPdfToImages(src, plan.args, (done, total) => ctx.onProgress('Converting', done, total));
+  return {
+    kind: 'images', pages, ext: plan.args.format === 'png' ? 'png' : 'jpg', base: baseName(src.name),
+    warning: pages.some(p => p.blankWarning) ? 'Some pages look blank (all white). The PDF may really have blank pages, please check.' : undefined,
+    toast: `${pages.length} page${pages.length > 1 ? 's' : ''} converted`,
+  };
+});
+
+registerToolHandler('images_to_pdf', async (plan, ctx) => {
+  if (plan.tool !== 'images_to_pdf') throw new Error('Wrong tool');
+  let imgs = ctx.files.filter(f => isImageFile(f));
+  if (plan.args.order === 'reverse') imgs = [...imgs].reverse();
+  if (plan.args.order === 'by_name') imgs = [...imgs].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  ctx.onProgress('Creating PDF', 0, imgs.length);
+  const blob = await imagesToPdf(imgs, plan.args.pageSize);
+  const count = await pdfPageCount(blob);
+  const name = imgs.length === 1 ? `${baseName(imgs[0].name)}.pdf` : `images-${imgs.length}-pages.pdf`;
+  return {
+    kind: 'pdf', blob, name, pages: count || imgs.length,
+    warning: count && count !== imgs.length ? `The PDF has ${count} pages but you added ${imgs.length} photos. Please try again.` : undefined,
+    toast: 'PDF created',
+  };
+});

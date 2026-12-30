@@ -1,0 +1,155 @@
+/**
+ * Tool Registry for the /tools chat. Every tool describes itself here once:
+ * id, names/aliases, inputs, outputs, parameters (defaults, readers,
+ * validation), intent patterns, messages and UI labels. The local engine
+ * (toolsPlanCore.ts) and the Gemini fallback both read tools from here, so a
+ * new tool = one new entry + its execution handler (src/utils/toolHandlers.ts).
+ *
+ * Dependency-free: used by the browser and the server.
+ */
+import {
+  isImageFile, isPdfFile, readFormat, readOrder, readPageSize, readQuality,
+  type FileInfo, type ToolId,
+} from './toolsText.js';
+
+export type ParamValue = string | number;
+
+export interface ToolParam {
+  name: string;
+  /** enum: one of `values`; pages: a page selection merged with replace/add/remove. */
+  kind: 'enum' | 'pages';
+  values?: readonly string[];
+  default: string;
+  description: string;
+  /** Read this setting from normalised text; undefined when the message does not mention it. */
+  read?: (s: string) => string | undefined;
+  /** Badge text for the plan card. */
+  label: (v: string) => string;
+}
+
+export interface ToolDefinition {
+  id: ToolId;
+  name: string;
+  aliases: string[];
+  description: string;
+  /** Which attached files this tool works on. */
+  accepts: (f: FileInfo) => boolean;
+  inputLabel: string;
+  /** min files needed; single = uses one file (picks by reference / fileIndex). */
+  input: { min: number; single: boolean };
+  outputs: string[];
+  operations: string[];
+  params: ToolParam[];
+  /** Strong phrases asking for this tool (matched on normalised text). */
+  intentPatterns: RegExp[];
+  /** Words that hint at this tool (weaker). */
+  synonyms: RegExp;
+  messages: { needInput: string; wrongInput: string };
+  ui: { button: string; icon: string };
+}
+
+export const PDF_TO_IMAGE: ToolDefinition = {
+  id: 'pdf_to_image',
+  name: 'PDF to Image',
+  aliases: ['pdf to image', 'pdf to jpg', 'pdf to png', 'pdf se photo', 'pdf ko image'],
+  description: 'Convert pages of ONE PDF file into images (JPG or PNG).',
+  accepts: isPdfFile,
+  inputLabel: 'a PDF',
+  input: { min: 1, single: true },
+  outputs: ['jpeg', 'png'],
+  operations: ['convert', 'select_pages'],
+  params: [
+    { name: 'format', kind: 'enum', values: ['jpeg', 'png'], default: 'jpeg', description: 'Image format.', read: readFormat, label: v => (v === 'png' ? 'PNG' : 'JPG') },
+    { name: 'quality', kind: 'enum', values: ['normal', 'high'], default: 'high', description: 'Render quality.', read: readQuality, label: v => (v === 'high' ? 'High' : 'Normal') },
+    { name: 'pages', kind: 'pages', default: 'all', description: 'Pages to convert, e.g. "all", "2", "1-3", "1,4".', label: v => (v === 'all' ? 'All pages' : `Page ${v}`) },
+  ],
+  intentPatterns: [
+    /\b(to|into|in|as|me|mein|main|ko)\s+(an?\s+)?(images?|img|photos?|pics?|pictures?|jpe?g|png)\b/,
+    /\b(images?|photos?|pics?|jpe?g|png)\s+(bana|banao|banado|bana do|banaiye|bnao|bna|kar|karo|kardo|kar do|chahiye|chaiye|de|do|dedo|me|mein)\b/,
+    /\bpdf\s*(?:2|to|->|→)\s*(images?|jpe?g|png|photos?)\b/,
+    /\b(extract|save|export|download)\b.*\b(images?|photos?|pages?)\b/,
+    /\b(pdf|page|pages)\s+(ko|ka|ke)?\s*(photo|image|jpg|png)\b/,
+  ],
+  synonyms: /\b(images?|img|imgs|photos?|pics?|pictures?|picture|jpe?g|png|tasveer|tasvir|chitra|snaps?|screenshots?)\b/,
+  messages: {
+    needInput: 'PDF to Image needs a PDF file. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. To combine them into a PDF, type "make PDF".',
+  },
+  ui: { button: 'PDF to Image', icon: 'image' },
+};
+
+export const IMAGES_TO_PDF: ToolDefinition = {
+  id: 'images_to_pdf',
+  name: 'Images to PDF',
+  aliases: ['images to pdf', 'photo to pdf', 'jpg to pdf', 'photos ki pdf'],
+  description: 'Combine one or more image files (JPG, PNG, WebP, GIF, HEIC) into ONE PDF.',
+  accepts: isImageFile,
+  inputLabel: 'photos',
+  input: { min: 1, single: false },
+  outputs: ['pdf'],
+  operations: ['combine', 'order', 'page_size'],
+  params: [
+    { name: 'pageSize', kind: 'enum', values: ['a4', 'fit'], default: 'a4', description: 'a4 = A4 pages, fit = page same as image.', read: readPageSize, label: v => (v === 'a4' ? 'A4' : 'Same as image') },
+    { name: 'order', kind: 'enum', values: ['as_uploaded', 'reverse', 'by_name'], default: 'as_uploaded', description: 'Page order.', read: readOrder, label: v => (v === 'reverse' ? 'Reverse order' : v === 'by_name' ? 'By name' : 'Same order') },
+  ],
+  intentPatterns: [
+    /\b(to|into|in|as|me|mein|main|ko|ek|one|single)\s+(an?\s+|ek\s+|one\s+|single\s+)?pdf\b/,
+    /\bpdf\s+(bana|banao|banado|bana do|banaiye|bnao|bna|create|make|generate|chahiye|chaiye|de|do|dedo|kar|karo|kardo)\b/,
+    /\b(make|create|generate|build|prepare)\b.*\bpdf\b/,
+    /\b(combine|merge|join|jod|jodo|milao|mila do|ek saath|ek sath|together)\b/,
+    /\b(images?|photos?|pics?|jpe?g|png)\s*(?:2|to|->|→)\s*pdf\b/,
+  ],
+  synonyms: /\bpdf\b/,
+  messages: {
+    needInput: 'Images to PDF needs photos. Attach them with +.',
+    wrongInput: 'This is a PDF, not a photo. To turn it into images, type "convert to images".',
+  },
+  ui: { button: 'Images to PDF', icon: 'file-text' },
+};
+
+const REGISTRY = new Map<string, ToolDefinition>();
+export function registerTool(def: ToolDefinition): void {
+  if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
+  REGISTRY.set(def.id, def);
+}
+export function unregisterTool(id: string): void { REGISTRY.delete(id); }
+export function getTool(id: unknown): ToolDefinition | undefined { return typeof id === 'string' ? REGISTRY.get(id) : undefined; }
+export function listTools(): ToolDefinition[] { return [...REGISTRY.values()]; }
+
+registerTool(PDF_TO_IMAGE);
+registerTool(IMAGES_TO_PDF);
+
+/** Default args for a tool. */
+export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {
+  const out: Record<string, ParamValue> = {};
+  for (const p of def.params) out[p.name] = p.default;
+  if (def.input.single) out.fileIndex = 0;
+  return out;
+}
+
+/** Gemini function declarations built from the registry (only for the fallback). */
+export function geminiToolDeclarations() {
+  const tools: any[] = listTools().map(def => ({
+    type: 'function',
+    name: def.id,
+    description: def.description,
+    parameters: {
+      type: 'object',
+      properties: Object.fromEntries([
+        ...def.params.map(p => [p.name, p.kind === 'enum'
+          ? { type: 'string', enum: p.values, description: `${p.description} Only if the user asks for it in THIS message.` }
+          : { type: 'string', description: `${p.description} Only the pages mentioned in THIS message. Omit if not mentioned.` }]),
+        ...(def.params.some(p => p.kind === 'pages') ? [['pages_mode', { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages; add = keep previous and add; remove = previous minus these.' }]] : []),
+        ...(def.input.single ? [['fileIndex', { type: 'integer', description: 'Index (0-based) of the file to use.' }]] : []),
+      ]),
+      required: [],
+    },
+  }));
+  tools.push({
+    type: 'function',
+    name: 'reply',
+    description: 'Reply with a short message and run NO tool. Use for questions, missing files, wrong file type, or tools that are not available yet.',
+    parameters: { type: 'object', properties: { message: { type: 'string', description: 'Short reply in simple English. Max 2 sentences.' } } as any, required: ['message'] as any },
+  });
+  return tools;
+}
