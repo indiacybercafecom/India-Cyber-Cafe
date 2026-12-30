@@ -9,6 +9,7 @@ import multer from "multer";
 import { syncAllPublicJson, syncDataType, initializePublicDataOnStartup } from "./src/server/dataSyncRuntime.js";
 import { getMetadataForUrl, injectOpenGraphMetadata, isSocialCrawler } from "./src/server/shareMetadata.js";
 import { driveRouter } from "./src/server/driveRoutes.js";
+import { createToolsIntentRouter } from "./src/server/toolsIntentService.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
 import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
 import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adminImageService.js";
@@ -270,6 +271,8 @@ async function startServer() {
   // Android app Google sign-in bridge (must sit before SPA fallback).
   app.get(/^\/__\/(auth|firebase)\//, proxyFirebaseAuthHelper);
   app.use(createMobileAuthRouter());
+  // AI helper for /tools: picks a tool + settings only (files never uploaded).
+  app.use(createToolsIntentRouter());
 
   const customImageUpload = multer({
     storage: multer.memoryStorage(),

@@ -4,6 +4,7 @@ import { IconRenderer } from '../components/Icons';
 import { SEO } from '../components/SEO';
 import { showToast } from '../components/Toast';
 import { imagesToPdf, type PdfPageSize } from '../utils/imagesToPdf';
+import { ToolsAiChat } from '../components/ToolsAiChat';
 
 const SITE = 'https://b.indiacybercafe.com';
 
@@ -71,6 +72,7 @@ export function Tools() {
         ogType="website"
       />
       <PageHeader title="Tools" subtitle="Free tools that work right in your browser" />
+      <ToolsAiChat />
       <CardGrid
         cards={[
           { id: 'pdf', title: 'PDF Tools', description: 'Convert and work with PDF files.', icon: 'file-text', to: '/tools/pdf' },
