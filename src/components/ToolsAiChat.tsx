@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CornerLeftUp } from 'lucide-react';
 import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
 import { imagesToPdf } from '../utils/imagesToPdf';
@@ -202,8 +203,9 @@ export function ToolsAiChat() {
   const boxClass = drag ? 'border-primary bg-primary/5' : 'border-line bg-white';
 
   return (
+    <div className="max-w-3xl mx-auto w-full space-y-2.5">
     <section
-      className={`rounded-2xl border-2 ${boxClass} shadow-sm p-3 sm:p-5 space-y-3 transition max-w-3xl mx-auto w-full`}
+      className={`rounded-2xl border-2 ${boxClass} shadow-sm p-3 sm:p-5 space-y-3 transition w-full`}
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); addFiles(Array.from(e.dataTransfer.files || [])); }}
@@ -324,15 +326,6 @@ export function ToolsAiChat() {
         </div>
       )}
 
-      {msgs.length === 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {SUGGESTIONS.map(s => (
-            <button key={s} type="button" onClick={() => setText(s)}
-              className="rounded-full border border-line bg-white px-3 py-1 text-xs text-navy hover:border-primary hover:bg-primary/5 transition">{s}</button>
-          ))}
-        </div>
-      )}
-
       <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); send(); }}>
         <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
           className="w-11 h-11 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Attach file">
@@ -357,5 +350,14 @@ export function ToolsAiChat() {
       </form>
 
     </section>
+      <div className="flex flex-wrap justify-center gap-1.5 px-1">
+        {SUGGESTIONS.map(s => (
+          <button key={s} type="button" onClick={() => { setText(s); textRef.current?.focus(); }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-xs text-navy hover:border-primary hover:bg-primary/5 transition">
+            <CornerLeftUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{s}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

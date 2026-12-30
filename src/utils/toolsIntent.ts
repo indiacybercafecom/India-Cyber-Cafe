@@ -22,11 +22,25 @@ export const isPdfFile = (f: { name: string; type: string }) => f.type === 'appl
 export const isImageFile = (f: { name: string; type: string }) =>
   (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
 
-function pagesFromText(t: string): string {
-  const m = t.match(/(?:page|pg|panna|पेज|पृष्ठ)\s*(?:no\.?|number)?\s*(\d+(?:\s*[-–to]+\s*\d+)?(?:\s*,\s*\d+)*)/i)
-    || t.match(/(\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+)*)\s*(?:page|pg|panna|पेज)/i);
-  if (!m) return 'all';
-  return m[1].replace(/\s*(?:to|–)\s*/gi, '-').replace(/\s+/g, '');
+export function pagesFromText(t: string): string {
+  const s = (t || '').toLowerCase();
+  const first = s.match(/first\s+(\d+)\s*(?:pages?|pg)\b/);
+  if (first) return Number(first[1]) > 1 ? `1-${first[1]}` : '1';
+  const before = s.match(/((?:\d+\s*(?:-|to|se|,|and|aur|&)\s*)*\d+)\s*(?:pages?|pg|panna|panne)\b/);
+  if (before) return collectPages(before[1]);
+  const kw = s.search(/\b(pages?|pg|panna|panne)\b|पेज|पृष्ठ/);
+  return kw < 0 ? 'all' : collectPages(s.slice(kw));
+}
+
+function collectPages(text: string): string {
+  const parts: string[] = [];
+  const re = /(\d+)\s*(?:-|–|to|se)\s*(\d+)|(\d+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m[1] && m[2]) parts.push(`${m[1]}-${m[2]}`);
+    else if (m[3]) parts.push(m[3]);
+  }
+  return parts.length ? [...new Set(parts)].join(',') : 'all';
 }
 
 /** Rule-based intent (no AI). Also used to apply follow-ups without AI. */

@@ -13,7 +13,7 @@ const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const RATE_LIMIT = 20; // requests per IP per minute
 const WINDOW_MS = 60_000;
-const TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 20_000;
 const TOOLS = [
     {
         type: 'function',
@@ -65,6 +65,7 @@ Rules:
 - If the needed file is missing or the type is wrong, call reply and say what to attach.
 - If they ask for something not available (Word, Excel, ZIP, video, compress, merge, edit, OCR, etc.), call reply and say it is coming soon. Never pretend.
 - Follow-ups like "PNG me do", "sirf page 2", "ulta order" change settings of the previous tool (given in context).
+- Pages: collect EVERY page the user mentions. "page 2 and page 3" -> "2,3"; "page 2 aur 5" -> "2,5"; "2 se 5" or "2 to 5" -> "2-5".
 - Defaults: format jpeg, quality high, pages all, pageSize a4, order as_uploaded.
 - Reply text: always simple, short, friendly English, even if the user writes in Hindi or Hinglish.`;
 /* ---------------- validation (code double-checks the AI) ---------------- */
@@ -130,47 +131,76 @@ async function askGemini(message, files, context) {
         ? files.map((f, i) => `${i}. ${f.name} | ${f.type || 'unknown'} | ${f.size} bytes${f.pages ? ` | ${f.pages} pages` : ''}`).join('\n')
         : '(no files attached)';
     const input = `Attached files:\n${fileText}\n\nPrevious step: ${context ? JSON.stringify(context).slice(0, 500) : 'none'}\n\nUser: ${message}`;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-    try {
-        const res = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({
-                model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
-                system_instruction: SYSTEM_INSTRUCTION,
-                input,
-                tools: TOOLS,
-                store: false,
-                generation_config: { tool_choice: 'any', temperature: 0 },
-            }),
-            signal: ctrl.signal,
-        });
-        if (!res.ok) {
-            const body = await res.text().catch(() => '');
-            throw Object.assign(new Error(`Gemini ${res.status}: ${body.slice(0, 300)}`), { code: res.status === 429 ? 'AI_LIMIT' : 'AI_ERROR' });
-        }
-        const data = await res.json();
-        const steps = Array.isArray(data?.steps) ? data.steps : Array.isArray(data?.outputs) ? data.outputs : [];
-        const call = steps.find(s => s?.type === 'function_call');
-        if (call?.name) {
-            let args = call.arguments ?? call.args ?? {};
-            if (typeof args === 'string') {
+    const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+    const base = { model, system_instruction: SYSTEM_INSTRUCTION, input, tools: TOOLS, store: false };
+    // Try the richest request first; if the API rejects a field (400), retry with a simpler body.
+    const bodies = [
+        { ...base, generation_config: { tool_choice: 'any', thinking_level: 'low' } },
+        { ...base, generation_config: { tool_choice: 'any' } },
+        { ...base },
+    ];
+    let lastErr = null;
+    for (const body of bodies) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+        try {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                body: JSON.stringify(body),
+                signal: ctrl.signal,
+            });
+            if (!res.ok) {
+                const text = await res.text().catch(() => '');
+                let detail = text.slice(0, 300);
                 try {
-                    args = JSON.parse(args);
+                    detail = JSON.parse(text)?.error?.message || detail;
                 }
-                catch {
-                    args = {};
-                }
+                catch { /* keep raw */ }
+                lastErr = Object.assign(new Error(`Gemini ${res.status}: ${detail}`), {
+                    code: res.status === 429 ? 'AI_LIMIT' : res.status === 401 || res.status === 403 ? 'AI_KEY' : 'AI_ERROR',
+                    status: res.status,
+                    detail: String(detail).slice(0, 300),
+                });
+                if (res.status === 400)
+                    continue; // try simpler body
+                throw lastErr;
             }
-            return { tool: call.name, args };
+            const data = await res.json();
+            return parseInteraction(data);
         }
-        const text = steps.filter(s => s?.type === 'model_output').flatMap(s => s.content || []).filter((c) => c?.type === 'text').map((c) => c.text).join(' ').trim();
-        return { tool: 'reply', args: { message: text } };
+        catch (e) {
+            if (e?.name === 'AbortError')
+                e = Object.assign(new Error('Gemini timeout'), { code: 'AI_TIMEOUT', detail: 'timeout' });
+            if (e === lastErr || e?.code)
+                throw e;
+            lastErr = Object.assign(new Error(e?.message || 'fetch failed'), { code: 'AI_ERROR', detail: String(e?.message || e).slice(0, 300) });
+            throw lastErr;
+        }
+        finally {
+            clearTimeout(timer);
+        }
     }
-    finally {
-        clearTimeout(timer);
+    throw lastErr || Object.assign(new Error('AI failed'), { code: 'AI_ERROR' });
+}
+function parseInteraction(data) {
+    const steps = Array.isArray(data?.steps) ? data.steps : Array.isArray(data?.outputs) ? data.outputs : [];
+    const call = steps.find(s => s?.type === 'function_call');
+    if (call?.name) {
+        let args = call.arguments ?? call.args ?? {};
+        if (typeof args === 'string') {
+            try {
+                args = JSON.parse(args);
+            }
+            catch {
+                args = {};
+            }
+        }
+        return { tool: call.name, args };
     }
+    const text = steps.filter(s => s?.type === 'model_output').flatMap(s => s.content || []).filter((c) => c?.type === 'text').map((c) => c.text).join(' ').trim()
+        || (typeof data?.output_text === 'string' ? data.output_text : '');
+    return { tool: 'reply', args: { message: text } };
 }
 export function createToolsIntentRouter() {
     const router = express.Router();
@@ -195,7 +225,7 @@ export function createToolsIntentRouter() {
         }
         catch (e) {
             console.warn('[tools-intent]', e?.code || '', e?.message || e);
-            return res.status(200).json({ success: false, fallback: true, code: e?.code || 'AI_ERROR' });
+            return res.status(200).json({ success: false, fallback: true, code: e?.code || 'AI_ERROR', status: e?.status, detail: e?.detail });
         }
     });
     return router;
