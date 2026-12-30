@@ -198,8 +198,49 @@ function parseInteraction(data: any): IntentAction {
   return { tool: 'reply', args: { message: text } };
 }
 
+/* ---------------- ai-test: raw health check of the Gemini key + model ---------------- */
+async function aiHealthCheck() {
+  const key = process.env.GEMINI_API_KEY;
+  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const started = Date.now();
+  if (!key) return { success: false, model, ms: 0, code: 'NO_KEY', detail: 'GEMINI_API_KEY is not set on the server.' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ model, input: 'Reply with exactly: AI is working', store: false }),
+      signal: ctrl.signal,
+    });
+    const text = await res.text();
+    const ms = Date.now() - started;
+    let data: any = null;
+    try { data = JSON.parse(text); } catch { /* not json */ }
+    if (!res.ok) {
+      return {
+        success: false, model, ms, status: res.status,
+        code: res.status === 429 ? 'AI_LIMIT' : res.status === 401 || res.status === 403 ? 'AI_KEY' : res.status === 404 ? 'AI_MODEL' : 'AI_ERROR',
+        detail: String(data?.error?.message || text).slice(0, 500),
+      };
+    }
+    const reply = parseInteraction(data);
+    return { success: true, model, ms, status: res.status, reply: String((reply.args as any)?.message || '').slice(0, 300), usage: data?.usage || undefined };
+  } catch (e: any) {
+    return { success: false, model, ms: Date.now() - started, code: e?.name === 'AbortError' ? 'AI_TIMEOUT' : 'AI_ERROR', detail: String(e?.message || e).slice(0, 300) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createToolsIntentRouter() {
   const router = express.Router();
+  router.post('/api/tools/ai-test', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!allow(ip)) return res.status(429).json({ success: false, code: 'RATE_LIMIT', detail: 'Too many requests. Wait a minute.' });
+    return res.json(await aiHealthCheck());
+  });
   router.post('/api/tools/intent', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';

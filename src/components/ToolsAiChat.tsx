@@ -5,7 +5,7 @@ import { showToast } from './Toast';
 import { imagesToPdf } from '../utils/imagesToPdf';
 import { countPdfPages, renderPdfToImages, type RenderedPage } from '../utils/pdfToImages';
 import {
-  askIntent, checkPlan, describePlan, isImageFile, isPdfFile,
+  askIntent, checkPlan, formatAiTest, runAiTest, describePlan, isImageFile, isPdfFile,
   type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 
@@ -132,6 +132,13 @@ export function ToolsAiChat() {
     const message = (raw ?? text).trim();
     if (thinking || busy) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
+    if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      setThinking(true);
+      try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
+      return;
+    }
     push({ id: uid(), role: 'user', text: message || 'Convert', files: files.map(f => f.file.name) });
     setText('');
     setThinking(true);
