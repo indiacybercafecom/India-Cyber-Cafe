@@ -9,6 +9,7 @@
  *   GEMINI_MODEL     (optional, default gemini-4-hydrogen)
  */
 import express from 'express';
+import { sanitizePlan, validateAiAction, type FileInfo, type IntentResult, type ToolPlan } from './toolsPlanCore.js';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
@@ -18,7 +19,7 @@ const TIMEOUT_MS = 20_000;
 
 export type ToolName = 'pdf_to_image' | 'images_to_pdf' | 'reply';
 
-export interface FileInfo { name: string; type: string; size: number; pages?: number }
+export type { FileInfo } from './toolsPlanCore.js';
 
 export interface IntentAction {
   tool: ToolName;
@@ -33,12 +34,13 @@ const TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        format: { type: 'string', enum: ['jpeg', 'png'], description: 'Image format. Default jpeg (JPG).' },
-        quality: { type: 'string', enum: ['normal', 'high'], description: 'Default high.' },
-        pages: { type: 'string', description: 'Pages to convert, e.g. "all", "2", "1-3", "1,4". Default "all".' },
+        format: { type: 'string', enum: ['jpeg', 'png'], description: 'Only if the user asks for a format in THIS message.' },
+        quality: { type: 'string', enum: ['normal', 'high'], description: 'Only if the user asks for a quality in THIS message.' },
+        pages: { type: 'string', description: 'Only the pages the user mentions in THIS message, e.g. "2", "1-3", "7,8", or "all". Omit if pages are not mentioned.' },
+        pages_mode: { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages ("only page 7 and 8", "sirf 7 aur 8"); add = keep previous pages and add these ("page 5 bhi", "also 5"); remove = previous pages minus these ("page 3 hatao", "except 3"). Default replace.' },
         fileIndex: { type: 'integer', description: 'Index (0-based) of the PDF in the file list. Default: first PDF.' },
       },
-      required: ['format', 'quality', 'pages'],
+      required: [],
     },
   },
   {
@@ -48,10 +50,10 @@ const TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        pageSize: { type: 'string', enum: ['a4', 'fit'], description: 'a4 = A4 pages, fit = page same as image. Default a4.' },
-        order: { type: 'string', enum: ['as_uploaded', 'reverse', 'by_name'], description: 'Page order. Default as_uploaded.' },
+        pageSize: { type: 'string', enum: ['a4', 'fit'], description: 'Only if mentioned in THIS message. a4 = A4 pages, fit = page same as image.' },
+        order: { type: 'string', enum: ['as_uploaded', 'reverse', 'by_name'], description: 'Only if mentioned in THIS message.' },
       },
-      required: ['pageSize', 'order'],
+      required: [],
     },
   },
   {
@@ -76,47 +78,27 @@ Rules:
 - Match the tool to the attached files: pdf_to_image needs a PDF; images_to_pdf needs images.
 - If the needed file is missing or the type is wrong, call reply and say what to attach.
 - If they ask for something not available (Word, Excel, ZIP, video, compress, merge, edit, OCR, etc.), call reply and say it is coming soon. Never pretend.
-- Follow-ups like "PNG me do", "sirf page 2", "ulta order" change settings of the previous tool (given in context).
-- Pages: collect EVERY page the user mentions. "page 2 and page 3" -> "2,3"; "page 2 aur 5" -> "2,5"; "2 se 5" or "2 to 5" -> "2-5".
-- Defaults: format jpeg, quality high, pages all, pageSize a4, order as_uploaded.
+- You get the CURRENT SETTINGS (the previous plan). This message is usually a follow-up that changes only part of them.
+- Put in the function call ONLY the settings this message asks to change. Leave every other field out: the server keeps the current value. Never repeat a default just to fill a field.
+- Pages: list EVERY page this message mentions. "page 2 and page 3" -> "2,3"; "page 2 aur 5" -> "2,5"; "2 se 5" / "2 to 5" -> "2-5". Never invent pages.
+- pages_mode: "only/sirf/bas/just page 7 and 8" -> replace; "page 5 bhi / also 5 / add 5" -> add; "page 3 hatao / remove 3 / except 3 / 3 chhod ke" -> remove.
+- Keep the same tool as the current settings unless the user clearly asks for the other one.
 - Reply text: always simple, short, friendly English, even if the user writes in Hindi or Hinglish.`;
 
 /* ---------------- validation (code double-checks the AI) ---------------- */
-function isPdf(f: FileInfo) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); }
-function isImage(f: FileInfo) { return (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name); }
-
-export function normalisePages(raw: unknown): string {
-  const s = String(raw ?? 'all').trim().toLowerCase();
-  if (!s || s === 'all' || s === 'sab' || s === 'sabhi') return 'all';
-  const cleaned = s.replace(/\s+/g, '').replace(/[–—]/g, '-');
-  return /^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(cleaned) ? cleaned : 'all';
+/** Kept for back-compat: validate + merge an AI action into a complete plan or reply. */
+export function validateAction(action: IntentAction, files: FileInfo[], message = '', previous: ToolPlan | null = null): IntentAction & { note?: string } {
+  return toAction(validateAiAction(action, message, files, previous));
 }
 
-export function validateAction(action: IntentAction, files: FileInfo[]): IntentAction {
-  const pdfs = files.filter(isPdf);
-  const imgs = files.filter(isImage);
-  if (action.tool === 'pdf_to_image') {
-    if (!pdfs.length) {
-      return { tool: 'reply', args: { message: imgs.length ? 'These are photos, not a PDF. To combine them into a PDF, type "make PDF".' : 'First attach a PDF file with +.' } };
-    }
-    const a = action.args || {};
-    const format = a.format === 'png' ? 'png' : 'jpeg';
-    const quality = a.quality === 'normal' ? 'normal' : 'high';
-    let fileIndex = Number.isInteger(a.fileIndex) ? Number(a.fileIndex) : -1;
-    if (fileIndex < 0 || fileIndex >= files.length || !isPdf(files[fileIndex])) fileIndex = files.findIndex(isPdf);
-    return { tool: 'pdf_to_image', args: { format, quality, pages: normalisePages(a.pages), fileIndex } };
-  }
-  if (action.tool === 'images_to_pdf') {
-    if (!imgs.length) {
-      return { tool: 'reply', args: { message: pdfs.length ? 'This is a PDF, not a photo. To turn it into images, type "convert to images".' : 'First attach photos with +.' } };
-    }
-    const a = action.args || {};
-    const pageSize = a.pageSize === 'fit' ? 'fit' : 'a4';
-    const order = a.order === 'reverse' || a.order === 'by_name' ? a.order : 'as_uploaded';
-    return { tool: 'images_to_pdf', args: { pageSize, order } };
-  }
-  const msg = String((action.args as any)?.message || '').trim().slice(0, 400);
-  return { tool: 'reply', args: { message: msg || 'I can convert a PDF to images and photos to a PDF. Attach a file and tell me what you need.' } };
+function toAction(r: IntentResult): IntentAction & { note?: string } {
+  if (r.kind === 'reply') return { tool: 'reply', args: { message: r.message } };
+  return { tool: r.plan.tool, args: { ...r.plan.args }, ...(r.note ? { note: r.note } : {}) };
+}
+
+function describeContext(prev: ToolPlan | null): string {
+  if (!prev) return 'none (first request)';
+  return JSON.stringify(prev);
 }
 
 /* ---------------- rate limit ---------------- */
@@ -132,13 +114,14 @@ function allow(ip: string): boolean {
 }
 
 /* ---------------- Gemini call ---------------- */
-async function askGemini(message: string, files: FileInfo[], context: unknown): Promise<IntentAction> {
+async function askGemini(message: string, files: FileInfo[], context: ToolPlan | null, history: string[] = []): Promise<IntentAction> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw Object.assign(new Error('AI not configured'), { code: 'NO_KEY' });
   const fileText = files.length
     ? files.map((f, i) => `${i}. ${f.name} | ${f.type || 'unknown'} | ${f.size} bytes${f.pages ? ` | ${f.pages} pages` : ''}`).join('\n')
     : '(no files attached)';
-  const input = `Attached files:\n${fileText}\n\nPrevious step: ${context ? JSON.stringify(context).slice(0, 500) : 'none'}\n\nUser: ${message}`;
+  const past = history.length ? history.map(h => `- ${h}`).join('\n') : '(none)';
+  const input = `Attached files:\n${fileText}\n\nCURRENT SETTINGS: ${describeContext(context)}\n\nEarlier user messages (oldest first):\n${past}\n\nUser (this message): ${message}`;
 
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   const base = { model, system_instruction: SYSTEM_INSTRUCTION, input, tools: TOOLS, store: false };
@@ -256,9 +239,14 @@ export function createToolsIntentRouter() {
     }));
     if (!message && !files.length) return res.status(400).json({ success: false, error: 'Type a message or attach a file.' });
 
+    // Never trust the client's context blindly: rebuild it as a clean plan.
+    const context = sanitizePlan(req.body?.context, files);
+    const history: string[] = Array.isArray(req.body?.history)
+      ? req.body.history.slice(-6).map((h: unknown) => String(h ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean)
+      : [];
     try {
-      const raw = await askGemini(message || 'Convert this', files, req.body?.context);
-      return res.json({ success: true, source: 'ai', action: validateAction(raw, files) });
+      const raw = await askGemini(message || 'Convert this', files, context, history);
+      return res.json({ success: true, source: 'ai', action: validateAction(raw, files, message || 'Convert this', context) });
     } catch (e: any) {
       console.warn('[tools-intent]', e?.code || '', e?.message || e);
       return res.status(200).json({ success: false, fallback: true, code: e?.code || 'AI_ERROR', status: e?.status, detail: e?.detail });

@@ -88,6 +88,8 @@ export function ToolsAiChat() {
   const [drag, setDrag] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const lastPlan = useRef<ToolPlan | null>(null);
+  const history = useRef<string[]>([]);
+  const sending = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -125,12 +127,13 @@ export function ToolsAiChat() {
       return;
     }
     lastPlan.current = result.plan;
+    if (result.note) push({ id: uid(), role: 'bot', text: result.note });
     push({ id: uid(), role: 'plan', plan: result.plan, state: 'ready' });
   };
 
   const send = async (raw?: string) => {
     const message = (raw ?? text).trim();
-    if (thinking || busy) return;
+    if (thinking || busy || sending.current) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
       push({ id: uid(), role: 'user', text: message, files: [] });
@@ -142,15 +145,20 @@ export function ToolsAiChat() {
     push({ id: uid(), role: 'user', text: message || 'Convert', files: files.map(f => f.file.name) });
     setText('');
     setThinking(true);
+    sending.current = true;
+    const said = message || 'Convert this';
     try {
-      handle(await askIntent(message || 'Convert this', infos(), lastPlan.current));
+      handle(await askIntent(said, infos(), lastPlan.current, history.current));
     } finally {
+      history.current = [...history.current, said].slice(-6);
+      sending.current = false;
       setThinking(false);
     }
   };
 
   const pickTool = (tool: ToolPlan['tool']) => {
-    const plan: ToolPlan = tool === 'pdf_to_image'
+    const prev = lastPlan.current?.tool === tool ? lastPlan.current : null; // keep earlier choices
+    const plan: ToolPlan = prev ? prev : tool === 'pdf_to_image'
       ? { tool, args: { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 } }
       : { tool, args: { pageSize: 'a4', order: 'as_uploaded' } };
     handle(checkPlan(plan, infos()));
@@ -248,7 +256,7 @@ export function ToolsAiChat() {
                   ))}
                 </div>
                 {m.state === 'ready' && editing === m.id && (
-                  <PlanEditor plan={m.plan} onChange={plan => patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x))} />
+                  <PlanEditor plan={m.plan} onChange={plan => { lastPlan.current = plan; patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
