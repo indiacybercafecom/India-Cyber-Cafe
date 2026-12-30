@@ -50,7 +50,7 @@ const TOOLS = [
         parameters: {
             type: 'object',
             properties: {
-                message: { type: 'string', description: 'Short reply in the same language/script as the user (Hindi, Hinglish or English). Max 2 sentences.' },
+                message: { type: 'string', description: 'Short reply in simple English. Max 2 sentences.' },
             },
             required: ['message'],
         },
@@ -66,7 +66,7 @@ Rules:
 - If they ask for something not available (Word, Excel, ZIP, video, compress, merge, edit, OCR, etc.), call reply and say it is coming soon. Never pretend.
 - Follow-ups like "PNG me do", "sirf page 2", "ulta order" change settings of the previous tool (given in context).
 - Defaults: format jpeg, quality high, pages all, pageSize a4, order as_uploaded.
-- Reply text: same language and script as the user, short and friendly.`;
+- Reply text: always simple, short, friendly English, even if the user writes in Hindi or Hinglish.`;
 /* ---------------- validation (code double-checks the AI) ---------------- */
 function isPdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); }
 function isImage(f) { return (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name); }
@@ -82,7 +82,7 @@ export function validateAction(action, files) {
     const imgs = files.filter(isImage);
     if (action.tool === 'pdf_to_image') {
         if (!pdfs.length) {
-            return { tool: 'reply', args: { message: imgs.length ? 'Ye photos hain, PDF nahi. Photos ka PDF banana ho to "PDF banao" likho.' : 'Pehle ek PDF file + se attach karo.' } };
+            return { tool: 'reply', args: { message: imgs.length ? 'These are photos, not a PDF. To combine them into a PDF, type "make PDF".' : 'First attach a PDF file with +.' } };
         }
         const a = action.args || {};
         const format = a.format === 'png' ? 'png' : 'jpeg';
@@ -94,7 +94,7 @@ export function validateAction(action, files) {
     }
     if (action.tool === 'images_to_pdf') {
         if (!imgs.length) {
-            return { tool: 'reply', args: { message: pdfs.length ? 'Ye PDF hai, photo nahi. PDF ko image banana ho to "image me karo" likho.' : 'Pehle photos + se attach karo.' } };
+            return { tool: 'reply', args: { message: pdfs.length ? 'This is a PDF, not a photo. To turn it into images, type "convert to images".' : 'First attach photos with +.' } };
         }
         const a = action.args || {};
         const pageSize = a.pageSize === 'fit' ? 'fit' : 'a4';
@@ -102,7 +102,7 @@ export function validateAction(action, files) {
         return { tool: 'images_to_pdf', args: { pageSize, order } };
     }
     const msg = String(action.args?.message || '').trim().slice(0, 400);
-    return { tool: 'reply', args: { message: msg || 'Main PDF ko image aur photos ko PDF bana sakta hoon. File attach karke batao kya karna hai.' } };
+    return { tool: 'reply', args: { message: msg || 'I can convert a PDF to images and photos to a PDF. Attach a file and tell me what you need.' } };
 }
 /* ---------------- rate limit ---------------- */
 const hits = new Map();
@@ -178,7 +178,7 @@ export function createToolsIntentRouter() {
         res.setHeader('Cache-Control', 'no-store');
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
         if (!allow(ip))
-            return res.status(429).json({ success: false, fallback: true, code: 'RATE_LIMIT', error: 'Thoda ruk kar try karo (1 minute me 20 request).' });
+            return res.status(429).json({ success: false, fallback: true, code: 'RATE_LIMIT', error: 'Too many requests. Please wait a minute and try again.' });
         const message = String(req.body?.message || '').trim().slice(0, 1000);
         const rawFiles = Array.isArray(req.body?.files) ? req.body.files.slice(0, 50) : [];
         const files = rawFiles.map(f => ({
@@ -188,7 +188,7 @@ export function createToolsIntentRouter() {
             pages: Number.isFinite(Number(f?.pages)) && Number(f?.pages) > 0 ? Number(f.pages) : undefined,
         }));
         if (!message && !files.length)
-            return res.status(400).json({ success: false, error: 'Kuch likho ya file attach karo.' });
+            return res.status(400).json({ success: false, error: 'Type a message or attach a file.' });
         try {
             const raw = await askGemini(message || 'Convert this', files, req.body?.context);
             return res.json({ success: true, source: 'ai', action: validateAction(raw, files) });

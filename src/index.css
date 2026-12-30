@@ -170,3 +170,14 @@
 .app-safe-inset.overflow-y-auto {
   padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
 }
+
+/* Hide scrollbar but keep scrolling (AI chat input). */
+.no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

@@ -39,10 +39,10 @@ export function guessIntent(text: string, files: FileInfo[], previous?: ToolPlan
   const unsupported = files.filter(f => !isPdfFile(f) && !isImageFile(f));
 
   if (!files.length && !previous) {
-    return { kind: 'reply', source: 'rules', message: 'Pehle + se file attach karo (PDF ya photos), phir likho kya karna hai.' };
+    return { kind: 'reply', source: 'rules', message: 'First attach a file (PDF or photos) with +, then type what you want.' };
   }
   if (files.length && unsupported.length === files.length) {
-    return { kind: 'reply', source: 'rules', message: `${unsupported[0].name}: is type ki file ka tool abhi coming soon hai. Abhi PDF aur photos (JPG, PNG, WebP, GIF, HEIC) chalte hain.` };
+    return { kind: 'reply', source: 'rules', message: `${unsupported[0].name}: a tool for this file type is coming soon. Right now PDF and photos (JPG, PNG, WebP, GIF, HEIC) are supported.` };
   }
 
   const choosePdfToImage = pdfIdx >= 0 && (!imgs.length || (wantsImage && !wantsPdf));
@@ -74,7 +74,7 @@ export function guessIntent(text: string, files: FileInfo[], previous?: ToolPlan
       },
     };
   }
-  return { kind: 'reply', source: 'rules', offerButtons: true, message: 'Samajh nahi aaya. Neeche se tool chuno ya PDF / photos attach karo.' };
+  return { kind: 'reply', source: 'rules', offerButtons: true, message: 'Sorry, I did not understand. Pick a tool below or attach a PDF or photos.' };
 }
 
 /** Code double-check of whatever plan we got (AI or rules). */
@@ -82,10 +82,10 @@ export function checkPlan(plan: ToolPlan, files: FileInfo[]): IntentResult {
   if (plan.tool === 'pdf_to_image') {
     let idx = plan.args.fileIndex;
     if (!(idx >= 0 && idx < files.length && isPdfFile(files[idx]))) idx = files.findIndex(isPdfFile);
-    if (idx < 0) return { kind: 'reply', source: 'rules', message: 'PDF to Image ke liye ek PDF file chahiye. + se PDF attach karo.' };
+    if (idx < 0) return { kind: 'reply', source: 'rules', message: 'PDF to Image needs a PDF file. Attach one with +.' };
     return { kind: 'plan', source: 'rules', plan: { tool: 'pdf_to_image', args: { ...plan.args, fileIndex: idx } } };
   }
-  if (!files.some(isImageFile)) return { kind: 'reply', source: 'rules', message: 'Images to PDF ke liye photos chahiye. + se photos attach karo.' };
+  if (!files.some(isImageFile)) return { kind: 'reply', source: 'rules', message: 'Images to PDF needs photos. Attach them with +.' };
   return { kind: 'plan', source: 'rules', plan };
 }
 

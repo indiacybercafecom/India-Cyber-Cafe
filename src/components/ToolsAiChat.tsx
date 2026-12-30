@@ -42,7 +42,7 @@ async function pdfPageCount(blob: Blob): Promise<number> {
   return (text.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
 }
 
-const SUGGESTIONS = ['Is PDF ko image me karo', 'Photos ka PDF banao', 'Sirf page 2 PNG me do'];
+const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Only page 2 as PNG'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -73,7 +73,7 @@ function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
       <Toggle value={a.pageSize} options={[['a4', 'A4'], ['fit', 'Same as image']]} onChange={v => onChange({ ...plan, args: { ...a, pageSize: v } })} />
-      <Toggle value={a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Ulta'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v } })} />
+      <Toggle value={a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v } })} />
     </div>
   );
 }
@@ -88,10 +88,17 @@ export function ToolsAiChat() {
   const [editing, setEditing] = useState<string | null>(null);
   const lastPlan = useRef<ToolPlan | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
 
   useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), []);
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs, thinking]);
 
   const push = (m: Msg) => setMsgs(prev => [...prev, m]);
@@ -124,7 +131,7 @@ export function ToolsAiChat() {
     const message = (raw ?? text).trim();
     if (thinking || busy) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
-    push({ id: uid(), role: 'user', text: message || 'Convert karo', files: files.map(f => f.file.name) });
+    push({ id: uid(), role: 'user', text: message || 'Convert', files: files.map(f => f.file.name) });
     setText('');
     setThinking(true);
     try {
@@ -159,7 +166,7 @@ export function ToolsAiChat() {
         pages.forEach(p => urls.current.push(p.url));
         setMsgs(prev => prev.filter(m => m.id !== progId));
         push({ id: uid(), role: 'images', pages, ext: plan.args.format === 'png' ? 'png' : 'jpg', base: baseName(src.name) });
-        if (pages.some(p => p.blankWarning)) push({ id: uid(), role: 'bot', text: 'Kuch page khaali (safed) dikh rahe hain. PDF me waqai khaali page ho sakta hai, check kar lo.' });
+        if (pages.some(p => p.blankWarning)) push({ id: uid(), role: 'bot', text: 'Some pages look blank (all white). The PDF may really have blank pages, please check.' });
         showToast(`${pages.length} page${pages.length > 1 ? 's' : ''} converted`);
       } else {
         let imgs = files.filter(f => isImageFile(f.file)).map(f => f.file);
@@ -171,14 +178,14 @@ export function ToolsAiChat() {
         setMsgs(prev => prev.filter(m => m.id !== progId));
         const name = imgs.length === 1 ? `${baseName(imgs[0].name)}.pdf` : `images-${imgs.length}-pages.pdf`;
         push({ id: uid(), role: 'pdf', blob, name, pages: count || imgs.length });
-        if (count && count !== imgs.length) push({ id: uid(), role: 'bot', text: `PDF me ${count} page bane, photos ${imgs.length} thi. Dobara try karo.` });
+        if (count && count !== imgs.length) push({ id: uid(), role: 'bot', text: `The PDF has ${count} pages but you added ${imgs.length} photos. Please try again.` });
         showToast('PDF created');
       }
       patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'done' } : m));
     } catch (e: any) {
       setMsgs(prev => prev.filter(m => m.id !== progId));
       patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'ready' } : m));
-      const msg = e?.name === 'PasswordException' ? 'Ye PDF password se locked hai.' : (e?.message || 'Kuch galat ho gaya, dobara try karo.');
+      const msg = e?.name === 'PasswordException' ? 'This PDF is password protected.' : (e?.message || 'Something went wrong. Please try again.');
       push({ id: uid(), role: 'bot', text: msg });
     } finally {
       setBusy(false);
@@ -202,18 +209,8 @@ export function ToolsAiChat() {
       onDrop={e => { e.preventDefault(); setDrag(false); addFiles(Array.from(e.dataTransfer.files || [])); }}
       aria-label="AI tools chat"
     >
-      <div className="flex items-center gap-2">
-        <span className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-          <IconRenderer name="bolt" className="w-4 h-4 text-navy" />
-        </span>
-        <div className="min-w-0">
-          <p className="font-bold text-navy text-sm sm:text-base leading-tight">AI se kaam karwao</p>
-          <p className="text-xs text-slate-500 leading-tight">File daalo aur likho kya karna hai, Hindi ya English me</p>
-        </div>
-      </div>
-
       {(msgs.length > 0 || thinking) && (
-        <div ref={listRef} className="max-h-[28rem] overflow-y-auto space-y-2.5 pr-1">
+        <div ref={listRef} className="no-scrollbar max-h-[28rem] overflow-y-auto space-y-2.5">
           {msgs.map(m => {
             if (m.role === 'user') return (
               <div key={m.id} className="flex justify-end">
@@ -250,12 +247,12 @@ export function ToolsAiChat() {
                       <IconRenderer name="bolt" className="w-4 h-4" /> Start
                     </button>
                     <button type="button" className="btn-outline" disabled={busy} onClick={() => setEditing(editing === m.id ? null : m.id)}>
-                      {editing === m.id ? 'Done' : 'Badlo'}
+                      {editing === m.id ? 'Done' : 'Change'}
                     </button>
                   </div>
                 )}
-                {m.state === 'running' && <p className="text-xs text-slate-500 pt-2">Chal raha hai…</p>}
-                {m.state === 'done' && <p className="text-xs text-green-700 font-semibold pt-2">✓ Ho gaya</p>}
+                {m.state === 'running' && <p className="text-xs text-slate-500 pt-2">Working…</p>}
+                {m.state === 'done' && <p className="text-xs text-green-700 font-semibold pt-2">✓ Done</p>}
               </div>
             );
             if (m.role === 'progress') return (
@@ -308,7 +305,7 @@ export function ToolsAiChat() {
               </div>
             );
           })}
-          {thinking && <p className="text-sm text-slate-500 flex items-center gap-2"><IconRenderer name="refresh" className="w-4 h-4 animate-spin" /> Samajh raha hoon…</p>}
+          {thinking && <p className="text-sm text-slate-500 flex items-center gap-2"><IconRenderer name="refresh" className="w-4 h-4 animate-spin" /> Thinking…</p>}
         </div>
       )}
 
@@ -342,12 +339,13 @@ export function ToolsAiChat() {
           <IconRenderer name="plus" className="w-5 h-5" />
         </button>
         <textarea
+          ref={textRef}
           value={text}
           rows={1}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder="Jaise: is pdf ko image me karo"
-          className="flex-1 min-h-11 max-h-32 resize-none rounded-xl border border-line px-3 py-2.5 text-sm text-navy focus:outline-none focus:border-primary"
+          placeholder="Example: convert this PDF to images"
+          className="no-scrollbar flex-1 min-h-11 max-h-40 overflow-y-auto resize-none rounded-xl border border-line px-3 py-2.5 text-sm leading-5 text-navy focus:outline-none focus:border-primary"
           aria-label="Command"
         />
         <button type="submit" disabled={thinking || busy}
@@ -358,10 +356,6 @@ export function ToolsAiChat() {
           onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
       </form>
 
-      <p className="flex items-center justify-center gap-2 text-[11px] text-slate-500 text-center">
-        <IconRenderer name="shield-check" className="w-3.5 h-3.5 text-status-success" />
-        Files aapke device pe hi rehti hain. AI ko sirf aapka text aur file ka naam/size jaata hai.
-      </p>
     </section>
   );
 }
