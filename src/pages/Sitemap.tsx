@@ -21,6 +21,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
     { name: 'All Digital & CSC Services', path: '/services', desc: 'Complete catalog of online government schemes, Aadhaar UCL, GST, PAN, and certificates' },
     { name: 'Official Price List & Charges', path: '/price-list', desc: 'Transparent fee schedule, government charges, and processing turnaround timelines' },
     { name: 'Online Store - PVC Cards & Devices', path: '/store', desc: 'High-durability smart ID cards, biometric RD service scanners, and student medical guides' },
+    { name: 'Free PDF & Image Tools', path: '/tools', desc: 'Convert PDF to image and images to PDF right in your browser' },
     { name: 'Government Forms & PDF Documents', path: '/forms-documents', desc: 'Free verified PDF application formats, state affidavits, and official document downloads' },
     { name: 'About India Cyber Cafe', path: '/about', desc: 'Company mission, Singrauli operational hub, team ethics, and citizen service commitment' },
     { name: 'Contact & Grievance Redressal', path: '/contact', desc: 'Customer support hotline, email, Singrauli physical address, and grievance desk' },

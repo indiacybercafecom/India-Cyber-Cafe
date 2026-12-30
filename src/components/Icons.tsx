@@ -61,6 +61,7 @@ import {
   Copy,
   HardDrive,
   Folder,
+  Wrench,
   Image,
   Save
 } from 'lucide-react';
@@ -142,6 +143,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName.includes('id-card')) return <Icons.IdCard className={className} />;
   if (lowerName.includes('hard-drive') || lowerName.includes('drive')) return <HardDrive className={className} />;
   if (lowerName.includes('folder')) return <Folder className={className} />;
+  if (lowerName.includes('wrench') || lowerName === 'tools') return <Wrench className={className} />;
   if (lowerName.includes('house') || lowerName.includes('home')) return <Icons.Home className={className} />;
   if (lowerName.includes('layer-group')) return <Icons.Layers className={className} />;
   if (lowerName.includes('list-check')) return <Icons.ClipboardList className={className} />;

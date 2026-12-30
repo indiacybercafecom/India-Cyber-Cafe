@@ -19,6 +19,7 @@ export function Sidebar({ isOpen, onClose, user, onNavigate, onLogout }: Sidebar
     { id: 'services', label: 'Services', icon: 'layer-group' },
     { id: 'price-list', label: 'Price List', icon: 'receipt-view-pricing' },
     { id: 'forms-documents', label: 'Forms & Documents', icon: 'file-text' },
+    { id: 'tools', label: 'Tools', icon: 'wrench' },
     { id: 'my-documents', label: 'My Documents', icon: 'hard-drive' },
     { id: 'store', label: 'Store', icon: 'shopping-bag' },
     { id: 'track', label: 'My Applications', icon: 'list-check' },

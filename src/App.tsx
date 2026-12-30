@@ -64,6 +64,11 @@ const FormsDocumentDetail = lazy(() => import('./pages/FormsDocuments').then(m =
 const MyDocuments = lazy(() => import('./pages/MyDocuments').then(m => ({ default: m.MyDocuments })));
 const AccountDeletion = lazy(() => import('./pages/AccountDeletion').then(m => ({ default: m.AccountDeletion })));
 const Sitemap = lazy(() => import('./pages/Sitemap').then(m => ({ default: m.Sitemap })));
+const Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
+const PdfTools = lazy(() => import('./pages/Tools').then(m => ({ default: m.PdfTools })));
+const ImageTools = lazy(() => import('./pages/Tools').then(m => ({ default: m.ImageTools })));
+const PdfToImage = lazy(() => import('./pages/Tools').then(m => ({ default: m.PdfToImage })));
+const ImageToPdf = lazy(() => import('./pages/Tools').then(m => ({ default: m.ImageToPdf })));
 
 // Preload function
 const preloadPages = () => {
@@ -534,6 +539,12 @@ function AppContent() {
             <Route path="/404" element={<NotFound />} />
             {/* Services - public data only */}
             <Route path="/services" element={<Services services={services} />} />
+            {/* Tools - client-side only, no data */}
+            <Route path="/tools" element={<Tools />} />
+            <Route path="/tools/pdf" element={<PdfTools />} />
+            <Route path="/tools/pdf/pdf-to-image" element={<PdfToImage />} />
+            <Route path="/tools/image" element={<ImageTools />} />
+            <Route path="/tools/image/image-to-pdf" element={<ImageToPdf />} />
             <Route path="/price-list" element={<PriceList services={services} products={products} categories={productCategories} />} />
             <Route path="/forms-documents" element={<FormsDocuments />} />
             <Route path="/forms-documents/:categorySlug/:pdfSlug" element={<FormsDocumentDetail />} />
