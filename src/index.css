@@ -51,7 +51,7 @@
   *::before,
   *::after {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-primary) transparent;
+    scrollbar-color: var(--color-navy) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -64,7 +64,7 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background: var(--color-primary);
+    background: var(--color-navy);
     border: 0;
   }
 
