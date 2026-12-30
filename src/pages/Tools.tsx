@@ -43,8 +43,8 @@ function CardGrid({ cards }: { cards: ToolCard[] }) {
             {soon && (
               <span className="badge absolute top-3 right-3 bg-amber-100 text-amber-800 border border-amber-200">Coming Soon</span>
             )}
-            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition overflow-hidden ${soon ? 'bg-slate-100' : 'bg-primary/10 group-hover:rotate-12 active:rotate-12'}`}>
-              <IconRenderer name={card.icon} className={`w-5 h-5 sm:w-8 sm:h-8 transition ${soon ? 'text-slate-400' : 'text-navy group-hover:text-primary active:text-primary'}`} />
+            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition overflow-hidden ${soon ? 'bg-slate-100' : 'bg-primary/10'}`}>
+              <IconRenderer name={card.icon} className={`w-5 h-5 sm:w-8 sm:h-8 ${soon ? 'text-slate-400' : 'text-navy'}`} />
             </div>
             <h3 className="text-base sm:text-lg font-bold text-navy mb-1 sm:mb-2 line-clamp-2">{card.title}</h3>
             <p className="text-slate-500 text-xs sm:text-sm line-clamp-2">{card.description}</p>
@@ -126,26 +126,60 @@ function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+export function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 function baseName(name: string) {
   return name.replace(/\.[^.]+$/, '') || 'file';
 }
 
-function DropZone({ accept, multiple, label, hint, onFiles }: { accept: string; multiple?: boolean; label: string; hint: string; onFiles: (files: File[]) => void }) {
+const CHECK_SVG = (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><polyline points="20 6 9 17 4 12" /></svg>
+);
+
+function DropZone({ accept, multiple, label, hint, selectedText, selectedSub, changeText, onFiles }: {
+  accept: string; multiple?: boolean; label: string; hint: string;
+  /** When set, the box turns green like the Apply form's upload field. */
+  selectedText?: string; selectedSub?: string; changeText?: string;
+  onFiles: (files: File[]) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
+  const selected = Boolean(selectedText);
+  const boxClass = selected
+    ? 'border-solid border-green-500 bg-green-50'
+    : drag ? 'border-dashed border-primary bg-primary/5' : 'border-dashed border-slate-300 hover:border-primary hover:bg-primary/5';
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-live="polite"
       onClick={() => inputRef.current?.click()}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click(); } }}
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer.files || [])); }}
-      className={`cursor-pointer rounded-2xl border-2 border-dashed bg-white p-6 sm:p-10 text-center transition-colors ${drag ? 'border-navy bg-surface-muted' : 'border-slate-200 hover:border-line-strong'}`}
+      className={`cursor-pointer rounded-xl border-2 p-5 sm:p-8 flex flex-col items-center justify-center gap-1.5 text-center transition min-w-0 ${boxClass}`}
     >
-      <div className="w-12 h-12 sm:w-16 sm:h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-3">
-        <IconRenderer name="upload" className="w-5 h-5 sm:w-8 sm:h-8 text-navy" />
-      </div>
-      <p className="font-bold text-navy text-sm sm:text-base">{label}</p>
-      <p className="text-xs sm:text-sm text-slate-500 mt-1">{hint}</p>
+      {selected ? (
+        <>
+          <span className="flex items-center justify-center w-10 h-10 rounded-full bg-green-500 shrink-0" aria-hidden="true">{CHECK_SVG}</span>
+          <span className="text-sm sm:text-base font-bold text-green-700 leading-snug">✓ {selectedText}</span>
+          {selectedSub && <span className="text-sm text-slate-700 leading-snug break-all max-w-full px-1">{selectedSub}</span>}
+          <span className="text-xs sm:text-sm text-slate-500 underline underline-offset-2">{changeText || 'Tap to change file'}</span>
+        </>
+      ) : (
+        <>
+          <span className="w-12 h-12 sm:w-14 sm:h-14 bg-primary/10 rounded-full flex items-center justify-center mb-1">
+            <IconRenderer name="upload" className="w-6 h-6 sm:w-7 sm:h-7 text-primary-dark" />
+          </span>
+          <span className="font-bold text-navy text-sm sm:text-base">{label}</span>
+          <span className="text-xs sm:text-sm text-slate-500">{hint}</span>
+        </>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -246,7 +280,15 @@ export function PdfToImage() {
       <SEO title="PDF to Image Converter - PDF to JPG / PNG" description="Convert PDF pages to JPG or PNG images for free. Works in your browser, files never leave your device." url={`${SITE}/tools/pdf/pdf-to-image`} keywords="PDF to image, PDF to JPG, PDF to PNG, convert PDF" ogType="website" />
       <PageHeader title="PDF to Image" subtitle="Convert every page of a PDF into an image" />
 
-      <DropZone accept="application/pdf,.pdf" label={file ? file.name : 'Choose a PDF file'} hint={file ? 'Tap to choose a different PDF' : 'Tap to select or drag and drop'} onFiles={pick} />
+      <DropZone
+        accept="application/pdf,.pdf"
+        label="Click to upload PDF / PDF अपलोड करें"
+        hint="Tap to select or drag and drop"
+        selectedText={file ? 'PDF Selected / PDF चुनी गई' : undefined}
+        selectedSub={file ? `${file.name} (${formatSize(file.size)})` : undefined}
+        changeText="Tap to change PDF"
+        onFiles={pick}
+      />
 
       {file && (
         <div className="rounded-2xl border border-line bg-white p-4 sm:p-6 shadow-sm space-y-4">
@@ -285,7 +327,7 @@ export function PdfToImage() {
       {pages.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="font-bold text-navy text-sm sm:text-base">{pages.length} image{pages.length > 1 ? 's' : ''}</p>
+            <p className="font-bold text-navy text-sm sm:text-base">{pages.length} image{pages.length > 1 ? 's' : ''} <span className="font-medium text-slate-500 tabular">· {formatSize(pages.reduce((t, p) => t + p.blob.size, 0))} total</span></p>
             {!busy && pages.length > 1 && (
               <button type="button" className="btn-outline" onClick={downloadAll}>
                 <IconRenderer name="download" className="w-4 h-4" /> Download All
@@ -295,6 +337,10 @@ export function PdfToImage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {pages.map(p => (
               <div key={p.index} className="rounded-2xl border border-line bg-white p-2 shadow-sm flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+                  <span className="badge bg-surface-muted text-navy border border-line tabular">{formatSize(p.blob.size)}</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase">{ext}</span>
+                </div>
                 <div className="aspect-[3/4] bg-surface-muted rounded-xl overflow-hidden flex items-center justify-center">
                   <img src={p.url} alt={`Page ${p.index}`} className="max-w-full max-h-full object-contain" />
                 </div>
@@ -323,6 +369,7 @@ export function ImageToPdf() {
   const [images, setImages] = useState<PickedImage[]>([]);
   const [pageSize, setPageSize] = useState<PdfPageSize>('a4');
   const [busy, setBusy] = useState(false);
+  const [lastPdf, setLastPdf] = useState<{ name: string; size: number } | null>(null);
   const urlsRef = useRef<string[]>([]);
 
   useEffect(() => () => urlsRef.current.forEach(u => URL.revokeObjectURL(u)), []);
@@ -336,6 +383,7 @@ export function ImageToPdf() {
       return { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file, url };
     });
     setImages(prev => [...prev, ...next]);
+    setLastPdf(null);
   };
 
   const move = (i: number, dir: -1 | 1) => setImages(prev => {
@@ -346,7 +394,7 @@ export function ImageToPdf() {
     return copy;
   });
 
-  const remove = (id: string) => setImages(prev => prev.filter(p => p.id !== id));
+  const remove = (id: string) => { setImages(prev => prev.filter(p => p.id !== id)); setLastPdf(null); };
 
   const create = async () => {
     if (!images.length) return;
@@ -355,6 +403,7 @@ export function ImageToPdf() {
       const blob = await imagesToPdf(images.map(i => i.file), pageSize);
       const name = images.length === 1 ? `${baseName(images[0].file.name)}.pdf` : `images-${images.length}-pages.pdf`;
       downloadBlob(blob, name);
+      setLastPdf({ name, size: blob.size });
       showToast('PDF created');
     } catch (e: any) {
       showToast(e?.message || 'Could not create PDF', 'error');
@@ -368,7 +417,16 @@ export function ImageToPdf() {
       <SEO title="Images to PDF Converter - JPG to PDF" description="Combine JPG, PNG and other photos into one PDF for free. Works in your browser, files never leave your device." url={`${SITE}/tools/image/image-to-pdf`} keywords="image to PDF, JPG to PDF, PNG to PDF, photo to PDF" ogType="website" />
       <PageHeader title="Images to PDF" subtitle="Combine photos into a single PDF file" />
 
-      <DropZone accept="image/*" multiple label={images.length ? 'Add more images' : 'Choose images'} hint="JPG, PNG, WebP and more. Tap to select or drag and drop" onFiles={add} />
+      <DropZone
+        accept="image/*"
+        multiple
+        label="Click to upload images / फोटो अपलोड करें"
+        hint="JPG, PNG, WebP and more. Tap to select or drag and drop"
+        selectedText={images.length ? `${images.length} Image${images.length > 1 ? 's' : ''} Selected / फोटो चुनी गई` : undefined}
+        selectedSub={images.length ? `${formatSize(images.reduce((t, i) => t + i.file.size, 0))} total` : undefined}
+        changeText="Tap to add more"
+        onFiles={add}
+      />
 
       {images.length > 0 && (
         <>
@@ -378,6 +436,7 @@ export function ImageToPdf() {
                 <div className="relative aspect-[3/4] bg-surface-muted rounded-xl overflow-hidden flex items-center justify-center">
                   <img src={img.url} alt={img.file.name} className="max-w-full max-h-full object-contain" />
                   <span className="absolute top-2 left-2 badge bg-navy text-white">{i + 1}</span>
+                  <span className="absolute bottom-2 left-2 badge bg-white/90 text-navy border border-line tabular">{formatSize(img.file.size)}</span>
                   <button type="button" onClick={() => remove(img.id)} title="Remove"
                     className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 border border-line text-status-danger flex items-center justify-center hover:bg-status-danger-bg transition">
                     <IconRenderer name="trash" className="w-4 h-4" />
@@ -414,6 +473,13 @@ export function ImageToPdf() {
               <IconRenderer name={busy ? 'refresh' : 'download'} className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
               {busy ? 'Creating PDF...' : `Create PDF (${images.length} page${images.length > 1 ? 's' : ''})`}
             </button>
+            {lastPdf && !busy && (
+              <div className="flex items-center gap-2 p-2.5 bg-green-50 rounded-lg border border-green-200 text-sm text-slate-700 min-w-0" role="status">
+                <span className="text-green-600 font-bold shrink-0">✓</span>
+                <span className="flex-1 min-w-0 break-all leading-snug">{lastPdf.name}</span>
+                <span className="shrink-0 text-xs font-semibold text-slate-600 tabular">{formatSize(lastPdf.size)}</span>
+              </div>
+            )}
           </div>
         </>
       )}
