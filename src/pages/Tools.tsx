@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { SEO } from '../components/SEO';
 import { showToast } from '../components/Toast';
-import { imagesToPdf, type PdfPageSize } from '../utils/imagesToPdf';
+import { imagesToPdf, type PdfPageSize, type PdfOrientation } from '../utils/imagesToPdf';
 import { ToolsAiChat } from '../components/ToolsAiChat';
 
 const SITE = 'https://b.indiacybercafe.com';
@@ -370,6 +370,7 @@ interface PickedImage { id: string; file: File; url: string }
 export function ImageToPdf() {
   const [images, setImages] = useState<PickedImage[]>([]);
   const [pageSize, setPageSize] = useState<PdfPageSize>('a4');
+  const [orientation, setOrientation] = useState<PdfOrientation>('auto');
   const [busy, setBusy] = useState(false);
   const [lastPdf, setLastPdf] = useState<{ name: string; size: number } | null>(null);
   const urlsRef = useRef<string[]>([]);
@@ -402,7 +403,7 @@ export function ImageToPdf() {
     if (!images.length) return;
     setBusy(true);
     try {
-      const blob = await imagesToPdf(images.map(i => i.file), pageSize);
+      const blob = await imagesToPdf(images.map(i => i.file), pageSize, orientation);
       const name = images.length === 1 ? `${baseName(images[0].file.name)}.pdf` : `images-${images.length}-pages.pdf`;
       downloadBlob(blob, name);
       setLastPdf({ name, size: blob.size });
@@ -471,6 +472,20 @@ export function ImageToPdf() {
                 ))}
               </div>
             </div>
+            {pageSize === 'a4' && (
+              <div>
+                <p className="text-xs font-bold text-slate-500 mb-2">Orientation</p>
+                <div className="flex gap-2">
+                  {([['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']] as const).map(([v, l]) => (
+                    <button key={v} type="button" disabled={busy} onClick={() => setOrientation(v)}
+                      className={`flex-1 min-h-11 rounded-xl border text-sm font-semibold transition-colors ${orientation === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500 mt-1.5">{orientation === 'auto' ? 'Each page turns to fit its photo.' : orientation === 'portrait' ? 'All pages standing (tall).' : 'All pages sideways (wide).'}</p>
+              </div>
+            )}
             <button type="button" className="btn-primary w-full" disabled={busy} onClick={create}>
               <IconRenderer name={busy ? 'refresh' : 'download'} className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
               {busy ? 'Creating PDF...' : `Create PDF (${images.length} page${images.length > 1 ? 's' : ''})`}

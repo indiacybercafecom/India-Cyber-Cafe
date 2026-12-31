@@ -7,7 +7,7 @@
  *
  * Dependency-free: used by the browser and the server.
  */
-import { isImageFile, isPdfFile, readFormat, readOrder, readPageSize, readQuality, } from './toolsText.js';
+import { isImageFile, isPdfFile, readFormat, readOrder, readOrientation, readPageSize, readQuality, } from './toolsText.js';
 export const PDF_TO_IMAGE = {
     id: 'pdf_to_image',
     name: 'PDF to Image',
@@ -46,9 +46,10 @@ export const IMAGES_TO_PDF = {
     inputLabel: 'photos',
     input: { min: 1, single: false },
     outputs: ['pdf'],
-    operations: ['combine', 'order', 'page_size'],
+    operations: ['combine', 'order', 'page_size', 'orientation'],
     params: [
         { name: 'pageSize', kind: 'enum', values: ['a4', 'fit'], default: 'a4', description: 'a4 = A4 pages, fit = page same as image.', read: readPageSize, label: v => (v === 'a4' ? 'A4' : 'Same as image') },
+        { name: 'orientation', kind: 'enum', values: ['auto', 'portrait', 'landscape'], default: 'auto', description: 'A4 page direction. auto = each page follows its photo (wide photo -> landscape), portrait = all pages standing, landscape = all pages sideways.', read: readOrientation, label: v => (v === 'portrait' ? 'Portrait' : v === 'landscape' ? 'Landscape' : 'Auto orientation') },
         { name: 'order', kind: 'enum', values: ['as_uploaded', 'reverse', 'by_name'], default: 'as_uploaded', description: 'Page order.', read: readOrder, label: v => (v === 'reverse' ? 'Reverse order' : v === 'by_name' ? 'By name' : 'Same order') },
     ],
     intentPatterns: [

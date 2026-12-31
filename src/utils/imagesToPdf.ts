@@ -3,6 +3,7 @@
  * Images are re-encoded to JPEG through a canvas so PNG/WebP/GIF all work.
  */
 export type PdfPageSize = 'fit' | 'a4';
+export type PdfOrientation = 'auto' | 'portrait' | 'landscape';
 
 interface JpegPage {
   bytes: Uint8Array;
@@ -45,7 +46,7 @@ async function toJpeg(file: File, maxSide = 2480, quality = 0.9): Promise<JpegPa
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h };
 }
 
-export async function imagesToPdf(files: File[], pageSize: PdfPageSize = 'a4'): Promise<Blob> {
+export async function imagesToPdf(files: File[], pageSize: PdfPageSize = 'a4', orientation: PdfOrientation = 'auto'): Promise<Blob> {
   const pages: JpegPage[] = [];
   for (const f of files) pages.push(await toJpeg(f));
 
@@ -79,7 +80,7 @@ export async function imagesToPdf(files: File[], pageSize: PdfPageSize = 'a4'): 
       pw = p.width * 0.75; ph = p.height * 0.75; // px at 96dpi -> pt
       dw = pw; dh = ph; dx = 0; dy = 0;
     } else {
-      const landscape = p.width > p.height;
+      const landscape = orientation === 'auto' ? p.width > p.height : orientation === 'landscape';
       pw = landscape ? A4H : A4W; ph = landscape ? A4W : A4H;
       const s = Math.min((pw - MARGIN * 2) / p.width, (ph - MARGIN * 2) / p.height);
       dw = p.width * s; dh = p.height * s;

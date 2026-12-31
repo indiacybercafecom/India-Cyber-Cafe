@@ -142,7 +142,7 @@ test('more follow-up edge cases', () => {
   const mixed: FileInfo[] = [...PDF10, ...IMGS];
   const p1 = plan(guessIntent('pdf to png page 2', mixed, null));
   const p2 = plan(guessIntent('photos ko ek pdf bana do', mixed, p1));
-  assert.deepEqual((p2 as any).args, { pageSize: 'a4', order: 'as_uploaded' });
+  assert.deepEqual((p2 as any).args, { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' });
 });
 
 test('wrong file for the request is explained locally', async () => {

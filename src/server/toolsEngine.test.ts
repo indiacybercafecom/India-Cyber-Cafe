@@ -157,7 +157,7 @@ test('tool switching keeps each tool separate; images follow-ups', () => {
   const mixed = [...PDF10, ...IMGS];
   const s = local(mixed, ['pdf to png page 2', 'photos ko ek pdf bana do']);
   assert.equal((s[1].result as any).plan.tool, 'images_to_pdf');
-  assert.deepEqual((s[1].result as any).plan.args, { pageSize: 'a4', order: 'as_uploaded' });
+  assert.deepEqual((s[1].result as any).plan.args, { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' });
 });
 
 test('greetings, unsupported, known commands never UNRESOLVED', () => {

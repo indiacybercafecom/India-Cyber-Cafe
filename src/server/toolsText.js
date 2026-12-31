@@ -14,7 +14,7 @@
 export const isPdfFile = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 export const isImageFile = (f) => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
 export const DEFAULT_PDF_ARGS = { format: 'jpeg', quality: 'high', pages: 'all' };
-export const DEFAULT_IMG_ARGS = { pageSize: 'a4', order: 'as_uploaded' };
+export const DEFAULT_IMG_ARGS = { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' };
 /* ---------------- text normalisation (English / Hinglish / Hindi) ---------------- */
 export const NUM_WORDS = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -316,6 +316,11 @@ export const readQuality = (s) => pickLast(s, [
 export const readPageSize = (s) => pickLast(s, [
     [/\b(fit|same size|same as image|original|asli|image size|photo size|no margin|without margin|full page|full size)\b/, 'fit'],
     [/\ba4\b/, 'a4'],
+]);
+export const readOrientation = (s) => pickLast(s, [
+    [/\b(auto|automatic|apne aap|khud se)\b/, 'auto'],
+    [/\b(portrait|vertical|khada|khadi|khade|lamba|lambi|potrait|portait)\b/, 'portrait'],
+    [/\b(landscape|horizontal|aada|aadi|aade|ada|adi|leta|leti|wide|chauda|chaudi|landscap|lanscape)\b/, 'landscape'],
 ]);
 export const readOrder = (s) => pickLast(s, [
     [/\b(reverse|reversed|ulta|ulte|ulti|opposite|backwards?|last to first|piche se|peeche se)\b/, 'reverse'],

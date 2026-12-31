@@ -76,6 +76,7 @@ function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
       <Toggle value={a.pageSize} options={[['a4', 'A4'], ['fit', 'Same as image']]} onChange={v => onChange({ ...plan, args: { ...a, pageSize: v } })} />
+      {a.pageSize === 'a4' && <Toggle value={a.orientation || 'auto'} options={[['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]} onChange={v => onChange({ ...plan, args: { ...a, orientation: v } })} />}
       <Toggle value={a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v } })} />
     </div>
   );
@@ -283,7 +284,7 @@ export function ToolsAiChat() {
     const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
     const plan: ToolPlan = prev ? prev : tool === 'pdf_to_image'
       ? { tool, args: { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 } }
-      : { tool, args: { pageSize: 'a4', order: 'as_uploaded' } };
+      : { tool, args: { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' } };
     const r = checkPlan(plan, infos());
     if (r.kind === 'plan') chat.current = setPlan(chat.current, r.plan);
     handle(r);
@@ -441,17 +442,15 @@ export function ToolsAiChat() {
               </div>
             );
             return (
-              <div key={m.id} className="flex items-center gap-2 p-2.5 bg-green-50 rounded-lg border border-green-200 text-sm text-slate-700 min-w-0">
-                <span className="text-green-600 font-bold shrink-0">✓</span>
+              <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0"><IconRenderer name="file-text" className="w-5 h-5" /></span>
                 <span role="button" tabIndex={0} title="View PDF" onClick={() => openPdf(m.blob, m.name)} onKeyDown={e => { if (e.key === 'Enter') openPdf(m.blob, m.name); }}
-                  className="flex-1 min-w-0 break-all leading-snug cursor-pointer hover:text-navy">{m.name} <span className="text-xs text-slate-500">· {m.pages} page{m.pages > 1 ? 's' : ''}</span></span>
-                <span className="shrink-0 text-xs font-semibold text-slate-600 tabular">{fmtSize(m.blob.size)}</span>
-                <button type="button" onClick={() => openPdf(m.blob, m.name)}
-                  className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="View">
-                  <IconRenderer name="eye" className="w-4 h-4" />
-                </button>
+                  className="flex-1 min-w-0 cursor-pointer">
+                  <span className="block font-semibold text-navy truncate">{m.name}</span>
+                  <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.pages} page{m.pages > 1 ? 's' : ''} · {fmtSize(m.blob.size)}</span>
+                </span>
                 <button type="button" onClick={() => downloadBlob(m.blob, m.name)}
-                  className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Download">
+                  className="w-10 h-10 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Download" aria-label="Download">
                   <IconRenderer name="download" className="w-4 h-4" />
                 </button>
               </div>

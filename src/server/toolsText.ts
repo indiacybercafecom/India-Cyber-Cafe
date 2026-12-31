@@ -14,7 +14,7 @@
 
 export type ToolId = 'pdf_to_image' | 'images_to_pdf';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
-export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; order: 'as_uploaded' | 'reverse' | 'by_name' }
+export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; order: 'as_uploaded' | 'reverse' | 'by_name' }
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs };
@@ -29,7 +29,7 @@ export const isImageFile = (f: { name: string; type: string }) =>
   (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
 
 export const DEFAULT_PDF_ARGS: Omit<PdfToImageArgs, 'fileIndex'> = { format: 'jpeg', quality: 'high', pages: 'all' };
-export const DEFAULT_IMG_ARGS: ImagesToPdfArgs = { pageSize: 'a4', order: 'as_uploaded' };
+export const DEFAULT_IMG_ARGS: ImagesToPdfArgs = { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' };
 
 /* ---------------- text normalisation (English / Hinglish / Hindi) ---------------- */
 
@@ -304,6 +304,11 @@ export const readQuality = (s: string) => pickLast<'normal' | 'high'>(s, [
 export const readPageSize = (s: string) => pickLast<'a4' | 'fit'>(s, [
   [/\b(fit|same size|same as image|original|asli|image size|photo size|no margin|without margin|full page|full size)\b/, 'fit'],
   [/\ba4\b/, 'a4'],
+]);
+export const readOrientation = (s: string) => pickLast<'auto' | 'portrait' | 'landscape'>(s, [
+  [/\b(auto|automatic|apne aap|khud se)\b/, 'auto'],
+  [/\b(portrait|vertical|khada|khadi|khade|lamba|lambi|potrait|portait)\b/, 'portrait'],
+  [/\b(landscape|horizontal|aada|aadi|aade|ada|adi|leta|leti|wide|chauda|chaudi|landscap|lanscape)\b/, 'landscape'],
 ]);
 export const readOrder = (s: string) => pickLast<'as_uploaded' | 'reverse' | 'by_name'>(s, [
   [/\b(reverse|reversed|ulta|ulte|ulti|opposite|backwards?|last to first|piche se|peeche se)\b/, 'reverse'],
