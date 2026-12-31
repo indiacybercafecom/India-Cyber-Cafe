@@ -144,3 +144,21 @@ test('more follow-up edge cases', () => {
   const p2 = plan(guessIntent('photos ko ek pdf bana do', mixed, p1));
   assert.deepEqual((p2 as any).args, { pageSize: 'a4', order: 'as_uploaded' });
 });
+
+test('wrong file for the request is explained locally', async () => {
+  const { resolveLocal } = await import('./toolsPlanCore.ts');
+  const IMG1: FileInfo[] = [{ name: 'shot.jpg', type: 'image/jpeg', size: 10 }];
+  for (const t of ['Only page 2 as PNG', 'page 2 chahiye', 'pdf to image', 'isko png me do page 3']) {
+    const o = resolveLocal(t, IMG1, null);
+    assert.equal(o.status, 'NEEDS_CLARIFICATION', t);
+    assert.equal(o.result.kind, 'reply', t);
+    assert.match((o.result as any).message, /upload a PDF/, t);
+  }
+  assert.match((resolveLocal('page 3 hata do', IMGS, null).result as any).message, /remove it with ×/);
+  const p = resolveLocal('photos to pdf', PDF5, null);
+  assert.match((p.result as any).message, /upload photos/);
+  // normal requests still work
+  assert.equal(resolveLocal('make pdf', IMGS, null).result.kind, 'plan');
+  assert.equal(resolveLocal('page 2 png', PDF5, null).result.kind, 'plan');
+  assert.equal(resolveLocal('page 2 png', [...PDF5, ...IMGS], null).result.kind, 'plan');
+});

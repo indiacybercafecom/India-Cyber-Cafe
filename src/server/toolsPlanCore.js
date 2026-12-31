@@ -199,6 +199,41 @@ function toolScore(def, s) {
     return n;
 }
 /* ---------------- the local resolver ---------------- */
+const RE_PDF_ONLY_WORDS = /\b(pages?|pg|pno|panna|panne|safha)\b/;
+/** Spot a request whose tool doesn't fit the attached files, e.g. "page 2 as PNG" on a photo. */
+export function fileMismatch(s, files, pageReq, scores) {
+    if (!files.length)
+        return null;
+    const hasPdf = files.some(isPdfFile);
+    const hasImg = files.some(isImageFile);
+    const pdfTool = scores.get('pdf_to_image') || 0;
+    const imgTool = scores.get('images_to_pdf') || 0;
+    const n = files.length;
+    if (hasImg && !hasPdf) {
+        const many = n > 1;
+        const what = many ? 'images, not a PDF' : 'an image, not a PDF';
+        if (pageReq || RE_PDF_ONLY_WORDS.test(s)) {
+            return {
+                reason: 'image_has_no_pages',
+                message: `Looks like you uploaded ${what} by mistake. ${many ? 'Images have' : 'An image has'} no pages, so a page can't be picked from ${many ? 'them' : 'it'}. Please upload a PDF to use PDF to Image.${many ? ' To skip a photo, remove it with × above.' : ''} Or say "make PDF" to turn ${many ? 'these photos' : 'this photo'} into a PDF.`,
+            };
+        }
+        if (pdfTool > imgTool || /\bpdf\s*(?:2|to|->|→|se)\s*(images?|jpe?g|png|photos?)\b/.test(s)) {
+            return {
+                reason: 'image_for_pdf_tool',
+                message: `You uploaded ${what}, so PDF to Image can't run on ${many ? 'them' : 'it'}. Please upload a PDF. Or say "make PDF" to turn ${many ? 'these photos' : 'this photo'} into a PDF.`,
+            };
+        }
+    }
+    if (hasPdf && !hasImg && imgTool > pdfTool && !pageReq && !/\b(combine|merge|join)\b/.test(s)
+        && /\b(images?|photos?|pics?|jpe?g|png)\s*(?:2|to|->|→|se|ki|ka|ko)\s*(an?\s+)?pdf\b/.test(s)) {
+        return {
+            reason: 'pdf_for_image_tool',
+            message: `You uploaded a PDF, not photos, so Images to PDF can't run on it. Please upload photos (JPG, PNG). Or say "convert to images" to turn this PDF into images.`,
+        };
+    }
+    return null;
+}
 const reply = (message, offerButtons) => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
     const names = listTools().map(t => t.name).join(' and ');
@@ -265,6 +300,10 @@ export function resolveLocal(text, files, stateOrPlan) {
         const def = want && want[1] > 0 ? getTool(want[0]) : previous ? getTool(previous.tool) : undefined;
         return R('NEEDS_CLARIFICATION', reply(`Please attach ${def ? def.inputLabel : 'a PDF or photos'} with + first, then send your message again.`), 'no_files');
     }
+    // the request clearly wants a tool these files can't feed -> explain the mix-up (no AI needed)
+    const mismatch = fileMismatch(s, files, pageReq, scores);
+    if (mismatch)
+        return R('NEEDS_CLARIFICATION', reply(mismatch.message, true), mismatch.reason);
     // which tools can run on these files?
     const candidates = tools.filter(t => files.some(t.accepts));
     let def;
