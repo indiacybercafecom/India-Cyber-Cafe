@@ -184,6 +184,11 @@ export function getAllPublicUrls(baseUrl = 'https://b.indiacybercafe.com', appRo
     add('/price-list', 'Official Price List & Service Charges', '0.9', 'daily');
     add('/store', 'Online Store - PVC Smart Cards & Print Products', '0.8', 'daily');
     add('/forms-documents', 'Government Forms & PDF Document Downloads', '0.8', 'daily');
+    add('/tools', 'Free Online PDF & Image Tools', '0.8', 'weekly');
+    add('/tools/pdf', 'Free PDF Tools - Convert & Manage PDFs', '0.7', 'weekly');
+    add('/tools/image', 'Free Image Tools - Photo to PDF & More', '0.7', 'weekly');
+    add('/tools/pdf/pdf-to-image', 'PDF to Image Converter - PDF to JPG / PNG', '0.8', 'weekly');
+    add('/tools/image/image-to-pdf', 'Images to PDF Converter - JPG / PNG to PDF', '0.8', 'weekly');
     add('/about', 'About India Cyber Cafe - Trusted Digital Partner', '0.6', 'monthly');
     add('/contact', 'Contact Us & Grievance Redressal', '0.6', 'monthly');
     add('/legal/terms', 'Terms and Conditions of Service', '0.5', 'monthly');

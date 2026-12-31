@@ -26,6 +26,8 @@ import {
   truncateAtWord,
   ICC_BUSINESS,
   buildLocalBusinessStructuredData,
+  getToolSeoPage,
+  buildToolStructuredData,
 } from '../utils/seoContent.js';
 import { buildOgImageUrl, OG_IMAGE_PATH, OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT } from './ogImageService.js';
 
@@ -93,6 +95,7 @@ function renderHeader(activePath: string): string {
     { href: '/price-list', label: 'Price List' },
     { href: '/store', label: 'Store' },
     { href: '/forms-documents', label: 'Forms & Documents' },
+    { href: '/tools', label: 'Tools' },
     { href: '/pay', label: 'Pay Online' },
     { href: '/about', label: 'About Us' },
     { href: '/contact', label: 'Contact' },
@@ -185,6 +188,7 @@ function renderFooter(): string {
               <li><a href="/services/aadhaar-ucl-opretor" class="hover:text-white transition-colors">Aadhaar UCL Operator</a></li>
               <li><a href="/price-list" class="hover:text-white transition-colors">Official Service Rates &amp; Fees</a></li>
               <li><a href="/forms-documents" class="hover:text-white transition-colors">Free PDF Form Downloads</a></li>
+              <li><a href="/tools" class="hover:text-white transition-colors">Free PDF &amp; Image Tools</a></li>
             </ul>
           </div>
           <div>
@@ -1764,6 +1768,11 @@ export function renderUniversalPage(
       { name: 'Official Price List & Charges', path: '/price-list', desc: 'Transparent fee schedule, government charges, and processing turnaround timelines' },
       { name: 'Online Store - PVC Cards & Devices', path: '/store', desc: 'High-durability smart ID cards, biometric RD service scanners, and student medical guides' },
       { name: 'Government Forms & PDF Documents', path: '/forms-documents', desc: 'Free verified PDF application formats, state affidavits, and official document downloads' },
+      { name: 'Free PDF & Image Tools', path: '/tools', desc: 'Convert PDF to image and images to PDF privately right in your browser' },
+      { name: 'Free PDF Tools', path: '/tools/pdf', desc: 'Browser-based PDF utilities with no file upload or watermark' },
+      { name: 'PDF to Image Converter', path: '/tools/pdf/pdf-to-image', desc: 'Convert PDF pages to high-quality JPG or PNG images on your device' },
+      { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
+      { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
       { name: 'About India Cyber Cafe', path: '/about', desc: 'Company mission, Singrauli operational hub, team ethics, and citizen service commitment' },
       { name: 'Contact & Grievance Redressal', path: '/contact', desc: 'Customer support hotline, email, Singrauli physical address, and grievance desk' },
       { name: 'Online Payment Portal', path: '/pay', desc: 'Instant UPI, QR code, debit/credit card, and net banking payment gateway' },
@@ -1993,6 +2002,110 @@ export function renderUniversalPage(
             ],
           },
         },
+      }
+    );
+  }
+
+  // 14.6. FREE BROWSER TOOLS (/tools, /tools/pdf, /tools/image, /tools/pdf/pdf-to-image, /tools/image/image-to-pdf)
+  const toolPage = getToolSeoPage(cleanPath);
+  if (toolPage) {
+    const highlightsHtml = toolPage.highlights
+      .map(
+        item => `
+        <li class="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs sm:text-sm text-slate-700">
+          <span class="text-emerald-600 font-bold shrink-0" aria-hidden="true">✓</span>
+          <span>${escapeHtml(item)}</span>
+        </li>`
+      )
+      .join('');
+
+    const stepsHtml =
+      toolPage.steps && toolPage.steps.length > 0
+        ? `
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 class="text-lg sm:text-xl font-bold text-navy">How to use ${escapeHtml(toolPage.appName)}</h2>
+          <ol class="grid grid-cols-1 sm:grid-cols-2 gap-3 list-none p-0 m-0">
+            ${toolPage.steps
+              .map(
+                (step, idx) => `
+              <li class="flex items-start gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <span class="w-7 h-7 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                <div class="space-y-1 min-w-0">
+                  <h3 class="text-sm font-bold text-navy">${escapeHtml(step.name)}</h3>
+                  <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(step.text)}</p>
+                </div>
+              </li>`
+              )
+              .join('')}
+          </ol>
+        </section>`
+        : '';
+
+    const faqHtml = toolPage.faqs
+      .map(
+        faq => `
+        <details class="py-3 border-b border-slate-100">
+          <summary class="cursor-pointer text-sm sm:text-base font-semibold text-navy">${escapeHtml(faq.question)}</summary>
+          <p class="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">${escapeHtml(faq.answer)}</p>
+        </details>`
+      )
+      .join('');
+
+    const relatedLinksHtml = toolPage.relatedLinks
+      .map(
+        link => `
+        <a href="${escapeHtml(link.href)}" class="block rounded-xl border border-slate-200 bg-slate-50 p-4 hover:border-primary hover:bg-primary/5 transition-colors">
+          <span class="block text-sm font-bold text-navy">${escapeHtml(link.label)} →</span>
+          <span class="block text-xs sm:text-sm text-slate-600 mt-1">${escapeHtml(link.description)}</span>
+        </a>`
+      )
+      .join('');
+
+    const bodyHtml = `
+      <div class="space-y-8 max-w-4xl mx-auto">
+        ${renderBreadcrumbs(toolPage.breadcrumbs)}
+        <article class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm space-y-6 text-center">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+            Free · No Upload · Works in Your Browser
+          </span>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-navy">${escapeHtml(toolPage.heading)}</h1>
+          <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">${escapeHtml(toolPage.subtitle)}</p>
+          <p class="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">${escapeHtml(toolPage.summary)}</p>
+        </article>
+
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 class="text-lg sm:text-xl font-bold text-navy">About ${escapeHtml(toolPage.appName)}</h2>
+          <ul class="grid grid-cols-1 md:grid-cols-2 gap-3 list-none p-0 m-0">
+            ${highlightsHtml}
+          </ul>
+        </section>
+
+        ${stepsHtml}
+
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-3" aria-labelledby="tools-faq-heading">
+          <h2 id="tools-faq-heading" class="text-lg sm:text-xl font-bold text-navy">Frequently Asked Questions</h2>
+          ${faqHtml}
+        </section>
+
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 class="text-lg sm:text-xl font-bold text-navy">Related Tools &amp; Resources</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${relatedLinksHtml}
+          </div>
+        </section>
+      </div>
+    `;
+
+    return buildResult(
+      200,
+      toolPage.title,
+      toolPage.description,
+      toolPage.path,
+      bodyHtml,
+      {
+        ogType: 'website',
+        omitInitialData: true,
+        structuredData: buildToolStructuredData(toolPage, rootUrl),
       }
     );
   }

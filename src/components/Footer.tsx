@@ -24,6 +24,7 @@ export function Footer() {
             <li><Link to="/services" className="hover:text-white hover:underline underline-offset-4 transition-colors">All Services</Link></li>
             <li><Link to="/price-list" className="hover:text-white hover:underline underline-offset-4 transition-colors">Price List</Link></li>
             <li><Link to="/forms-documents" className="hover:text-white hover:underline underline-offset-4 transition-colors">Forms & Documents</Link></li>
+            <li><Link to="/tools" className="hover:text-white hover:underline underline-offset-4 transition-colors">Free Tools</Link></li>
             <li><Link to="/my-documents" className="hover:text-white hover:underline underline-offset-4 transition-colors">My Documents</Link></li>
             <li><Link to="/track" className="hover:text-white hover:underline underline-offset-4 transition-colors">Track Application</Link></li>
           </ul>

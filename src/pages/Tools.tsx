@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { IconRenderer } from '../components/Icons';
 import { SEO } from '../components/SEO';
 import { showToast } from '../components/Toast';
 import { imagesToPdf, type PdfPageSize, type PdfOrientation } from '../utils/imagesToPdf';
 import { ToolsAiChat } from '../components/ToolsAiChat';
+import { buildToolStructuredData, getToolSeoPage, type ToolSeoPage } from '../utils/seoContent';
 
 const SITE = 'https://b.indiacybercafe.com';
 
@@ -16,40 +17,168 @@ interface ToolCard {
   to?: string;
 }
 
+function ToolBreadcrumbs({ page }: { page: ToolSeoPage }) {
+  return (
+    <nav aria-label="Breadcrumbs" className="breadcrumb mb-2 px-1">
+      <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-600 list-none p-0 m-0">
+        {page.breadcrumbs.map((crumb, idx) => {
+          const isLast = idx === page.breadcrumbs.length - 1;
+          const target = crumb.href || page.path;
+          return (
+            <li key={`${crumb.label}-${idx}`} className="inline-flex items-center">
+              <Link
+                to={target}
+                aria-current={isLast ? 'page' : undefined}
+                className={
+                  isLast
+                    ? 'font-semibold text-navy hover:underline underline-offset-2'
+                    : 'text-slate-600 hover:text-navy underline-offset-2 hover:underline transition-colors'
+                }
+              >
+                {crumb.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function ToolSeoMeta({ page }: { page: ToolSeoPage }) {
+  return (
+    <SEO
+      title={page.title}
+      description={page.description}
+      url={`${SITE}${page.path}`}
+      keywords={page.keywords}
+      ogType="website"
+      structuredData={buildToolStructuredData(page, SITE)}
+    />
+  );
+}
+
+function ToolSeoSections({ page }: { page: ToolSeoPage }) {
+  return (
+    <div className="space-y-6 sm:space-y-8 pt-2">
+      <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
+        <h2 className="text-lg sm:text-xl font-bold text-navy">About {page.appName}</h2>
+        <p className="text-sm text-slate-600 leading-relaxed">{page.summary}</p>
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm text-slate-700 pt-1">
+          {page.highlights.map((item, idx) => (
+            <li key={idx} className="flex items-start gap-2.5 rounded-xl bg-surface-page border border-line p-3">
+              <span className="text-status-success font-bold shrink-0" aria-hidden="true">✓</span>
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {page.steps && page.steps.length > 0 && (
+        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
+          <h2 className="text-lg sm:text-xl font-bold text-navy">How to use {page.appName}</h2>
+          <ol className="grid grid-cols-1 sm:grid-cols-2 gap-3 list-none p-0 m-0">
+            {page.steps.map((step, idx) => (
+              <li key={idx} className="flex items-start gap-3 rounded-xl bg-surface-page border border-line p-4">
+                <span className="w-7 h-7 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {idx + 1}
+                </span>
+                <div className="space-y-1 min-w-0">
+                  <h3 className="text-sm font-bold text-navy">{step.name}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{step.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {page.faqs.length > 0 && (
+        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-3" aria-labelledby={`faq-${page.path.replace(/\W+/g, '-')}`}>
+          <h2 id={`faq-${page.path.replace(/\W+/g, '-')}`} className="text-lg sm:text-xl font-bold text-navy">
+            Frequently Asked Questions
+          </h2>
+          <div className="divide-y divide-line">
+            {page.faqs.map((faq, idx) => (
+              <details key={idx} className="py-3 group">
+                <summary className="cursor-pointer text-sm sm:text-base font-semibold text-navy list-none flex items-center justify-between gap-3">
+                  <span>{faq.question}</span>
+                  <span className="text-slate-400 group-open:rotate-180 transition-transform shrink-0" aria-hidden="true">▾</span>
+                </summary>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {page.relatedLinks.length > 0 && (
+        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
+          <h2 className="text-lg sm:text-xl font-bold text-navy">Related Tools &amp; Resources</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {page.relatedLinks.map(link => (
+              <Link
+                key={link.href}
+                to={link.href}
+                className="block rounded-xl border border-line bg-surface-page p-4 hover:border-navy/40 hover:bg-primary/5 transition-colors"
+              >
+                <span className="block text-sm font-bold text-navy">{link.label} →</span>
+                <span className="block text-xs sm:text-sm text-slate-600 mt-1">{link.description}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="text-center space-y-1 sm:space-y-2 md:space-y-3 px-2 sm:px-4">
-      <h2 className="text-lg sm:text-2xl md:text-4xl font-bold text-navy line-clamp-2">{title}</h2>
-      <p className="text-xs md:text-base text-slate-500">{subtitle}</p>
+      <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-navy line-clamp-2">{title}</h1>
+      <p className="text-xs sm:text-sm md:text-base text-slate-500">{subtitle}</p>
     </div>
   );
 }
 
 function CardGrid({ cards }: { cards: ToolCard[] }) {
-  const navigate = useNavigate();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
       {cards.map(card => {
-        const soon = !card.to;
-        return (
-          <div
-            key={card.id}
-            role={soon ? undefined : 'button'}
-            tabIndex={soon ? -1 : 0}
-            aria-disabled={soon}
-            className={`card group relative ${soon ? 'opacity-70 cursor-default border-dashed' : 'cursor-pointer'}`}
-            onClick={() => card.to && navigate(card.to)}
-            onKeyDown={e => { if (card.to && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate(card.to); } }}
-          >
-            {soon && (
+        const content = (
+          <>
+            {!card.to && (
               <span className="badge absolute top-3 right-3 bg-amber-100 text-amber-800 border border-amber-200">Coming Soon</span>
             )}
-            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition overflow-hidden ${soon ? 'bg-slate-100' : 'bg-primary/10'}`}>
-              <IconRenderer name={card.icon} className={`w-5 h-5 sm:w-8 sm:h-8 ${soon ? 'text-slate-400' : 'text-navy'}`} />
+            <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 md:mb-6 transition overflow-hidden ${!card.to ? 'bg-slate-100' : 'bg-primary/10'}`}>
+              <IconRenderer name={card.icon} className={`w-5 h-5 sm:w-8 sm:h-8 ${!card.to ? 'text-slate-400' : 'text-navy'}`} />
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-navy mb-1 sm:mb-2 line-clamp-2">{card.title}</h3>
+            <h2 className="text-base sm:text-lg font-bold text-navy mb-1 sm:mb-2 line-clamp-2">{card.title}</h2>
             <p className="text-slate-500 text-xs sm:text-sm line-clamp-2">{card.description}</p>
-          </div>
+          </>
+        );
+
+        if (!card.to) {
+          return (
+            <div
+              key={card.id}
+              aria-disabled="true"
+              className="card relative opacity-70 cursor-default border-dashed"
+            >
+              {content}
+            </div>
+          );
+        }
+
+        return (
+          <Link
+            key={card.id}
+            to={card.to}
+            className="card group relative cursor-pointer no-underline hover:border-navy/40 transition-colors"
+          >
+            {content}
+          </Link>
         );
       })}
     </div>
@@ -62,56 +191,59 @@ function comingSoon(id: string): ToolCard {
 
 /* ---------------- /tools ---------------- */
 export function Tools() {
+  const seoPage = getToolSeoPage('/tools')!;
   return (
     <div className="space-y-6 sm:space-y-10">
-      <SEO
-        title="Free Online Tools - PDF & Image Tools"
-        description="Free PDF and image tools from India Cyber Cafe. Convert PDF to image and images to PDF right in your browser."
-        url={`${SITE}/tools`}
-        keywords="PDF tools, image tools, PDF to image, image to PDF, JPG to PDF, free online tools"
-        ogType="website"
-      />
-      <PageHeader title="Tools" subtitle="Free tools that work right in your browser" />
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <ToolsAiChat />
       <CardGrid
         cards={[
-          { id: 'pdf', title: 'PDF Tools', description: 'Convert and work with PDF files.', icon: 'file-text', to: '/tools/pdf' },
-          { id: 'image', title: 'Image Tools', description: 'Convert and work with photos and images.', icon: 'image', to: '/tools/image' },
+          { id: 'pdf', title: 'PDF Tools', description: 'Convert PDF pages into JPG or PNG images.', icon: 'file-text', to: '/tools/pdf' },
+          { id: 'image', title: 'Image Tools', description: 'Combine JPG, PNG, and WebP photos into one PDF.', icon: 'image', to: '/tools/image' },
           comingSoon('soon-1'),
         ]}
       />
+      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
 
 /* ---------------- /tools/pdf ---------------- */
 export function PdfTools() {
+  const seoPage = getToolSeoPage('/tools/pdf')!;
   return (
     <div className="space-y-6 sm:space-y-10">
-      <SEO title="PDF Tools" description="Free PDF tools: convert PDF pages to JPG or PNG images." url={`${SITE}/tools/pdf`} keywords="PDF tools, PDF to image, PDF to JPG" ogType="website" />
-      <PageHeader title="PDF Tools" subtitle="Choose a PDF tool" />
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <CardGrid
         cards={[
           { id: 'pdf-to-image', title: 'PDF to Image', description: 'Turn every PDF page into a JPG or PNG image.', icon: 'image', to: '/tools/pdf/pdf-to-image' },
           comingSoon('pdf-soon'),
         ]}
       />
+      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
 
 /* ---------------- /tools/image ---------------- */
 export function ImageTools() {
+  const seoPage = getToolSeoPage('/tools/image')!;
   return (
     <div className="space-y-6 sm:space-y-10">
-      <SEO title="Image Tools" description="Free image tools: combine photos into a single PDF." url={`${SITE}/tools/image`} keywords="image tools, image to PDF, JPG to PDF" ogType="website" />
-      <PageHeader title="Image Tools" subtitle="Choose an image tool" />
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <CardGrid
         cards={[
           { id: 'image-to-pdf', title: 'Images to PDF', description: 'Combine photos into one PDF file.', icon: 'file-text', to: '/tools/image/image-to-pdf' },
           comingSoon('image-soon'),
         ]}
       />
+      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
@@ -276,11 +408,13 @@ export function PdfToImage() {
   };
 
   const busy = Boolean(progress);
+  const seoPage = getToolSeoPage('/tools/pdf/pdf-to-image')!;
 
   return (
     <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
-      <SEO title="PDF to Image Converter - PDF to JPG / PNG" description="Convert PDF pages to JPG or PNG images for free. Works in your browser, files never leave your device." url={`${SITE}/tools/pdf/pdf-to-image`} keywords="PDF to image, PDF to JPG, PDF to PNG, convert PDF" ogType="website" />
-      <PageHeader title="PDF to Image" subtitle="Convert every page of a PDF into an image" />
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
 
       <DropZone
         accept="application/pdf,.pdf"
@@ -360,6 +494,7 @@ export function PdfToImage() {
       )}
 
       <PrivacyNote />
+      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
@@ -415,10 +550,13 @@ export function ImageToPdf() {
     }
   };
 
+  const seoPage = getToolSeoPage('/tools/image/image-to-pdf')!;
+
   return (
     <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
-      <SEO title="Images to PDF Converter - JPG to PDF" description="Combine JPG, PNG and other photos into one PDF for free. Works in your browser, files never leave your device." url={`${SITE}/tools/image/image-to-pdf`} keywords="image to PDF, JPG to PDF, PNG to PDF, photo to PDF" ogType="website" />
-      <PageHeader title="Images to PDF" subtitle="Combine photos into a single PDF file" />
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
 
       <DropZone
         accept="image/*"
@@ -502,6 +640,7 @@ export function ImageToPdf() {
       )}
 
       <PrivacyNote />
+      <ToolSeoSections page={seoPage} />
     </div>
   );
 }

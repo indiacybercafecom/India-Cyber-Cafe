@@ -181,3 +181,16 @@
   width: 0 !important;
   height: 0 !important;
 }
+
+/* Breadcrumb divider generated in CSS so decorative slashes stay out of the accessibility tree. */
+.breadcrumb > ol > li + li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  color: #94a3b8;
+  user-select: none;
+}
+

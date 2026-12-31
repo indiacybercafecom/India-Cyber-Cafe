@@ -344,6 +344,44 @@ export function getMetadataForUrl(pathname, baseUrl, appRoot = process.cwd()) {
     };
   }
 
+  const toolsMetaMap = {
+    '/tools': {
+      title: 'Free Online PDF & Image Tools | India Cyber Cafe',
+      description:
+        'Free browser-based PDF and image tools by India Cyber Cafe. Convert PDF to JPG or PNG and combine photos into one PDF privately with no uploads.',
+    },
+    '/tools/pdf': {
+      title: 'Free PDF Tools - Convert & Manage PDFs | India Cyber Cafe',
+      description:
+        'Free online PDF tools by India Cyber Cafe. Convert PDF pages to crisp JPG or PNG images right in your browser with no file upload or watermark.',
+    },
+    '/tools/image': {
+      title: 'Free Image Tools - Photo to PDF & More | India Cyber Cafe',
+      description:
+        'Free online image tools by India Cyber Cafe. Combine JPG, PNG, and WebP photos into a clean A4 PDF privately in your browser with zero uploads.',
+    },
+    '/tools/pdf/pdf-to-image': {
+      title: 'PDF to Image Converter - PDF to JPG / PNG | India Cyber Cafe',
+      description:
+        'Convert PDF pages to high-quality JPG or PNG images free in your browser. Fast, private client-side conversion with no uploads or watermarks.',
+    },
+    '/tools/image/image-to-pdf': {
+      title: 'Images to PDF Converter - JPG / PNG to PDF | India Cyber Cafe',
+      description:
+        'Combine JPG, PNG, and WebP photos into one PDF free in your browser. Choose A4 or fit size, portrait or landscape, with zero file uploads.',
+    },
+  };
+
+  if (toolsMetaMap[cleanPath]) {
+    return {
+      title: toolsMetaMap[cleanPath].title,
+      description: toolsMetaMap[cleanPath].description,
+      image: DEFAULT_ICC_IMAGE,
+      url: `${rootUrl}${cleanPath}`,
+      ogType: 'website',
+    };
+  }
+
   // Default Homepage fallback
   return {
     title: DEFAULT_ICC_TITLE,
