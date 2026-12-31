@@ -2061,6 +2061,53 @@ export function renderUniversalPage(
       )
       .join('');
 
+    const showExtendedSections = toolPage.path !== '/tools';
+
+    const aboutSectionHtml =
+      showExtendedSections && toolPage.highlights.length > 0
+        ? `
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 class="text-lg sm:text-xl font-bold text-navy">About ${escapeHtml(toolPage.appName)}</h2>
+          <ul class="grid grid-cols-1 md:grid-cols-2 gap-3 list-none p-0 m-0">
+            ${highlightsHtml}
+          </ul>
+        </section>`
+        : '';
+
+    const faqSectionHtml =
+      showExtendedSections && toolPage.faqs.length > 0
+        ? `
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-3" aria-labelledby="tools-faq-heading">
+          <h2 id="tools-faq-heading" class="text-lg sm:text-xl font-bold text-navy">Frequently Asked Questions</h2>
+          ${faqHtml}
+        </section>`
+        : '';
+
+    const relatedSectionHtml =
+      showExtendedSections && toolPage.relatedLinks.length > 0
+        ? `
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+          <h2 class="text-lg sm:text-xl font-bold text-navy">Related Tools &amp; Resources</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${relatedLinksHtml}
+          </div>
+        </section>`
+        : '';
+
+    const hubCardsHtml = !showExtendedSections
+      ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+          <a href="/tools/pdf" class="block rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm hover:border-navy/40 transition-colors">
+            <h2 class="text-base sm:text-lg font-bold text-navy mb-1">PDF Tools</h2>
+            <p class="text-slate-500 text-xs sm:text-sm">Convert PDF pages into JPG or PNG images.</p>
+          </a>
+          <a href="/tools/image" class="block rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm hover:border-navy/40 transition-colors">
+            <h2 class="text-base sm:text-lg font-bold text-navy mb-1">Image Tools</h2>
+            <p class="text-slate-500 text-xs sm:text-sm">Combine JPG, PNG, and WebP photos into one PDF.</p>
+          </a>
+        </div>`
+      : '';
+
     const bodyHtml = `
       <div class="space-y-8 max-w-4xl mx-auto">
         ${renderBreadcrumbs(toolPage.breadcrumbs)}
@@ -2070,29 +2117,14 @@ export function renderUniversalPage(
           </span>
           <h1 class="text-3xl sm:text-4xl font-extrabold text-navy">${escapeHtml(toolPage.heading)}</h1>
           <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">${escapeHtml(toolPage.subtitle)}</p>
-          <p class="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">${escapeHtml(toolPage.summary)}</p>
+          ${showExtendedSections ? `<p class="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">${escapeHtml(toolPage.summary)}</p>` : ''}
         </article>
 
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-          <h2 class="text-lg sm:text-xl font-bold text-navy">About ${escapeHtml(toolPage.appName)}</h2>
-          <ul class="grid grid-cols-1 md:grid-cols-2 gap-3 list-none p-0 m-0">
-            ${highlightsHtml}
-          </ul>
-        </section>
-
+        ${hubCardsHtml}
+        ${aboutSectionHtml}
         ${stepsHtml}
-
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-3" aria-labelledby="tools-faq-heading">
-          <h2 id="tools-faq-heading" class="text-lg sm:text-xl font-bold text-navy">Frequently Asked Questions</h2>
-          ${faqHtml}
-        </section>
-
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-          <h2 class="text-lg sm:text-xl font-bold text-navy">Related Tools &amp; Resources</h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${relatedLinksHtml}
-          </div>
-        </section>
+        ${faqSectionHtml}
+        ${relatedSectionHtml}
       </div>
     `;
 

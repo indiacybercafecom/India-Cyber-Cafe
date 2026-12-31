@@ -285,33 +285,8 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
     summary:
       'Prepare documents for online government forms, job applications, admissions, and office work in seconds. Every tool runs locally inside your browser so sensitive PDFs and photos never leave your device.',
     breadcrumbs: [{ label: 'Home', href: '/' }, { label: 'Tools' }],
-    highlights: [
-      '100% browser-based processing — your PDFs and photos are never uploaded to any server.',
-      'Free to use on mobile, tablet, and desktop with no sign-up or watermark.',
-      'Built for Indian cyber cafe and form-filling workflows (PAN, Aadhaar, exam & certificate uploads).',
-    ],
-    faqs: [
-      {
-        question: 'Are these PDF and image tools free to use?',
-        answer:
-          'Yes. All tools on India Cyber Cafe are completely free to use with no account, subscription, or watermark.',
-      },
-      {
-        question: 'Are my PDFs or photos uploaded to a server?',
-        answer:
-          'No. File conversion happens locally in your browser on your own device. Your documents are not uploaded or stored on our servers.',
-      },
-      {
-        question: 'Which tools are available right now?',
-        answer:
-          'You can use PDF to Image (convert PDF pages to JPG or PNG) and Images to PDF (combine JPG, PNG, WebP, and other photos into a single PDF).',
-      },
-      {
-        question: 'Do these tools work on Android and iPhone browsers?',
-        answer:
-          'Yes. Both tools are mobile-friendly and work directly inside Chrome, Safari, Edge, and other modern browsers without installing an app.',
-      },
-    ],
+    highlights: [],
+    faqs: [],
     relatedLinks: [
       { label: 'PDF Tools', href: '/tools/pdf', description: 'Convert PDF pages into high-resolution JPG or PNG images.' },
       { label: 'Image Tools', href: '/tools/image', description: 'Combine multiple photos into a clean single PDF file.' },

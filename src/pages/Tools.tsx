@@ -205,7 +205,6 @@ export function Tools() {
           comingSoon('soon-1'),
         ]}
       />
-      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
