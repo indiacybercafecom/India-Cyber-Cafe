@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  guessIntent, validateAiAction, checkPlan, normalisePages, extractPageRequest, sanitizePlan,
+  guessIntent, validateAiAction, checkPlan, normalisePages, extractPageRequest, sanitizePlan, readCommand,
   type FileInfo, type ToolPlan, type IntentResult,
 } from './toolsPlanCore.ts';
 
@@ -161,4 +161,12 @@ test('wrong file for the request is explained locally', async () => {
   assert.equal(resolveLocal('make pdf', IMGS, null).result.kind, 'plan');
   assert.equal(resolveLocal('page 2 png', PDF5, null).result.kind, 'plan');
   assert.equal(resolveLocal('page 2 png', [...PDF5, ...IMGS], null).result.kind, 'plan');
+});
+
+test('readCommand: start / cancel / change on a waiting card, nothing else', () => {
+  for (const t of ['Start', 'Ha karo start', 'haan kar do', 'ok', 'yes please', 'chalo shuru karo', 'theek hai', 'Convert']) assert.equal(readCommand(t), 'confirm', t);
+  for (const t of ['cancel karo', 'rehne do', 'nahi', 'stop']) assert.equal(readCommand(t), 'cancel', t);
+  assert.equal(readCommand('theek hai na'), 'confirm');
+  for (const t of ['change karo', 'settings badlo']) assert.equal(readCommand(t), 'edit', t);
+  for (const t of ['page 2 start', 'png me do', 'high quality karo', 'pdf banao', 'only page 3']) assert.equal(readCommand(t), null, t);
 });

@@ -337,6 +337,36 @@ export function resolveLocal(text, files, stateOrPlan) {
     const { result } = mergeTool(def, text, files, previous);
     return R(result.kind === 'plan' ? 'RESOLVED' : 'NEEDS_CLARIFICATION', result, result.kind === 'plan' ? `tool:${def.id}` : 'invalid_params');
 }
+const CMD_FILLER = new Set(['karo', 'kro', 'kar', 'kardo', 'krdo', 'kare', 'karen', 'karein', 'kijiye', 'do', 'de', 'dedo', 'dijiye', 'please', 'pls', 'plz', 'ji', 'bhai', 'yaar', 'yr', 'sir', 'ab', 'abhi', 'jaldi', 'fast', 'now', 'it', 'this', 'isko', 'ise', 'iske', 'to', 'the', 'hai', 'h', 'he', 'na', 'bas', 'just', 'ek', 'dum', 'ekdum', 'sab', 'theek', 'thik', 'thick', 'hai', 'chal', 'let', 's', 'lets', 'its', 'and', 'aur', 'phir', 'fir', 'then', 'with', 'ye', 'yeh', 'wo', 'woh', 'me', 'mein', 'it', 'conversion', 'process', 'kaam', 'shuru', 'chalu', 'bana', 'banao', 'banado', 'bnao', 'bnado', 'button', 'click', 'dabao', 'press']);
+const CMD_CONFIRM = /^(start|strat|satrt|stat|go|ok|okk+|okay|okey|k|haan|haa+|han|ha|hn|hmm+|yes|yess+|yeah|yep|ya|yup|y|sure|done|confirm|proceed|chalo|chlo|run|ready|convert|shuru|chalu|banao|banado|bnao|bnado|kardo|krdo|karo|kro|process|theek|thik|perfect|sahi|right|correct|bilkul|zaroor|jarur)$/;
+const CMD_CANCEL = /^(cancel|cancle|stop|ruko|ruk|rukho|rehne|rahne|rhne|chhodo|chodo|chhod|chod|abort|nahi|nhi|nahin|no|nope|mat|band|hatao|nako|skip)$/;
+const CMD_EDIT = /^(change|chnage|badlo|badal|badlna|badalna|edit|modify|setting|settings|options?|customi[sz]e)$/;
+/**
+ * "start", "ha karo start", "ok kar do", "cancel", "rehne do", "change karo"...
+ * Returns a command only when the message carries nothing else (no pages, tool or setting words).
+ */
+export function readCommand(text) {
+    const s = normaliseText(text);
+    const words = s.split(/[^a-z0-9]+/).filter(Boolean);
+    if (!words.length || words.length > 8 || /\d/.test(s))
+        return null;
+    let confirm = 0, cancel = 0, edit = 0;
+    for (const w of words) {
+        if (CMD_CANCEL.test(w))
+            cancel++;
+        else if (CMD_EDIT.test(w))
+            edit++;
+        else if (CMD_CONFIRM.test(w))
+            confirm++;
+        else if (!CMD_FILLER.has(w))
+            return null; // something else is being asked
+    }
+    if (cancel)
+        return 'cancel';
+    if (edit)
+        return 'edit';
+    return confirm ? 'confirm' : null;
+}
 /** Back-compat: rule-based intent with an optional previous plan. */
 export function guessIntent(text, files, previous) {
     return resolveLocal(text, files, previous || null).result;

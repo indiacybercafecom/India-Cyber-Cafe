@@ -4,13 +4,13 @@ import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
-  checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatAiTest, formatStats, isPdfFile, isToolsDebug,
-  runAiTest, setPlan, understand,
+  checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatStats, isPdfFile, isToolsDebug,
+  readCommand, setPlan, understand,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
 
-/* AI chat on /tools: AI only picks the tool + settings, the real browser tool does the work. */
+/* Tools chat on /tools: the local engine (no AI call) picks the tool + settings, the real browser tool does the work. */
 
 interface Attached { id: string; file: File; pages?: number }
 
@@ -23,7 +23,7 @@ type Msg =
   | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number };
 
 // "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
-const RE_USE_RESULT = /\b(result|output|jo\s+(bani|bana|banaya|mili)|just\s+made|abhi\s+wal[aei]|isi|wahi|same\s+(file|pdf))\b/i;
+const RE_USE_RESULT = /\b(result|output|jo\s+(?:\w+\s+){0,3}(bani|bana|bane|banaya|banayi|banaye|banai|mili|mila|diya|di|diye|aaya|aayi|aya|ayi|nikla|nikli)|(?:abhi|just|recently)\s+(?:wal[aei]|made|bani|banaya|banayi|banaye|created)|made\s+(?:pdf|file|images?)|tumne\s+(?:jo\s+)?bana\w*|banaye\s+ho|banaya\s+(?:hai|tha|ho)|isi|wahi|same\s+(file|pdf))\b/i;
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function fmtSize(bytes: number) {
@@ -133,24 +133,42 @@ export function ToolsAiChat() {
       return;
     }
     if (result.note) push({ id: uid(), role: 'bot', text: result.note });
-    push({ id: uid(), role: 'plan', plan: result.plan, state: 'ready' });
+    setEditing(null);
+    // only the newest card stays actionable, older unstarted ones are replaced
+    setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: result.plan, state: 'ready' }]);
   };
 
   const send = async (raw?: string) => {
     const message = (raw ?? text).trim();
     if (thinking || busy || sending.current) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
-    if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
-      push({ id: uid(), role: 'user', text: message, files: [] });
-      setText('');
-      setThinking(true);
-      try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
-      return;
-    }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-stats') {
       push({ id: uid(), role: 'user', text: message, files: [] });
       setText('');
       push({ id: uid(), role: 'bot', text: formatStats(await fetchServerStats()) });
+      return;
+    }
+    // "start" / "ha karo start" / "cancel" / "change karo" act on the card that is waiting
+    const cmd = readCommand(message);
+    const pending = [...msgs].reverse().find(m => m.role === 'plan' && m.state === 'ready') as Extract<Msg, { role: 'plan' }> | undefined;
+    if (cmd && pending) {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      if (cmd === 'confirm') { run(pending.id, pending.plan); return; }
+      if (cmd === 'cancel') {
+        patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
+        setEditing(null);
+        push({ id: uid(), role: 'bot', text: 'Okay, cancelled. Tell me what to do next.' });
+        return;
+      }
+      setEditing(pending.id);
+      push({ id: uid(), role: 'bot', text: 'Change the settings on the card, then tap Start (or just say "start").' });
+      return;
+    }
+    if (cmd === 'cancel' && !pending) {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      push({ id: uid(), role: 'bot', text: 'Nothing is running. Tell me what to convert.' });
       return;
     }
     // chain: no file attached (or "use the result") -> work on what we just made
@@ -167,7 +185,13 @@ export function ToolsAiChat() {
     sending.current = true;
     const said = message || 'Convert this';
     try {
-      const u = await understand(said, infos(current), chat.current);
+      let u = await understand(said, infos(current), chat.current);
+      // attached files can't do it, but the file we just made can -> use that (no need to say "result")
+      if (!chained && u.result.kind === 'reply' && lastOut.current.length && files.length) {
+        const viaOut = lastOut.current.map(a => ({ ...a, id: uid() }));
+        const u2 = await understand(said, infos(viaOut), chat.current);
+        if (u2.result.kind === 'plan') { u = u2; current = viaOut; chained = true; setFiles(viaOut); }
+      }
       chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
       if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
       if (chained && u.result.kind === 'plan') {
@@ -300,6 +324,7 @@ export function ToolsAiChat() {
                 )}
                 {m.state === 'running' && <p className="text-xs text-slate-500 pt-2">Working…</p>}
                 {m.state === 'done' && <p className="text-xs text-green-700 font-semibold pt-2">✓ Done</p>}
+                {m.state === 'cancelled' && <p className="text-xs text-slate-400 pt-2">Replaced / cancelled</p>}
               </div>
             );
             if (m.role === 'progress') return (
