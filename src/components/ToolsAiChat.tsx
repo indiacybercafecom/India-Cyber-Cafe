@@ -95,13 +95,13 @@ function ImageViewer({ pages, start, base, ext, onClose, title, fileName }: { pa
   }, []);
   if (!p) return null;
   return (
-    <div className="fixed inset-0 app-safe-inset z-[3000] flex flex-col bg-navy/95 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-white">
-        <button type="button" onClick={onClose} className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Close" aria-label="Close">
+    <div className="fixed inset-0 app-safe-inset z-[3000] flex flex-col bg-black/10 backdrop-blur-md" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-navy">
+        <button type="button" onClick={onClose} className="w-10 h-10 shrink-0 rounded-full bg-white text-navy shadow-md hover:bg-surface-muted flex items-center justify-center" title="Close" aria-label="Close">
           <X className="w-5 h-5" />
         </button>
-        <p className="flex-1 min-w-0 text-center text-sm font-semibold truncate tabular">{title ?? `Page ${p.index}`}{pages.length > 1 ? ` · ${i + 1}/${pages.length}` : ''} <span className="text-white/60 font-medium">· {fmtSize(p.blob.size)} · {ext.toUpperCase()}</span></p>
-        <button type="button" onClick={() => downloadBlob(p.blob, fileName ?? `${base}-page-${p.index}.${ext}`)} className="w-10 h-10 rounded-full bg-primary text-navy hover:opacity-90 flex items-center justify-center" title="Download" aria-label="Download">
+        <p className="min-w-0 max-w-[70%] mx-auto rounded-full bg-white/90 shadow-md px-3 py-1.5 text-center text-sm font-semibold text-navy truncate tabular">{title ?? `Page ${p.index}`}{pages.length > 1 ? ` · ${i + 1}/${pages.length}` : ''} <span className="text-slate-500 font-medium">· {fmtSize(p.blob.size)} · {ext.toUpperCase()}</span></p>
+        <button type="button" onClick={() => downloadBlob(p.blob, fileName ?? `${base}-page-${p.index}.${ext}`)} className="w-10 h-10 shrink-0 rounded-full bg-primary text-navy shadow-md hover:opacity-90 flex items-center justify-center" title="Download" aria-label="Download">
           <Download className="w-5 h-5" />
         </button>
       </div>
@@ -111,10 +111,10 @@ function ImageViewer({ pages, start, base, ext, onClose, title, fileName }: { pa
         onTouchEnd={e => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
         <img src={p.url} alt={`Page ${p.index}`} className="max-w-full max-h-full object-contain rounded-xl bg-white shadow-2xl select-none" draggable={false} />
         {pages.length > 1 && i > 0 && (
-          <button type="button" onClick={() => go(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="Previous"><ChevronLeft className="w-6 h-6" /></button>
+          <button type="button" onClick={() => go(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-md hover:bg-surface-muted text-navy flex items-center justify-center" aria-label="Previous"><ChevronLeft className="w-6 h-6" /></button>
         )}
         {pages.length > 1 && i < pages.length - 1 && (
-          <button type="button" onClick={() => go(1)} className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="Next"><ChevronRight className="w-6 h-6" /></button>
+          <button type="button" onClick={() => go(1)} className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white shadow-md hover:bg-surface-muted text-navy flex items-center justify-center" aria-label="Next"><ChevronRight className="w-6 h-6" /></button>
         )}
       </div>
     </div>
