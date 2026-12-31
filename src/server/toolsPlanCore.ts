@@ -204,6 +204,25 @@ function toolScore(def: ToolDefinition, s: string): number {
   return n;
 }
 
+/* ---------------- corrections ---------------- */
+
+const NUMS = String.raw`\d+(?:\s*(?:,|and|aur|or|ya|-|se|to|tak)\s*\d+)*`;
+const RE_CORRECTION = new RegExp(String.raw`^(?:(?:no|nahi|nhi|arre|arey|sorry|oops|galti se|galat)\s+)*(?:page\s*|pages\s*)?(${NUMS})\s*(?:nahi|nhi|nahin|nai|not|no|mat|ki jagah|ke jagah|ki jaga|ke bajaye|ki bajaye|ke badle|ki badle|instead)\s*(?:balki|bulki|but|bas|,|sirf)?\s*(?:page\s*|pages\s*)?(${NUMS})\b\s*(.*)$`);
+
+/** "1 nhi 2 hata do" -> { from: '1', to: '2', rest: 'hata do' } */
+export function readCorrection(s: string): { from: string; to: string; rest: string } | null {
+  const m = s.trim().match(RE_CORRECTION);
+  if (!m) return null;
+  const rest = m[3].replace(/^(ko|ka|ki|ke|wala|wali|page|pages)\s+/, '').trim();
+  return { from: m[1].trim(), to: m[2].trim(), rest };
+}
+
+function replaceNumbers(text: string, from: string, to: string): string {
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+  const re = new RegExp(`(^|[^0-9])${esc}(?![0-9])`);
+  return re.test(text) ? text.replace(re, `$1${to}`) : `${to} ${text}`;
+}
+
 /* ---------------- the local resolver ---------------- */
 
 const RE_PDF_ONLY_WORDS = /\b(pages?|pg|pno|panna|panne|safha)\b/;
@@ -286,6 +305,24 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     for (const p of def.params) if (!onlyPages || p.kind === 'pages') args[p.name] = p.default;
     const plan = sanitizePlan({ tool: def.id, args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
+  }
+
+  // correction: "1 nhi 2 hata do", "1 nahi balki 2", "3 ki jagah 4" -> redo the last change with the new pages
+  const fix = readCorrection(s);
+  if (fix && (state.plan || state.instructions.length)) {
+    const lastText = state.instructions.length ? normaliseText(state.instructions[state.instructions.length - 1]) : '';
+    const redo = fix.rest ? `${fix.to} ${fix.rest}` : lastText ? replaceNumbers(lastText, fix.from, fix.to) : fix.to;
+    const lastChanged = state.previousPlans.length > 0 && replaceNumbers(lastText, fix.from, '#') !== `# ${lastText}`; // last turn was about those pages
+    const base: ChatState = lastChanged
+      ? { ...state, plan: state.previousPlans[state.previousPlans.length - 1], previousPlans: state.previousPlans.slice(0, -1) }
+      : state;
+    if (redo !== s) {
+      const out = resolveLocal(redo, files, base);
+      if (out.result.kind === 'plan') {
+        out.result = { ...out.result, note: out.result.note || `Got it: page ${fix.to} instead of ${fix.from}.` };
+        return { ...out, reason: `correction:${out.reason}` };
+      }
+    }
   }
 
   const scores = new Map(tools.map(t => [t.id, toolScore(t, s)] as const));

@@ -170,3 +170,17 @@ test('readCommand: start / cancel / change on a waiting card, nothing else', () 
   for (const t of ['change karo', 'settings badlo']) assert.equal(readCommand(t), 'edit', t);
   for (const t of ['page 2 start', 'png me do', 'high quality karo', 'pdf banao', 'only page 3']) assert.equal(readCommand(t), null, t);
 });
+
+test('corrections: "1 nhi 2 hata do" redoes the last change with the new page', async () => {
+  const { resolveLocal, createChatState, commitTurn } = await import('./toolsPlanCore.ts');
+  const run = (ts: string[]) => {
+    let st = createChatState(); let last: any;
+    for (const t of ts) { const r = resolveLocal(t, PDF5, st); last = r.result; st = commitTurn(st, t, r.result, r.status, 'local'); }
+    return last.plan.args;
+  };
+  assert.equal(run(['pdf to image', '1 hata do', '1 nhi 2 hata do']).pages, '1,3-5');
+  assert.equal(run(['pdf to image', 'only page 3', '3 nahi 4']).pages, '4');
+  assert.equal(run(['pdf to image', 'page 2', '2 ki jagah 5 do']).pages, '5');
+  const a = run(['pdf to image', 'png me do', '1 nahi balki 2 hata do']);
+  assert.equal(a.format, 'png'); assert.equal(a.pages, '1,3-5');
+});
