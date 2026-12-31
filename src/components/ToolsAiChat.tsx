@@ -16,7 +16,7 @@ interface Attached { id: string; file: File; pages?: number }
 
 type Msg =
   | { id: string; role: 'user'; text: string; files: string[] }
-  | { id: string; role: 'bot'; text: string; offerButtons?: boolean; via?: string }
+  | { id: string; role: 'bot'; text: string; offerButtons?: boolean }
   | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled' }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
@@ -40,6 +40,7 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
+const HINTS = ['PDF to image', 'Photos to PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
 const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Only page 2 as PNG'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -86,13 +87,18 @@ export function ToolsAiChat() {
   const [editing, setEditing] = useState<string | null>(null);
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
-  const debug = useRef(isToolsDebug());
+  const [hint, setHint] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
 
   useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), []);
+  useEffect(() => {
+    if (text) return;
+    const t = setInterval(() => setHint(h => (h + 1) % HINTS.length), 2500);
+    return () => clearInterval(t);
+  }, [text]);
   useEffect(() => {
     const el = textRef.current;
     if (!el) return;
@@ -118,12 +124,12 @@ export function ToolsAiChat() {
 
   const infos = (): FileInfo[] => files.map(f => ({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
 
-  const handle = (result: IntentResult, via?: string) => {
+  const handle = (result: IntentResult) => {
     if (result.kind === 'reply') {
-      push({ id: uid(), role: 'bot', text: result.message, offerButtons: result.offerButtons, via });
+      push({ id: uid(), role: 'bot', text: result.message, offerButtons: result.offerButtons });
       return;
     }
-    if (result.note || via) push({ id: uid(), role: 'bot', text: result.note || 'Here is the plan.', via });
+    if (result.note) push({ id: uid(), role: 'bot', text: result.note });
     push({ id: uid(), role: 'plan', plan: result.plan, state: 'ready' });
   };
 
@@ -152,7 +158,8 @@ export function ToolsAiChat() {
     try {
       const u = await understand(said, infos(), chat.current);
       chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
-      handle(u.result, debug.current ? `${u.handledBy} · ${u.status} · ${u.reason}` : undefined);
+      if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
+      handle(u.result);
     } finally {
       sending.current = false;
       setThinking(false);
@@ -241,7 +248,6 @@ export function ToolsAiChat() {
             if (m.role === 'bot') return (
               <div key={m.id} className="max-w-[90%] space-y-2">
                 <div className="rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap">{m.text}</div>
-                {m.via && <p className="text-[10px] font-mono text-slate-500">{m.via}</p>}
                 {m.offerButtons && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn-outline" onClick={() => pickTool('pdf_to_image')}><IconRenderer name="image" className="w-4 h-4" /> PDF to Image</button>
@@ -343,10 +349,10 @@ export function ToolsAiChat() {
         </div>
       )}
 
-      <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); send(); }}>
+      <form className="relative flex items-end rounded-2xl border border-line bg-white focus-within:border-primary" onSubmit={e => { e.preventDefault(); send(); }}>
         <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
-          className="w-11 h-11 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Attach file">
-          <IconRenderer name="plus" className="w-5 h-5" />
+          className="absolute left-1.5 bottom-1.5 w-8 h-8 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition" title="Attach file" aria-label="Attach file">
+          <IconRenderer name="plus" className="w-4 h-4" />
         </button>
         <textarea
           ref={textRef}
@@ -354,13 +360,13 @@ export function ToolsAiChat() {
           rows={1}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder="Example: convert this PDF to images"
-          className="no-scrollbar flex-1 min-h-11 max-h-40 overflow-y-auto resize-none rounded-xl border border-line px-3 py-2.5 text-sm leading-5 text-navy focus:outline-none focus:border-primary"
+          placeholder={HINTS[hint]}
+          className="no-scrollbar flex-1 min-h-11 max-h-40 overflow-y-auto resize-none rounded-2xl bg-transparent pl-11 pr-11 py-2.5 text-sm leading-6 text-navy focus:outline-none"
           aria-label="Command"
         />
         <button type="submit" disabled={thinking || busy}
-          className="w-11 h-11 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50 shrink-0" title="Send">
-          <IconRenderer name="paper-plane" className="w-4 h-4" />
+          className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
+          <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
         </button>
         <input ref={inputRef} type="file" multiple className="hidden"
           onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
