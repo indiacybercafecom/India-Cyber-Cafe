@@ -1,9 +1,9 @@
 /**
- * Client side of the tools chat. Fully local: toolsPlanCore understands the
- * message in the browser, nothing is sent to any AI.
+ * Client side of the tools chat. Local first: toolsPlanCore understands the
+ * message in the browser. Only a message it cannot read goes to the AI.
  */
 import {
-  createChatState, resolveLocal,
+  checkPlan, createChatState, resolveLocal, sanitizePlan,
   type ChatState, type FileInfo, type IntentResult, type LocalStatus, type ToolPlan,
 } from '../server/toolsPlanCore';
 
@@ -22,16 +22,64 @@ export const isToolsDebug = () => {
 
 export interface Understood { result: IntentResult; status: LocalStatus | 'GEMINI'; handledBy: 'LOCAL ENGINE' | 'GEMINI'; reason: string }
 
+/** Unresolved messages already sent to the server this session -> answer (no repeat Gemini calls). */
+const askedOnce = new Map<string, Understood>();
+
 /**
- * 100% local understanding: the website's own engine reads every message.
- * No AI / network call is ever made from the chat.
+ * Local-first understanding. The website's own engine answers almost everything;
+ * the server (and AI behind it) is contacted ONLY when the local engine says
+ * UNRESOLVED, i.e. a genuinely complicated message it could not read.
  */
 export async function understand(text: string, files: FileInfo[], state: ChatState): Promise<Understood> {
   clientStats.total++;
   const local = resolveLocal(text, files, state);
-  if (local.status === 'RESOLVED') clientStats.local++; else clientStats.clarification++;
-  if (local.result.kind === 'plan') clientStats.toolUsage[local.result.plan.tool] = (clientStats.toolUsage[local.result.plan.tool] || 0) + 1;
-  return { result: local.result, status: local.status, handledBy: 'LOCAL ENGINE', reason: local.reason };
+  const count = (r: IntentResult) => { if (r.kind === 'plan') clientStats.toolUsage[r.plan.tool] = (clientStats.toolUsage[r.plan.tool] || 0) + 1; };
+  if (local.status !== 'UNRESOLVED') {
+    if (local.status === 'RESOLVED') clientStats.local++; else clientStats.clarification++;
+    count(local.result);
+    return { result: local.result, status: local.status, handledBy: 'LOCAL ENGINE', reason: local.reason };
+  }
+  const context = state.plan ? sanitizePlan(state.plan, files) : null;
+  const key = JSON.stringify([text.toLowerCase().trim(), files.map(f => [f.type, f.pages]), context]);
+  const seen = askedOnce.get(key);
+  if (seen) { clientStats.reused++; return seen; }
+  const out = await askServer(text, files, state, context);
+  if (out.handledBy === 'GEMINI') clientStats.gemini++; else clientStats.clarification++;
+  count(out.result);
+  askedOnce.set(key, out);
+  if (askedOnce.size > 200) askedOnce.delete(askedOnce.keys().next().value as string);
+  return out;
+}
+
+async function askServer(text: string, files: FileInfo[], state: ChatState, context: ToolPlan | null): Promise<Understood> {
+  const local = resolveLocal(text, files, state);
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 18_000);
+    const res = await fetch('/api/tools/intent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text, files, context: context || undefined, unresolved: true,
+        previousPlans: state.previousPlans.slice(-5), history: state.instructions.slice(-6),
+      }),
+      signal: ctrl.signal,
+    }).finally(() => clearTimeout(timer));
+    const data = await res.json().catch(() => null);
+    if (!data?.success || !data.action) {
+      clientStats.geminiFailures++;
+      return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_unavailable' };
+    }
+    const handledBy = data.source === 'ai' ? 'GEMINI' : 'LOCAL ENGINE';
+    const { tool, args, note } = data.action;
+    if (tool === 'reply') return { result: { kind: 'reply', source: handledBy === 'GEMINI' ? 'ai' : 'rules', message: String(args?.message || ''), offerButtons: handledBy !== 'GEMINI' }, status: handledBy === 'GEMINI' ? 'GEMINI' : 'UNRESOLVED', handledBy, reason: 'server_reply' };
+    const checked = checkPlan({ tool, args } as ToolPlan, files);
+    const result: IntentResult = checked.kind === 'plan' ? { ...checked, source: 'ai', note: typeof note === 'string' ? note : undefined } : checked;
+    return { result, status: 'GEMINI', handledBy, reason: 'server_plan' };
+  } catch {
+    clientStats.geminiFailures++;
+    return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'network_error' };
+  }
 }
 
 /** Back-compat: previous-plan based call (local first, server only if unresolved). */

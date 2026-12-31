@@ -5,12 +5,12 @@ import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
   checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatStats, isPdfFile, isToolsDebug,
-  readCommand, setPlan, understand,
+  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
 
-/* Tools chat on /tools: the local engine (no AI call) picks the tool + settings, the real browser tool does the work. */
+/* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
 interface Attached { id: string; file: File; pages?: number }
 
@@ -142,6 +142,13 @@ export function ToolsAiChat() {
     const message = (raw ?? text).trim();
     if (thinking || busy || sending.current) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
+    if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      setThinking(true);
+      try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
+      return;
+    }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-stats') {
       push({ id: uid(), role: 'user', text: message, files: [] });
       setText('');
@@ -189,8 +196,8 @@ export function ToolsAiChat() {
       // attached files can't do it, but the file we just made can -> use that (no need to say "result")
       if (!chained && u.result.kind === 'reply' && lastOut.current.length && files.length) {
         const viaOut = lastOut.current.map(a => ({ ...a, id: uid() }));
-        const u2 = await understand(said, infos(viaOut), chat.current);
-        if (u2.result.kind === 'plan') { u = u2; current = viaOut; chained = true; setFiles(viaOut); }
+        const u2 = resolveLocal(said, infos(viaOut), chat.current); // local only, never a second AI call
+        if (u2.result.kind === 'plan') { u = { result: u2.result, status: u2.status, handledBy: 'LOCAL ENGINE', reason: u2.reason }; current = viaOut; chained = true; setFiles(viaOut); }
       }
       chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
       if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
