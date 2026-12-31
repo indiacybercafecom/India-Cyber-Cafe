@@ -360,10 +360,16 @@ export function ToolsAiChat() {
           rows={1}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder={HINTS[hint]}
+          placeholder=""
           className="no-scrollbar flex-1 min-h-11 max-h-40 overflow-y-auto resize-none rounded-2xl bg-transparent pl-11 pr-11 py-2.5 text-sm leading-6 text-navy focus:outline-none"
           aria-label="Command"
         />
+        {!text && (
+          <span aria-hidden="true" className="pointer-events-none absolute left-11 right-11 top-0 h-11 overflow-hidden text-sm leading-6 text-slate-400">
+            <span key={hint} className="tools-hint absolute inset-x-0 top-2.5 truncate">{HINTS[hint]}</span>
+          </span>
+        )}
+        <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
         <button type="submit" disabled={thinking || busy}
           className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
           <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
