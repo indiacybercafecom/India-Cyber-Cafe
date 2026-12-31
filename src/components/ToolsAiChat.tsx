@@ -335,10 +335,10 @@ export function ToolsAiChat() {
       )}
 
       {files.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
           {files.map(f => (
-            <span key={f.id} className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-green-500 bg-green-50 pl-2.5 pr-1 py-0.5 text-xs text-green-800">
-              <span className="truncate max-w-[12rem]">{f.file.name}</span>
+            <span key={f.id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-green-500 bg-green-50 pl-2.5 pr-1 py-0.5 text-xs text-green-800">
+              <span className="truncate max-w-[9rem]">{f.file.name}</span>
               <span className="text-slate-500 tabular shrink-0">{fmtSize(f.file.size)}{f.pages ? ` · ${f.pages}p` : ''}</span>
               <button type="button" disabled={busy} onClick={() => setFiles(prev => prev.filter(x => x.id !== f.id))}
                 className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-green-100" title="Remove">
