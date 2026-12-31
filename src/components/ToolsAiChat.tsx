@@ -268,8 +268,8 @@ export function ToolsAiChat() {
               </div>
             );
             if (m.role === 'bot') return (
-              <div key={m.id} className="max-w-[90%] space-y-2">
-                <div className="rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap">{m.text}</div>
+              <div key={m.id} className="w-fit max-w-[90%] space-y-2">
+                <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap break-words">{m.text.trim()}</div>
                 {m.offerButtons && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn-outline" onClick={() => pickTool('pdf_to_image')}><IconRenderer name="image" className="w-4 h-4" /> PDF to Image</button>
