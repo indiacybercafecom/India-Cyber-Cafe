@@ -22,6 +22,8 @@ type Msg =
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
   | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number };
 
+// "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
+const RE_USE_RESULT = /\b(result|output|jo\s+(bani|bana|banaya|mili)|just\s+made|abhi\s+wal[aei]|isi|wahi|same\s+(file|pdf))\b/i;
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function fmtSize(bytes: number) {
@@ -92,6 +94,7 @@ export function ToolsAiChat() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
+  const lastOut = useRef<Attached[]>([]); // files the last run produced, for chaining
 
   useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), []);
   useEffect(() => {
@@ -122,7 +125,7 @@ export function ToolsAiChat() {
     }
   };
 
-  const infos = (): FileInfo[] => files.map(f => ({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
+  const infos = (list: Attached[] = files): FileInfo[] => list.map(f => ({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
 
   const handle = (result: IntentResult) => {
     if (result.kind === 'reply') {
@@ -150,15 +153,28 @@ export function ToolsAiChat() {
       push({ id: uid(), role: 'bot', text: formatStats(await fetchServerStats()) });
       return;
     }
-    push({ id: uid(), role: 'user', text: message || 'Convert', files: files.map(f => f.file.name) });
+    // chain: no file attached (or "use the result") -> work on what we just made
+    let current = files;
+    let chained = false;
+    if (lastOut.current.length && (!files.length || RE_USE_RESULT.test(message))) {
+      current = lastOut.current.map(a => ({ ...a, id: uid() }));
+      chained = true;
+      setFiles(current);
+    }
+    push({ id: uid(), role: 'user', text: message || 'Convert', files: current.map(f => f.file.name) });
     setText('');
     setThinking(true);
     sending.current = true;
     const said = message || 'Convert this';
     try {
-      const u = await understand(said, infos(), chat.current);
+      const u = await understand(said, infos(current), chat.current);
       chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
       if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
+      if (chained && u.result.kind === 'plan') {
+        const n = current.length;
+        const what = isPdfFile(current[0].file) ? 'the PDF' : n > 1 ? `the ${n} images` : 'the image';
+        u.result = { ...u.result, note: u.result.note || `Using ${what} you just made.` };
+      }
       handle(u.result);
     } finally {
       sending.current = false;
@@ -197,6 +213,12 @@ export function ToolsAiChat() {
         },
       });
       setMsgs(prev => prev.filter(m => m.id !== progId));
+      if (out.kind === 'images') {
+        const mime = out.ext === 'png' ? 'image/png' : 'image/jpeg';
+        lastOut.current = out.pages.map(p => ({ id: uid(), file: new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }) }));
+      } else {
+        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
+      }
       if (out.kind === 'images') {
         out.pages.forEach(p => urls.current.push(p.url));
         push({ id: uid(), role: 'images', pages: out.pages, ext: out.ext, base: out.base });
