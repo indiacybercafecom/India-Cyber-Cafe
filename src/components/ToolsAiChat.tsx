@@ -132,7 +132,17 @@ export function ToolsAiChat() {
   const [drag, setDrag] = useState(false);
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const openPdf = (blob: Blob, name: string) => setViewer({ kind: 'pdf', url: URL.createObjectURL(blob), blob, name });
-  const closeViewer = () => setViewer(v => { if (v?.kind === 'pdf') URL.revokeObjectURL(v.url); if (v?.kind === 'img' && v.tempUrl) URL.revokeObjectURL(v.tempUrl); return null; });
+  const isOpen = viewer !== null;
+  // phone/browser Back closes the viewer: push a history entry on open, close on popstate
+  useEffect(() => {
+    if (!isOpen) return;
+    window.history.pushState({ ...(window.history.state || {}), toolsViewer: true }, '');
+    const onPop = () => clearViewer();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [isOpen]);
+  const closeViewer = () => { if (window.history.state?.toolsViewer) window.history.back(); else clearViewer(); };
+  const clearViewer = () => setViewer(v => { if (v?.kind === 'pdf') URL.revokeObjectURL(v.url); if (v?.kind === 'img' && v.tempUrl) URL.revokeObjectURL(v.tempUrl); return null; });
   // attached file chip -> same viewer (image full screen, PDF in the site's PDF viewer)
   const openAttached = (f: File) => {
     if (isPdfFile(f)) return openPdf(f, f.name);
