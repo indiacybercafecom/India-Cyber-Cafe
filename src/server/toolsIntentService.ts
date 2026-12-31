@@ -14,7 +14,8 @@ import { createChatState, geminiToolDeclarations, resolveLocal, sanitizePlan, va
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
-const RATE_LIMIT = 20; // requests per IP per minute
+const RATE_LIMIT = Number(process.env.TOOLS_AI_RATE_LIMIT) || 20; // Gemini requests per IP per minute
+const LOCAL_RATE_LIMIT = 240; // local-engine requests per IP per minute (cheap, no AI)
 const WINDOW_MS = 60_000;
 const TIMEOUT_MS = 20_000;
 
@@ -85,10 +86,11 @@ function cacheSet(k: string, body: any) {
 
 /* ---------------- rate limit ---------------- */
 const hits = new Map<string, number[]>();
-function allow(ip: string): boolean {
+function allow(ip: string, limit = RATE_LIMIT, bucket = 'ai'): boolean {
+  ip = `${bucket}:${ip}`;
   const now = Date.now();
   const list = (hits.get(ip) || []).filter(t => now - t < WINDOW_MS);
-  if (list.length >= RATE_LIMIT) { hits.set(ip, list); return false; }
+  if (list.length >= limit) { hits.set(ip, list); return false; }
   list.push(now);
   hits.set(ip, list);
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some(t => now - t < WINDOW_MS)) hits.delete(k);
@@ -209,7 +211,7 @@ export function createToolsIntentRouter() {
   router.post('/api/tools/intent', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
-    if (!allow(ip)) return res.status(429).json({ success: false, fallback: true, code: 'RATE_LIMIT', error: 'Too many requests. Please wait a minute and try again.' });
+    if (!allow(ip, LOCAL_RATE_LIMIT, 'local')) return res.status(429).json({ success: false, fallback: true, code: 'RATE_LIMIT', error: 'Too many requests. Please wait a minute and try again.' });
 
     const message = String(req.body?.message || '').trim().slice(0, 1000);
     const rawFiles: any[] = Array.isArray(req.body?.files) ? req.body.files.slice(0, 50) : [];
@@ -244,6 +246,10 @@ export function createToolsIntentRouter() {
     const key = cacheKey(text, files, context);
     const cached = cacheGet(key);
     if (cached) { toolsStats.geminiCacheHits++; return res.json(cached); }
+    if (!allow(ip)) {
+      toolsStats.clarification++;
+      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', code: 'RATE_LIMIT', action: toAction(local.result) });
+    }
     if (!process.env.GEMINI_API_KEY) {
       toolsStats.clarification++;
       return res.json({ success: true, source: 'local', status: 'UNRESOLVED', action: toAction(local.result) });

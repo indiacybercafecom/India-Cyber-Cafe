@@ -218,7 +218,8 @@ export function resolveLocal(text, files, stateOrPlan) {
     const supportedFiles = files.filter(f => tools.some(t => t.accepts(f)));
     const R = (status, result, reason) => ({ status, result, reason });
     // greetings / help: answered locally
-    if ((RE_GREETING.test(s) && s.split(' ').length <= 4) || (RE_HELP.test(s) && !files.length))
+    const helpOnly = RE_HELP.test(s) && !tools.some(t => t.intentPatterns.some(re => re.test(s))) && !/\d/.test(s);
+    if ((RE_GREETING.test(s) && s.split(' ').length <= 4) || helpOnly)
         return R('RESOLVED', reply(HELLO()), 'greeting_or_help');
     if (files.length && !supportedFiles.length) {
         return R('NEEDS_CLARIFICATION', reply(`${files[0].name}: a tool for this file type is coming soon. Right now PDF and photos (JPG, PNG, WebP, GIF, HEIC) are supported.`), 'unsupported_file');
@@ -250,7 +251,9 @@ export function resolveLocal(text, files, stateOrPlan) {
     const go = RE_GO.test(s) || !s;
     const unsupported = RE_UNSUPPORTED.test(s);
     const signals = anyToolWord || !!pageReq || anySetting || go;
-    if (unsupported && !anyToolWord && !pageReq && !anySetting) {
+    const relevant = files.length ? tools.filter(t => files.some(t.accepts)) : tools;
+    const relevantScore = Math.max(0, ...relevant.map(t => scores.get(t.id) || 0));
+    if (unsupported && relevantScore === 0 && !pageReq && !anySetting) {
         return R('RESOLVED', reply('That tool is coming soon. Right now I can do PDF to Image and Images to PDF.', true), 'unsupported_tool');
     }
     // too little of the message was understood -> not safe to act

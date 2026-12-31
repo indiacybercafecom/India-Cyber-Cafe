@@ -103,6 +103,10 @@ export function normaliseText(t: string): string {
   s = s.replace(/\b(1|one|ek)\s*(?:se|to)\s*/g, '1 to ');
   const ORD = 'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|pehla|pahla|pehle|pahle|dusra|doosra|dusre|teesra|tisra|teesre|chautha|chauthe|paanchva';
   s = s.replace(new RegExp(`\\b(${ORD})\\b(?=\\s*(?:and|aur|,|or|&|pages?|pg|panna))`, 'g'), w => String(NUM_WORDS[w]));
+  // English number words anywhere a page is meant ("pages two and three", "five bhi"); "one" stays (one pdf)
+  s = s.replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g, w => String(NUM_WORDS[w]));
+  // Hindi number words after a page word ("page teen aur paanch"); never "do" (= give) or "sat"
+  s = s.replace(/\b(pages?|pg|panna|panne)\b(.*)$/, (m, pg, rest) => pg + rest.replace(/\b(ek|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\b/g, (w: string) => String(NUM_WORDS[w])));
   // number words only when next to page/pages, to avoid "do" (= give) etc.
   s = s.replace(/\b([a-z]+)\s+(pages?|pg|panna|panne)\b/g, (m, w, pg) => (w in NUM_WORDS ? `${NUM_WORDS[w]} ${pg}` : m));
   s = s.replace(/\b(pages?|pg|panna)\s+(?:no\.?|number|num|#)?\s*([a-z]+)\b/g, (m, pg, w) => (w in NUM_WORDS && w !== 'do' ? `${pg} ${NUM_WORDS[w]}` : m));

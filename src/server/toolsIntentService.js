@@ -13,7 +13,8 @@ import express from 'express';
 import { createChatState, geminiToolDeclarations, resolveLocal, sanitizePlan, validateAiAction } from './toolsPlanCore.js';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
-const RATE_LIMIT = 20; // requests per IP per minute
+const RATE_LIMIT = Number(process.env.TOOLS_AI_RATE_LIMIT) || 20; // Gemini requests per IP per minute
+const LOCAL_RATE_LIMIT = 240; // local-engine requests per IP per minute (cheap, no AI)
 const WINDOW_MS = 60_000;
 const TIMEOUT_MS = 20_000;
 const TOOLS = geminiToolDeclarations(); // built from the Tool Registry
@@ -74,10 +75,11 @@ function cacheSet(k, body) {
 }
 /* ---------------- rate limit ---------------- */
 const hits = new Map();
-function allow(ip) {
+function allow(ip, limit = RATE_LIMIT, bucket = 'ai') {
+    ip = `${bucket}:${ip}`;
     const now = Date.now();
     const list = (hits.get(ip) || []).filter(t => now - t < WINDOW_MS);
-    if (list.length >= RATE_LIMIT) {
+    if (list.length >= limit) {
         hits.set(ip, list);
         return false;
     }
@@ -222,7 +224,7 @@ export function createToolsIntentRouter() {
     router.post('/api/tools/intent', async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
-        if (!allow(ip))
+        if (!allow(ip, LOCAL_RATE_LIMIT, 'local'))
             return res.status(429).json({ success: false, fallback: true, code: 'RATE_LIMIT', error: 'Too many requests. Please wait a minute and try again.' });
         const message = String(req.body?.message || '').trim().slice(0, 1000);
         const rawFiles = Array.isArray(req.body?.files) ? req.body.files.slice(0, 50) : [];
@@ -261,6 +263,10 @@ export function createToolsIntentRouter() {
         if (cached) {
             toolsStats.geminiCacheHits++;
             return res.json(cached);
+        }
+        if (!allow(ip)) {
+            toolsStats.clarification++;
+            return res.json({ success: true, source: 'local', status: 'UNRESOLVED', code: 'RATE_LIMIT', action: toAction(local.result) });
         }
         if (!process.env.GEMINI_API_KEY) {
             toolsStats.clarification++;
