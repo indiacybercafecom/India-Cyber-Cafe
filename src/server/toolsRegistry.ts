@@ -17,7 +17,7 @@ export type ParamValue = string | number;
 export interface ToolParam {
   name: string;
   /** enum: one of `values`; pages: a page selection merged with replace/add/remove. */
-  kind: 'enum' | 'pages';
+  kind: 'enum' | 'pages' | 'turns';
   values?: readonly string[];
   default: string;
   description: string;
@@ -91,6 +91,7 @@ export const IMAGES_TO_PDF: ToolDefinition = {
   params: [
     { name: 'pageSize', kind: 'enum', values: ['a4', 'fit'], default: 'a4', description: 'a4 = A4 pages, fit = page same as image.', read: readPageSize, label: v => (v === 'a4' ? 'A4' : 'Same as image') },
     { name: 'orientation', kind: 'enum', values: ['auto', 'portrait', 'landscape'], default: 'auto', description: 'A4 page direction. auto = each page follows its photo (wide photo -> landscape), portrait = all pages standing, landscape = all pages sideways.', read: readOrientation, label: v => (v === 'portrait' ? 'Portrait' : v === 'landscape' ? 'Landscape' : 'Auto orientation') },
+    { name: 'turns', kind: 'turns', default: '', description: 'Per-page orientation that overrides "orientation", e.g. "1:L,3:P" (L = landscape, P = portrait). Empty = none.', label: v => (v ? v.split(',').map(t => `Page ${t.split(':')[0]} ${t.endsWith('L') ? 'landscape' : 'portrait'}`).join(', ') : '') },
     { name: 'order', kind: 'enum', values: ['as_uploaded', 'reverse', 'by_name'], default: 'as_uploaded', description: 'Page order.', read: readOrder, label: v => (v === 'reverse' ? 'Reverse order' : v === 'by_name' ? 'By name' : 'Same order') },
   ],
   intentPatterns: [
@@ -137,7 +138,7 @@ export function geminiToolDeclarations() {
     parameters: {
       type: 'object',
       properties: Object.fromEntries([
-        ...def.params.map(p => [p.name, p.kind === 'enum'
+        ...def.params.filter(p => p.kind !== 'turns').map(p => [p.name, p.kind === 'enum'
           ? { type: 'string', enum: p.values, description: `${p.description} Only if the user asks for it in THIS message.` }
           : { type: 'string', description: `${p.description} Only the pages mentioned in THIS message. Omit if not mentioned.` }]),
         ...(def.params.some(p => p.kind === 'pages') ? [['pages_mode', { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages; add = keep previous and add; remove = previous minus these.' }]] : []),

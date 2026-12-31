@@ -46,7 +46,9 @@ registerToolHandler('images_to_pdf', async (plan, ctx) => {
   if (plan.args.order === 'reverse') imgs = [...imgs].reverse();
   if (plan.args.order === 'by_name') imgs = [...imgs].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   ctx.onProgress('Creating PDF', 0, imgs.length);
-  const blob = await imagesToPdf(imgs, plan.args.pageSize, plan.args.orientation || 'auto');
+  const base = plan.args.orientation || 'auto';
+  const turns = new Map((plan.args.turns || '').split(',').filter(Boolean).map(t => [Number(t.split(':')[0]), t.endsWith('L') ? 'landscape' as const : 'portrait' as const]));
+  const blob = await imagesToPdf(imgs, plan.args.pageSize, imgs.map((_, i) => turns.get(i + 1) ?? base));
   const count = await pdfPageCount(blob);
   const name = imgs.length === 1 ? `${baseName(imgs[0].name)}.pdf` : `images-${imgs.length}-pages.pdf`;
   return {

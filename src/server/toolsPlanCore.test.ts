@@ -116,9 +116,9 @@ test('AI tool/file mismatch and bad output', () => {
 test('images to PDF follow-ups keep page size and order', () => {
   const r = chat(IMGS, ['make pdf same size as image', 'ulta order', 'a4 kar do']);
   assert.deepEqual(r.map(p => (p as any).args), [
-    { pageSize: 'fit', orientation: 'auto', order: 'as_uploaded' },
-    { pageSize: 'fit', orientation: 'auto', order: 'reverse' },
-    { pageSize: 'a4', orientation: 'auto', order: 'reverse' },
+    { pageSize: 'fit', orientation: 'auto', turns: '', order: 'as_uploaded' },
+    { pageSize: 'fit', orientation: 'auto', turns: '', order: 'reverse' },
+    { pageSize: 'a4', orientation: 'auto', turns: '', order: 'reverse' },
   ]);
 });
 
@@ -142,7 +142,7 @@ test('more follow-up edge cases', () => {
   const mixed: FileInfo[] = [...PDF10, ...IMGS];
   const p1 = plan(guessIntent('pdf to png page 2', mixed, null));
   const p2 = plan(guessIntent('photos ko ek pdf bana do', mixed, p1));
-  assert.deepEqual((p2 as any).args, { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' });
+  assert.deepEqual((p2 as any).args, { pageSize: 'a4', orientation: 'auto', turns: '', order: 'as_uploaded' });
 });
 
 test('wrong file for the request is explained locally', async () => {

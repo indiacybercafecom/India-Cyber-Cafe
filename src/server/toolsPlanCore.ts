@@ -14,7 +14,7 @@
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
 import {
-  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB,
+  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, DEFAULT_IMG_ARGS, pagesFromText,
   type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
 } from './toolsText.js';
 import { defaultArgs, getTool, listTools, type ParamValue, type ToolDefinition } from './toolsRegistry.js';
@@ -72,7 +72,7 @@ export function sanitizePlan(raw: any, files: FileInfo[] = []): ToolPlan | null 
     total = files[args.fileIndex as number]?.pages;
   }
   for (const p of def.params) {
-    args[p.name] = p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
+    args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
   }
   return { tool: def.id, args } as unknown as ToolPlan;
 }
@@ -162,6 +162,7 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
       if (v) args[p.name] = v;
       continue;
     }
+    if (p.kind === 'turns') { if (typeof args[p.name] !== 'string') args[p.name] = p.default; continue; }
     // pages
     let req: PageRequest | null = extractPageRequest(text, total);
     if (!req && ai && typeof ai[p.name] === 'string' && String(ai[p.name]).trim()) {
@@ -305,6 +306,28 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     for (const p of def.params) if (!onlyPages || p.kind === 'pages') args[p.name] = p.default;
     const plan = sanitizePlan({ tool: def.id, args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
+  }
+
+  // orientation: "landscape karo", "page 1 ko aada karo", "sab khade" -> Images to PDF, whole PDF or chosen pages
+  const orient = readOrientation(s);
+  const imgFiles = files.filter(isImageFile);
+  if (orient && imgFiles.length && !files.some(isPdfFile)) {
+    const prevArgs = previous?.tool === 'images_to_pdf' ? (previous.args as any) : null;
+    const args: any = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}), pageSize: 'a4' };
+    const hasPage = /\b(page|pages|pg|panna|photo|image|pic)\s*\d|\d+\s*(st|nd|rd|th)?\s*(page|wala|wali|vala|vali|no)\b|\b(page|pages)\b/.test(s) && /\d/.test(s);
+    const picked = hasPage ? parsePages(pagesFromText(s, imgFiles.length), imgFiles.length).pages : [];
+    let note: string;
+    if (picked.length && picked.length < imgFiles.length) {
+      const map = new Map<number, string>((args.turns ? String(args.turns).split(',') : []).map((t: string) => [Number(t.split(':')[0]), t.split(':')[1]] as [number, string]));
+      for (const n of picked) { if (orient === 'auto') map.delete(n); else map.set(n, orient === 'landscape' ? 'L' : 'P'); }
+      args.turns = [...map.entries()].sort((x, y) => x[0] - y[0]).map(([n, v]) => `${n}:${v}`).join(',');
+      note = `Page ${picked.join(', ')} will be ${orient === 'auto' ? 'auto' : orient}. Other pages stay ${args.orientation}.`;
+    } else {
+      args.orientation = orient; args.turns = '';
+      note = `All pages will be ${orient === 'auto' ? 'auto (each page follows its photo)' : orient}.`;
+    }
+    const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files)!;
+    return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
   }
 
   // correction: "1 nhi 2 hata do", "1 nahi balki 2", "3 ki jagah 4" -> redo the last change with the new pages
@@ -465,7 +488,7 @@ export function describePlan(plan: ToolPlan): string[] {
   const def = getTool(plan.tool);
   if (!def) return [String(plan.tool)];
   const a = plan.args as unknown as Record<string, ParamValue>;
-  return [def.name, ...def.params.map(p => p.label(String(a[p.name] ?? p.default)))];
+  return [def.name, ...def.params.map(p => p.label(String(a[p.name] ?? p.default))).filter(Boolean)];
 }
 
 export type { ToolId };

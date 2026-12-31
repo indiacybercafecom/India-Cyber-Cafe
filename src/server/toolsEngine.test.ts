@@ -152,12 +152,12 @@ test('missing files, ambiguous tool, multiple files', () => {
 test('tool switching keeps each tool separate; images follow-ups', () => {
   const r = local(IMGS, ['make pdf same size as image', 'ulta order', 'a4 kar do', 'pehle wali setting']);
   assert.deepEqual(r.map(o => (o.result as any).plan.args), [
-    { pageSize: 'fit', orientation: 'auto', order: 'as_uploaded' }, { pageSize: 'fit', orientation: 'auto', order: 'reverse' }, { pageSize: 'a4', orientation: 'auto', order: 'reverse' }, { pageSize: 'fit', orientation: 'auto', order: 'reverse' },
+    { pageSize: 'fit', orientation: 'auto', turns: '', order: 'as_uploaded' }, { pageSize: 'fit', orientation: 'auto', turns: '', order: 'reverse' }, { pageSize: 'a4', orientation: 'auto', turns: '', order: 'reverse' }, { pageSize: 'fit', orientation: 'auto', turns: '', order: 'reverse' },
   ]);
   const mixed = [...PDF10, ...IMGS];
   const s = local(mixed, ['pdf to png page 2', 'photos ko ek pdf bana do']);
   assert.equal((s[1].result as any).plan.tool, 'images_to_pdf');
-  assert.deepEqual((s[1].result as any).plan.args, { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' });
+  assert.deepEqual((s[1].result as any).plan.args, { pageSize: 'a4', orientation: 'auto', turns: '', order: 'as_uploaded' });
 });
 
 test('greetings, unsupported, known commands never UNRESOLVED', () => {

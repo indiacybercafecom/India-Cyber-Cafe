@@ -13,7 +13,7 @@
  *
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
-import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, } from './toolsText.js';
+import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, DEFAULT_IMG_ARGS, pagesFromText, } from './toolsText.js';
 import { defaultArgs, getTool, listTools } from './toolsRegistry.js';
 export * from './toolsText.js';
 export * from './toolsRegistry.js';
@@ -58,7 +58,7 @@ export function sanitizePlan(raw, files = []) {
         total = files[args.fileIndex]?.pages;
     }
     for (const p of def.params) {
-        args[p.name] = p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
+        args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
     }
     return { tool: def.id, args };
 }
@@ -151,6 +151,11 @@ export function mergeTool(def, text, files, previous, ai) {
                 changed.push(p.name);
             if (v)
                 args[p.name] = v;
+            continue;
+        }
+        if (p.kind === 'turns') {
+            if (typeof args[p.name] !== 'string')
+                args[p.name] = p.default;
             continue;
         }
         // pages
@@ -294,6 +299,34 @@ export function resolveLocal(text, files, stateOrPlan) {
                 args[p.name] = p.default;
         const plan = sanitizePlan({ tool: def.id, args }, files);
         return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
+    }
+    // orientation: "landscape karo", "page 1 ko aada karo", "sab khade" -> Images to PDF, whole PDF or chosen pages
+    const orient = readOrientation(s);
+    const imgFiles = files.filter(isImageFile);
+    if (orient && imgFiles.length && !files.some(isPdfFile)) {
+        const prevArgs = previous?.tool === 'images_to_pdf' ? previous.args : null;
+        const args = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}), pageSize: 'a4' };
+        const hasPage = /\b(page|pages|pg|panna|photo|image|pic)\s*\d|\d+\s*(st|nd|rd|th)?\s*(page|wala|wali|vala|vali|no)\b|\b(page|pages)\b/.test(s) && /\d/.test(s);
+        const picked = hasPage ? parsePages(pagesFromText(s, imgFiles.length), imgFiles.length).pages : [];
+        let note;
+        if (picked.length && picked.length < imgFiles.length) {
+            const map = new Map((args.turns ? String(args.turns).split(',') : []).map((t) => [Number(t.split(':')[0]), t.split(':')[1]]));
+            for (const n of picked) {
+                if (orient === 'auto')
+                    map.delete(n);
+                else
+                    map.set(n, orient === 'landscape' ? 'L' : 'P');
+            }
+            args.turns = [...map.entries()].sort((x, y) => x[0] - y[0]).map(([n, v]) => `${n}:${v}`).join(',');
+            note = `Page ${picked.join(', ')} will be ${orient === 'auto' ? 'auto' : orient}. Other pages stay ${args.orientation}.`;
+        }
+        else {
+            args.orientation = orient;
+            args.turns = '';
+            note = `All pages will be ${orient === 'auto' ? 'auto (each page follows its photo)' : orient}.`;
+        }
+        const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files);
+        return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
     }
     // correction: "1 nhi 2 hata do", "1 nahi balki 2", "3 ki jagah 4" -> redo the last change with the new pages
     const fix = readCorrection(s);
@@ -452,6 +485,6 @@ export function describePlan(plan) {
     if (!def)
         return [String(plan.tool)];
     const a = plan.args;
-    return [def.name, ...def.params.map(p => p.label(String(a[p.name] ?? p.default)))];
+    return [def.name, ...def.params.map(p => p.label(String(a[p.name] ?? p.default))).filter(Boolean)];
 }
 export { isImageFile, isPdfFile };
