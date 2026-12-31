@@ -147,3 +147,22 @@ test('robustness: random word salad never throws and always returns a result', (
     }
   }
 });
+
+test('bot replies are always short, simple English', async () => {
+  const { plainEnglish, FALLBACK_REPLY, validateAiAction } = await import('./toolsPlanCore.ts');
+  assert.equal(plainEnglish('आप PDF अपलोड करें'), FALLBACK_REPLY);
+  assert.equal(plainEnglish('Aap PDF upload karo please'), FALLBACK_REPLY);
+  assert.equal(plainEnglish('Please upload a PDF. Then say convert. Then wait. Then download.'), 'Please upload a PDF. Then say convert.');
+  assert.equal(plainEnglish('**Upload** a PDF.'), 'Upload a PDF.');
+  const r: any = validateAiAction({ tool: 'reply', args: { message: 'Mausam ke liye app dekhiye, main sirf files convert karta hu.' } }, 'mausam kaisa hai', PDF10, null);
+  assert.equal(r.message, FALLBACK_REPLY);
+  // every local reply / note in the corpus is plain English (no Devanagari, no Hinglish), even for Hindi input
+  const msgs = ['पीडीएफ को फोटो बनाओ', 'सिर्फ पेज ३ और ४', '1 ko landscape', 'photo 2 hata do', 'rotate page 2', '5 ko landscape', 'page 2 as png', 'compress kar do', 'namaste', 'pehle wali setting', 'sirf page 15', 'jpg me do'];
+  for (const m of msgs) for (const files of [PDF10, IMG3, [] as FileInfo[]]) {
+    const r = resolveLocal(m, files, createChatState()).result as any;
+    const out = r.kind === 'reply' ? r.message : r.note || '';
+    assert.equal(plainEnglish(out), out.replace(/\s+/g, ' ').trim() === '' ? '' : plainEnglish(out), m);
+    assert.doesNotMatch(out, /[\u0900-\u097F]|\b(karo|chahiye|hatao|sirf|bhi|nahi)\b/i, `${m}: ${out}`);
+    assert.ok(out.length <= 160, `${m}: too long: ${out}`);
+  }
+});

@@ -186,7 +186,7 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
     if (req && req.mode === 'remove' && req.pages !== 'all') {
       const before = parsePages(String(args[p.name]), total).pages;
       if (before.length && before.every(n => (req!.pages as number[]).includes(n))) {
-        return { changed, result: { kind: 'reply', source: 'rules', message: 'That would remove every selected page. Which pages do you want to keep?' } };
+        return { changed, result: { kind: 'reply', source: 'rules', message: 'That removes every page. Which pages to keep?' } };
       }
     }
     const next = applyPages(String(args[p.name]), req, total);
@@ -243,13 +243,13 @@ export function fileMismatch(
     if (pageReq || RE_PDF_ONLY_WORDS.test(s)) {
       return {
         reason: 'image_has_no_pages',
-        message: `Looks like you uploaded ${what} by mistake. ${many ? 'Images have' : 'An image has'} no pages, so a page can't be picked from ${many ? 'them' : 'it'}. Please upload a PDF to use PDF to Image.${many ? ' To skip a photo, remove it with × above.' : ''} Or say "make PDF" to turn ${many ? 'these photos' : 'this photo'} into a PDF.`,
+        message: `This is ${many ? 'a photo set' : 'a photo'}, not a PDF. Please upload a PDF.${many ? ' To skip a photo, tap × on it.' : ''} Or say "make PDF".`,
       };
     }
     if (pdfTool > imgTool || /\bpdf\s*(?:2|to|->|→|se)\s*(images?|jpe?g|png|photos?)\b/.test(s)) {
       return {
         reason: 'image_for_pdf_tool',
-        message: `You uploaded ${what}, so PDF to Image can't run on ${many ? 'them' : 'it'}. Please upload a PDF. Or say "make PDF" to turn ${many ? 'these photos' : 'this photo'} into a PDF.`,
+        message: `This is ${many ? 'a photo set' : 'a photo'}, not a PDF. Please upload a PDF. Or say "make PDF".`,
       };
     }
   }
@@ -257,7 +257,7 @@ export function fileMismatch(
       && /\b(images?|photos?|pics?|jpe?g|png)\s*(?:2|to|->|→|se|ki|ka|ko)\s*(an?\s+)?pdf\b/.test(s)) {
     return {
       reason: 'pdf_for_image_tool',
-      message: `You uploaded a PDF, not photos, so Images to PDF can't run on it. Please upload photos (JPG, PNG). Or say "convert to images" to turn this PDF into images.`,
+      message: `This is a PDF, not photos. Please upload photos (JPG, PNG). Or say "convert to images".`,
     };
   }
   return null;
@@ -349,7 +349,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   if ((RE_GREETING.test(s) && s.split(' ').length <= 4) || helpOnly) return R('RESOLVED', reply(HELLO()), 'greeting_or_help');
 
   if (files.length && !supportedFiles.length) {
-    return R('NEEDS_CLARIFICATION', reply(`${files[0].name}: a tool for this file type is coming soon. Right now PDF and photos (JPG, PNG, WebP, GIF, HEIC) are supported.`), 'unsupported_file');
+    return R('NEEDS_CLARIFICATION', reply(`This file type is coming soon. Please upload a PDF or photos.`), 'unsupported_file');
   }
 
   // undo / previous setting
@@ -357,7 +357,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     const back = state.previousPlans.length ? sanitizePlan(state.previousPlans[state.previousPlans.length - 1], files) : null;
     if (back) return R('RESOLVED', { kind: 'plan', source: 'rules', plan: back, note: 'Back to your previous settings.' }, 'undo');
     if (previous) return R('RESOLVED', { kind: 'plan', source: 'rules', plan: previous, note: 'Keeping your current settings.' }, 'keep');
-    return R('NEEDS_CLARIFICATION', reply('There is no earlier setting yet. Tell me what you want to convert.'), 'undo_empty');
+    return R('NEEDS_CLARIFICATION', reply('No earlier setting yet. What do you want to convert?'), 'undo_empty');
   }
   // reset
   if (RE_RESET.test(s) && previous) {
@@ -400,10 +400,10 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
       const parts = Object.entries(byO).map(([v, ks]) => `Page ${ks.join(', ')} will be ${v === 'L' ? 'landscape' : 'portrait'}`);
       note = `${parts.join('. ')}. Other pages stay ${args.orientation}.`;
     }
-    if (!po.global && !po.rest && po.pages.size && [...po.pages.values()].every(o => o === 'auto')) note = `Page ${[...po.pages.keys()].join(', ')} will follow its photo (${args.orientation} like the rest).`;
-    if (po.outOfRange.length) note += ` You attached only ${n} photo${n === 1 ? '' : 's'}, so page ${po.outOfRange.join(', ')} was skipped.`;
+    if (!po.global && !po.rest && po.pages.size && [...po.pages.values()].every(o => o === 'auto')) note = `Page ${[...po.pages.keys()].join(', ')} will be ${args.orientation}, like the rest.`;
+    if (po.outOfRange.length) note += ` Only ${n} photo${n === 1 ? '' : 's'}, so page ${po.outOfRange.join(', ')} skipped.`;
     if (!po.global && !po.rest && !po.pages.size) {
-      return R('NEEDS_CLARIFICATION', reply(`You attached only ${n} photo${n === 1 ? '' : 's'}. Pick a page from 1 to ${n}.`), 'orientation_out_of_range');
+      return R('NEEDS_CLARIFICATION', reply(`Only ${n} photo${n === 1 ? '' : 's'}. Pick a page from 1 to ${n}.`), 'orientation_out_of_range');
     }
     const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
@@ -411,14 +411,14 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
 
   // rotating is not a tool yet, but a page can be turned landscape / portrait
   if (imgFiles.length && !files.some(isPdfFile) && /\b(rotate|rotation|ghumao|ghuma do|ghuma|ghumana|palto|palat do|ulta karo page|flip)\b/.test(s)) {
-    return R('NEEDS_CLARIFICATION', reply('Rotating is coming soon. I can turn a page sideways or upright: say "page 2 landscape" or "page 2 portrait".'), 'rotate_images');
+    return R('NEEDS_CLARIFICATION', reply('Rotate is coming soon. Try "page 2 landscape" or "page 2 portrait".'), 'rotate_images');
   }
 
   // photos can't be picked or dropped by number here: say how, locally (no AI)
   if (imgFiles.length && !files.some(isPdfFile) && /\d|\b(first|second|third|last|pehli|dusri|teesri)\b/.test(s)
       && /\b(hatao|hata do|hata|remove|delete|nikalo|nikal do|skip|chhod|chhodo|chhod ke|except|bina|sirf|only|bas|keval)\b/.test(s)
       && !/\b(reverse|ulta|order|a4|fit|size|jpe?g|png)\b/.test(s) && !RE_PDF_ONLY_WORDS.test(s)) {
-    return R('NEEDS_CLARIFICATION', reply('To leave a photo out, tap × on it above, then say "make PDF". The PDF uses every attached photo, in order.'), 'image_select');
+    return R('NEEDS_CLARIFICATION', reply('To skip a photo, tap × on it. Then say "make PDF".'), 'image_select');
   }
 
   // correction: "1 nhi 2 hata do", "1 nahi balki 2", "3 ki jagah 4" -> redo the last change with the new pages
@@ -454,13 +454,13 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   }
   // too little of the message was understood -> not safe to act
   if (!signals || (s.split(' ').length >= 3 && understoodShare(s) < 0.67)) {
-    return R('UNRESOLVED', reply("Sorry, I didn't understand that. Tell me what to convert, e.g. \"PDF to JPG\" or \"photos to PDF\".", true), 'not_understood');
+    return R('UNRESOLVED', reply('Sorry, I did not get that. Try "PDF to JPG" or "photos to PDF".', true), 'not_understood');
   }
 
   if (!files.length) {
     const want = [...scores.entries()].sort((a, b) => b[1] - a[1])[0];
     const def = want && want[1] > 0 ? getTool(want[0]) : previous ? getTool(previous.tool) : undefined;
-    return R('NEEDS_CLARIFICATION', reply(`Please attach ${def ? def.inputLabel : 'a PDF or photos'} with + first, then send your message again.`), 'no_files');
+    return R('NEEDS_CLARIFICATION', reply(`Please attach ${def ? def.inputLabel : 'a PDF or photos'} with + first.`), 'no_files');
   }
 
   // the request clearly wants a tool these files can't feed -> explain the mix-up (no AI needed)
@@ -490,7 +490,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     const ref = readFileReference(text, s, files, def);
     const prevOk = previous?.tool === def.id && files[Number((previous.args as any).fileIndex)] && def.accepts(files[Number((previous.args as any).fileIndex)]);
     if (matching.length > 1 && ref === undefined && !prevOk) {
-      return R('NEEDS_CLARIFICATION', reply(`You attached ${matching.length} PDFs. Which one? Say "file 1" to "file ${matching.length}" or type its name.`), 'which_file');
+      return R('NEEDS_CLARIFICATION', reply(`Which PDF? Say "file 1" to "file ${matching.length}".`), 'which_file');
     }
   }
 
@@ -536,6 +536,21 @@ export function guessIntent(text: string, files: FileInfo[], previous?: ToolPlan
 export const mergePdfPlan = (text: string, files: FileInfo[], previous?: ToolPlan | null, ai?: Record<string, unknown>) => mergeTool(getTool('pdf_to_image')!, text, files, previous, ai).result;
 export const mergeImagesPlan = (text: string, previous?: ToolPlan | null, ai?: Record<string, unknown>) => mergeTool(getTool('images_to_pdf')!, text, [], previous, ai).result;
 
+/* ---------------- reply language ---------------- */
+
+/** Bot replies are ALWAYS short, simple English, whatever language the user typed in. */
+export const FALLBACK_REPLY = 'Sorry, I can only convert files here. Try "PDF to JPG" or "photos to PDF".';
+const RE_NOT_ENGLISH = /[^\u0000-\u024f\u2000-\u206f\u20b9\u2190-\u21ff\u00d7\p{Emoji}\s]|\b(aap|apka|apki|aapka|aapki|kya|kaise|karo|kar do|kijiye|chahiye|hai|hain|nahi|nhi|sirf|bhi|mein|wala|wali|abhi|yahan|liye|kripya|dhanyavad|shukriya|theek|accha|achha|ji)\b/iu;
+export function plainEnglish(raw: string): string {
+  let m = String(raw || '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+  if (!m) return '';
+  if (RE_NOT_ENGLISH.test(m)) return FALLBACK_REPLY;
+  // at most 2 short sentences
+  const parts = m.match(/[^.!?]+[.!?]?/g) || [m];
+  m = parts.slice(0, 2).join(' ').replace(/\s+/g, ' ').trim();
+  return m.length > 220 ? m.slice(0, 217).replace(/\s+\S*$/, '') + '...' : m;
+}
+
 /**
  * Validate a Gemini answer (fallback only). Rules win for anything they can read;
  * the AI only fills gaps. Returns a complete plan or a reply.
@@ -551,7 +566,7 @@ export function validateAiAction(action: { tool?: unknown; args?: any } | null |
     const prevClean = previous ? sanitizePlan(previous, files) : null;
     return { ...mergeTool(def, text, files, prevClean, args).result, source: 'ai' } as IntentResult;
   }
-  const msg = String(args?.message || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  const msg = plainEnglish(String(args?.message || ''));
   if (!msg) return guessIntent(text, files, previous);
   return { kind: 'reply', source: 'ai', message: msg };
 }

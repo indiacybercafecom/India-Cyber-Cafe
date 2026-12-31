@@ -154,7 +154,7 @@ test('wrong file for the request is explained locally', async () => {
     assert.equal(o.result.kind, 'reply', t);
     assert.match((o.result as any).message, /upload a PDF/, t);
   }
-  assert.match((resolveLocal('page 3 hata do', IMGS, null).result as any).message, /remove it with ×/);
+  assert.match((resolveLocal('page 3 hata do', IMGS, null).result as any).message, /tap × on it/);
   const p = resolveLocal('photos to pdf', PDF5, null);
   assert.match((p.result as any).message, /upload photos/);
   // normal requests still work

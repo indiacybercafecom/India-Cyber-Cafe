@@ -232,11 +232,11 @@ export function ToolsAiChat() {
       if (cmd === 'cancel') {
         patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
         setEditing(null);
-        push({ id: uid(), role: 'bot', text: 'Okay, cancelled. Tell me what to do next.' });
+        push({ id: uid(), role: 'bot', text: 'Cancelled. What next?' });
         return;
       }
       setEditing(pending.id);
-      push({ id: uid(), role: 'bot', text: 'Change the settings on the card, then tap Start (or just say "start").' });
+      push({ id: uid(), role: 'bot', text: 'Change the settings, then tap Start.' });
       return;
     }
     if (cmd === 'cancel' && !pending) {
