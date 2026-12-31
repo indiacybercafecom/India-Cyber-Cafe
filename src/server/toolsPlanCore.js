@@ -13,7 +13,7 @@
  *
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
-import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, DEFAULT_IMG_ARGS, pagesFromText, } from './toolsText.js';
+import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, DEFAULT_IMG_ARGS, } from './toolsText.js';
 import { defaultArgs, getTool, listTools } from './toolsRegistry.js';
 export * from './toolsText.js';
 export * from './toolsRegistry.js';
@@ -68,7 +68,7 @@ const RE_GREETING = /^(hi+|hello|hey|hii+|namaste|namaskar|helo|yo|good (morning
 const RE_HELP = /\b(help|madad|kya kar sakte|what can you do|kaise|how to|how do i|guide|kya kya)\b/;
 const RE_RESET = /\b(reset|clear|saaf|default|shuru se|start over|naya|new start|cancel selection)\b/;
 const RE_UNDO = /\b(undo|pehle wali|pehle wala|pichli|pichhli|purani|previous (setting|settings|one|plan)|wapas|vapas|back to previous|go back|jaise pehle tha|pehle jaisa)\b/;
-const RE_GO = /\b(convert|conversion|karo|kardo|kar do|kar de|kijiye|bana|banao|banado|bana do|chahiye|start|go|ok|okay|haan|han|ha|yes|done|theek|thik|please|pls|de do|dedo|do|chalo|ready|process|run|bhejo|download)\b/;
+const RE_GO = /\b(convert|conversion|karo|kardo|kar do|kar de|kijiye|bana|banao|banado|bana do|chahiye|start|go|ok|okay|haan|han|ha|yes|done|theek|thik|please|pls|de do|dedo|do|chalo|ready|process|run|bhejo|download|badlo|badal|badal do|change|dijiye|karna)\b/;
 const STOP = new Set(['ko', 'ka', 'ki', 'ke', 'me', 'mein', 'main', 'mai', 'hai', 'he', 'h', 'the', 'a', 'an', 'to', 'is', 'this', 'it', 'isko', 'isse', 'iska', 'mujhe', 'muje', 'mere', 'mera', 'meri', 'liye', 'lie', 'for', 'of', 'and', 'aur', 'or', 'ya', 'se', 'tak', 'ab', 'ek', 'wala', 'wali', 'vala', 'vali', 'and', 'with', 'my', 'i', 'want', 'need', 'please', 'pls', 'kar', 'de', 'do', 'dena', 'karna', 'chahta', 'chahti', 'hu', 'hoon', 'hun', 'bhai', 'ji', 'sir', 'yaar', 'na', 'no', 'not', 'nahi', 'nhi', 'mat', 'bas', 'just', 'only', 'file', 'files', 'no.', 'number', 'pg', 'panna', 'panne', 'tha', 'thi', 'rakho', 'rakhna', 'setting', 'settings', 'selection', 'in', 'on', 'at', 'as', 'be', 'all', 'sab', 'sare', 'saare', 'sabhi', 'pura', 'poora', 'puri', 'full', 'whole', 'every', 'entire']);
 /** Share of words in the message the engine recognises (0..1). */
 function understoodShare(s) {
@@ -76,7 +76,7 @@ function understoodShare(s) {
     if (!words.length)
         return 1;
     const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-        || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa)$/.test(w)
+        || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal)$/.test(w)
         || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
     return known.length / words.length;
 }
@@ -255,6 +255,84 @@ export function fileMismatch(s, files, pageReq, scores) {
     }
     return null;
 }
+const RE_OR_WORD = /\b(auto|automatic|apne aap|khud se|portrait|vertical|khada|khadi|khade|khara|khari|lamba|lambi|potrait|portait|protrait|standing|seedha khada|landscape|horizontal|aada|aadi|aade|ada|adi|aara|aari|tircha|leta|leti|lete|letа|wide|chauda|chaudi|landscap|lanscape|landscpe|sideways|sleeping)\b/g;
+const orientOf = (w) => (/^(auto|automatic|apne aap|khud se)$/.test(w) ? 'auto'
+    : /^(portrait|vertical|khada|khadi|khade|khara|khari|lamba|lambi|potrait|portait|protrait|standing|seedha khada)$/.test(w) ? 'portrait' : 'landscape');
+const ORD_IMG = { first: 1, pehli: 1, pahli: 1, pehla: 1, pahla: 1, second: 2, dusri: 2, doosri: 2, dusra: 2, doosra: 2, dusre: 2, third: 3, teesri: 3, tisri: 3, teesra: 3, tisra: 3, teesre: 3, fourth: 4, chauthi: 4, chautha: 4, chauthe: 4, fifth: 5, panchvi: 5, paanchvi: 5, last: -1 };
+const RE_REST = /\b(baki|baaki|baki ke|baaki ke|bachi|bache|bache hue|rest|others?|remaining|dusre sab|baki sab|baaki sab|other pages|baki pages)\b/;
+const RE_ALL_OR = /\b(all|sab|sabhi|saare|sare|saari|sari|every|har|pura|poora|puri|whole|entire)\b/;
+const RE_NEG_OR = /^\s*(?:nahi|nhi|nahin|not|mat|na|no|nai|mat karo)\b/;
+/** Page numbers a piece of text points at ("1 aur 3", "pehli photo", "2-4", "last", "odd"). */
+function refsIn(seg, n) {
+    let t = ' ' + seg.replace(/\ba4\b|\ba3\b/g, ' ') + ' ';
+    const out = [];
+    if (/\bodd\b/.test(t))
+        for (let i = 1; i <= n; i += 2)
+            out.push(i);
+    if (/\beven\b/.test(t))
+        for (let i = 2; i <= n; i += 2)
+            out.push(i);
+    t = t.replace(/\b(first|pehli|pahli|pehla|pahla|second|dusri|doosri|dusra|doosra|dusre|third|teesri|tisri|teesra|tisra|teesre|fourth|chauthi|chautha|chauthe|fifth|panchvi|paanchvi|last)\b/g, w => ` ${ORD_IMG[w] === -1 ? n : ORD_IMG[w]} `);
+    // "3 photos" (a count) is not a page number
+    t = t.replace(/\b(\d+)\s+(photos|images|pics|pages|files|tasveer)\b/g, (m, d) => (Number(d) === n ? ' all ' : m));
+    return out.concat(collectPages(t));
+}
+/**
+ * Read orientation instructions for Images to PDF. null when the message names no orientation.
+ * global = every page, rest = pages not named, pages = page -> orientation.
+ */
+export function readPageOrientations(text, n) {
+    let s = text;
+    // "page 1 ko seedha rakho" = upright (portrait), unless it is about the order
+    if (!/\b(order|kram|sequence|ulta|reverse)\b/.test(s) && /\d|\b(first|second|third|last|pehli|dusri|teesri)\b/.test(s))
+        s = s.replace(/\b(seedha|sidha|seedhi|sidhi|seedhe|sidhe)\b/g, 'khada');
+    const sO = s.replace(/(\d+)\s*(st|nd|rd|th)\b/g, '$1').replace(/(\d+)\s*(no|nu|number|nambar|num)\b\.?/g, '$1');
+    const words = [];
+    let m;
+    const re = new RegExp(RE_OR_WORD.source, 'g');
+    while ((m = re.exec(sO))) {
+        if (RE_NEG_OR.test(sO.slice(m.index + m[0].length, m.index + m[0].length + 12)))
+            continue; // "landscape nahi"
+        words.push({ o: orientOf(m[1]), a: m.index, b: m.index + m[0].length });
+    }
+    if (!words.length)
+        return null;
+    const segBefore = (i) => sO.slice(i ? words[i - 1].b : 0, words[i].a);
+    const segAfter = (i) => sO.slice(words[i].b, i + 1 < words.length ? words[i + 1].a : sO.length);
+    // Hindi order "1 ko landscape" (page before the word) vs English "landscape for page 2" (page after)
+    const following = !refsIn(segBefore(0), n).length && refsIn(segAfter(0), n).length > 0
+        && !/(\d|\b(first|second|third|last|pehli|dusri|teesri)\b)\s*(?:ko|ka|ki|ke|wala|wali|wale|page|photo|image|pic|panna)?\s*$/.test(segBefore(words.length - 1));
+    const res = { pages: new Map(), outOfRange: [] };
+    let pending;
+    words.forEach((w, i) => {
+        let own = following ? segAfter(i) : segBefore(i);
+        // the last word in Hindi order may still own what follows it ("landscape karo page 2", "portrait baki sab")
+        if (!following && i === words.length - 1 && !refsIn(own, n).length && !RE_REST.test(own))
+            own += ' ' + segAfter(i);
+        const refs = refsIn(own.replace(RE_REST, ' '), n);
+        if (refs.length) {
+            for (const p of refs) {
+                if (p > n) {
+                    if (!res.outOfRange.includes(p))
+                        res.outOfRange.push(p);
+                }
+                else
+                    res.pages.set(p, w.o);
+            }
+        }
+        else if (RE_REST.test(own))
+            res.rest = w.o;
+        else
+            pending = w.o; // no page named -> the whole PDF (last one wins)
+    });
+    if (pending) {
+        if (res.pages.size || res.outOfRange.length)
+            res.rest ??= pending;
+        else
+            res.global = pending;
+    }
+    return res;
+}
 const reply = (message, offerButtons) => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
     const names = listTools().map(t => t.name).join(' and ');
@@ -300,34 +378,72 @@ export function resolveLocal(text, files, stateOrPlan) {
         const plan = sanitizePlan({ tool: def.id, args }, files);
         return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
     }
-    // orientation: "landscape karo", "page 1 ko aada karo", "sab khade" -> Images to PDF, whole PDF or chosen pages
-    const sO = s.replace(/(\d+)(st|nd|rd|th)\b/g, '$1 page').replace(/(\d+)\s*(st|nd|rd|th)?\s*(no|nu|number|nambar|num|nmbr)\b\.?/g, '$1').replace(/\b(wala|wali|vala|vali|wale|vale)\b/g, ' ');
-    const orient = readOrientation(sO);
+    // orientation: "landscape karo", "1 ko landscape", "pehli photo aadi", "1 landscape 2 portrait",
+    // "1,2 landscape baki portrait", "landscape for page 2" -> Images to PDF, whole PDF or chosen pages
     const imgFiles = files.filter(isImageFile);
-    if (orient && imgFiles.length && !files.some(isPdfFile)) {
+    const po = imgFiles.length && !files.some(isPdfFile) ? readPageOrientations(s, imgFiles.length) : null;
+    if (po) {
         const prevArgs = previous?.tool === 'images_to_pdf' ? previous.args : null;
-        const args = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}), pageSize: 'a4' };
-        const hasPage = /\b(page|pages|pg|panna|photo|image|pic|pic)s?\b|\d+\s*(st|nd|rd|th)\b/.test(sO) && /\d/.test(sO);
-        const picked = hasPage ? parsePages(pagesFromText(sO, imgFiles.length), imgFiles.length).pages : [];
-        let note;
-        if (picked.length && picked.length < imgFiles.length) {
-            const map = new Map((args.turns ? String(args.turns).split(',') : []).map((t) => [Number(t.split(':')[0]), t.split(':')[1]]));
-            for (const n of picked) {
-                if (orient === 'auto')
-                    map.delete(n);
-                else
-                    map.set(n, orient === 'landscape' ? 'L' : 'P');
-            }
-            args.turns = [...map.entries()].sort((x, y) => x[0] - y[0]).map(([n, v]) => `${n}:${v}`).join(',');
-            note = `Page ${picked.join(', ')} will be ${orient === 'auto' ? 'auto' : orient}. Other pages stay ${args.orientation}.`;
+        const args = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}) };
+        if (/\b(fit|same size|original|image size|photo size)\b/.test(s))
+            args.pageSize = 'fit';
+        // orientation only applies to A4 pages
+        if (args.pageSize !== 'a4')
+            args.pageSize = 'a4';
+        const n = imgFiles.length;
+        const map = new Map((args.turns ? String(args.turns).split(',') : []).map((t) => [Number(t.split(':')[0]), t.split(':')[1]]));
+        const base = po.global ?? po.rest;
+        if (po.global)
+            map.clear();
+        if (base)
+            args.orientation = base;
+        for (const [pg, o] of po.pages) {
+            if (o === 'auto')
+                map.delete(pg);
+            else
+                map.set(pg, o === 'landscape' ? 'L' : 'P');
         }
+        // a turn equal to the base orientation is not a turn
+        for (const [pg, v] of [...map])
+            if (pg > n || (args.orientation !== 'auto' && (v === 'L') === (args.orientation === 'landscape')))
+                map.delete(pg);
+        // every page set the same way -> whole PDF
+        const vals = [...map.values()];
+        if (map.size === n && n > 0 && vals.every(v => v === vals[0])) {
+            args.orientation = vals[0] === 'L' ? 'landscape' : 'portrait';
+            map.clear();
+        }
+        args.turns = [...map.entries()].sort((x, y) => x[0] - y[0]).map(([k, v]) => `${k}:${v}`).join(',');
+        const word = (o) => (o === 'auto' ? 'auto (each page follows its photo)' : o);
+        let note;
+        if (!map.size)
+            note = `All pages will be ${word(args.orientation)}.`;
         else {
-            args.orientation = orient;
-            args.turns = '';
-            note = `All pages will be ${orient === 'auto' ? 'auto (each page follows its photo)' : orient}.`;
+            const byO = {};
+            for (const [k, v] of [...map.entries()].sort((x, y) => x[0] - y[0]))
+                (byO[v] ||= []).push(k);
+            const parts = Object.entries(byO).map(([v, ks]) => `Page ${ks.join(', ')} will be ${v === 'L' ? 'landscape' : 'portrait'}`);
+            note = `${parts.join('. ')}. Other pages stay ${args.orientation}.`;
+        }
+        if (!po.global && !po.rest && po.pages.size && [...po.pages.values()].every(o => o === 'auto'))
+            note = `Page ${[...po.pages.keys()].join(', ')} will follow its photo (${args.orientation} like the rest).`;
+        if (po.outOfRange.length)
+            note += ` You attached only ${n} photo${n === 1 ? '' : 's'}, so page ${po.outOfRange.join(', ')} was skipped.`;
+        if (!po.global && !po.rest && !po.pages.size) {
+            return R('NEEDS_CLARIFICATION', reply(`You attached only ${n} photo${n === 1 ? '' : 's'}. Pick a page from 1 to ${n}.`), 'orientation_out_of_range');
         }
         const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files);
         return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
+    }
+    // rotating is not a tool yet, but a page can be turned landscape / portrait
+    if (imgFiles.length && !files.some(isPdfFile) && /\b(rotate|rotation|ghumao|ghuma do|ghuma|ghumana|palto|palat do|ulta karo page|flip)\b/.test(s)) {
+        return R('NEEDS_CLARIFICATION', reply('Rotating is coming soon. I can turn a page sideways or upright: say "page 2 landscape" or "page 2 portrait".'), 'rotate_images');
+    }
+    // photos can't be picked or dropped by number here: say how, locally (no AI)
+    if (imgFiles.length && !files.some(isPdfFile) && /\d|\b(first|second|third|last|pehli|dusri|teesri)\b/.test(s)
+        && /\b(hatao|hata do|hata|remove|delete|nikalo|nikal do|skip|chhod|chhodo|chhod ke|except|bina|sirf|only|bas|keval)\b/.test(s)
+        && !/\b(reverse|ulta|order|a4|fit|size|jpe?g|png)\b/.test(s) && !RE_PDF_ONLY_WORDS.test(s)) {
+        return R('NEEDS_CLARIFICATION', reply('To leave a photo out, tap × on it above, then say "make PDF". The PDF uses every attached photo, in order.'), 'image_select');
     }
     // correction: "1 nhi 2 hata do", "1 nahi balki 2", "3 ki jagah 4" -> redo the last change with the new pages
     const fix = readCorrection(s);

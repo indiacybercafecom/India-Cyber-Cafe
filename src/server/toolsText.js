@@ -21,7 +21,7 @@ export const NUM_WORDS = {
     eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
     ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6, saat: 7, sat: 7, aath: 8, nau: 9, das: 10,
     first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
-    pehla: 1, pahla: 1, pehle: 1, pahle: 1, dusra: 2, doosra: 2, dusre: 2, teesra: 3, tisra: 3, teesre: 3, chautha: 4, chauthe: 4, paanchva: 5,
+    pehla: 1, pahla: 1, pehle: 1, pahle: 1, pehli: 1, pahli: 1, dusri: 2, doosri: 2, teesri: 3, tisri: 3, chauthi: 4, dusra: 2, doosra: 2, dusre: 2, teesra: 3, tisra: 3, teesre: 3, chautha: 4, chauthe: 4, paanchva: 5,
 };
 const DEV_DIGITS = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
 /** Lowercase, Hindi digits -> 0-9, Hindi words -> latin keywords, ordinals/number words -> digits. */
@@ -32,6 +32,8 @@ export const VOCAB = new Set([
     'all', 'sabhi', 'every', 'first', 'second', 'third', 'last', 'odd', 'even', 'also', 'bhi', 'add', 'include', 'reset', 'previous', 'undo',
     'selection', 'setting', 'settings', 'format', 'size', 'same', 'original', 'name', 'banao', 'bana', 'karo', 'kardo', 'please', 'start',
     'image', 'make', 'create', 'together', 'clear', 'select', 'pehle', 'wali', 'wala', 'rakho', 'wapas', 'chhod', 'alag', 'mein', 'change',
+    'pehli', 'pahli', 'pehla', 'pahla', 'dusri', 'doosri', 'dusra', 'doosra', 'teesri', 'teesra', 'tisri', 'chauthi', 'chautha', 'aakhri', 'akhri', 'balki', 'bulki',
+    'landscape', 'portrait', 'horizontal', 'vertical', 'khada', 'khadi', 'khade', 'aadi', 'aada', 'aade', 'orientation', 'rotate',
     'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -90,8 +92,12 @@ export function normaliseText(t) {
     for (const [re, rep] of dev)
         s = s.replace(re, rep);
     s = s.replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1');
+    // "aakhri page" = last page; "7 number page" / "7 no page" = page 7; "pehle 3 page" = first 3 pages
+    s = s.replace(/\b(aakhri|akhri|aakhiri|akhiri|antim|aakhir wala|aakhri wala)\b/g, 'last');
+    s = s.replace(/\b(\d+)\s*(?:number|no\.?|nambar|nmbr|num|nam)\s+(pages?|pg|panna|panne)\b/g, '$1 $2');
+    s = s.replace(/\b(?:pehle|pahle|shuru ke|shuru ki|starting|initial|top)\s+(\d+)\s+(pages?|pg|panne|panna)\b/g, 'first $1 $2');
     s = s.replace(/\b(1|one|ek)\s*(?:se|to)\s*/g, '1 to ');
-    const ORD = 'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|pehla|pahla|pehle|pahle|dusra|doosra|dusre|teesra|tisra|teesre|chautha|chauthe|paanchva';
+    const ORD = 'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|pehla|pahla|pehle|pahle|pehli|pahli|dusra|doosra|dusre|dusri|doosri|teesra|tisra|teesre|teesri|tisri|chautha|chauthe|chauthi|paanchva';
     s = s.replace(new RegExp(`\\b(${ORD})\\b(?=\\s*(?:and|aur|,|or|&|pages?|pg|panna))`, 'g'), w => String(NUM_WORDS[w]));
     // English number words anywhere a page is meant ("pages two and three", "five bhi"); "one" stays (one pdf)
     s = s.replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g, w => String(NUM_WORDS[w]));
@@ -224,6 +230,17 @@ export function extractPageRequest(t, total) {
     m = s.match(new RegExp(`\\bfirst\\s+(\\d+)\\s*${PG}`));
     if (m)
         return finish(range(1, Number(m[1])));
+    // "page 5 se aage", "5 onwards", "page 5 ke baad" (after 5), "upto page 6", "page 6 tak"
+    m = s.match(new RegExp(`\\b${PG}?\\s*(\\d+)\\s*(?:se\\s*)?(aage|onwards?|aur aage|ke baad|ke bad|after|se last tak|se end tak|se aakhir tak)\\b`));
+    if (m && total && !/\b(hatao|hata|remove|except|chhod|bina)\b/.test(s)) {
+        const a = Number(m[1]) + (/baad|bad|after/.test(m[2]) ? 1 : 0);
+        return finish(range(a, total));
+    }
+    if (!/\d+\s*(?:-|to|se|till)\s*(?:page\s*)?\d+/.test(s)) {
+        m = s.match(new RegExp(`\\b(?:upto|up to|till|until)\\s+${PG}?\\s*(\\d+)\\b|\\b${PG}\\s*(\\d+)\\s*tak\\b`));
+        if (m)
+            return finish(range(1, Number(m[1] || m[2])));
+    }
     m = s.match(new RegExp(`\\bfrom\\s+${PG}?\\s*(\\d+)\\s*(?:to|-)\\s*(?:the\\s*)?(?:end|last)\\b|\\b(\\d+)\\s*(?:se|to)\\s*(?:end|last|aakhir|akhir)\\b`));
     if (m && total)
         return finish(range(Number(m[1] || m[2]), total));
