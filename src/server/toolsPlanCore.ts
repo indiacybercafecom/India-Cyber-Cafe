@@ -309,13 +309,14 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   }
 
   // orientation: "landscape karo", "page 1 ko aada karo", "sab khade" -> Images to PDF, whole PDF or chosen pages
-  const orient = readOrientation(s);
+  const sO = s.replace(/(\d+)(st|nd|rd|th)\b/g, '$1 page').replace(/(\d+)\s*(st|nd|rd|th)?\s*(no|nu|number|nambar|num|nmbr)\b\.?/g, '$1').replace(/\b(wala|wali|vala|vali|wale|vale)\b/g, ' ');
+  const orient = readOrientation(sO);
   const imgFiles = files.filter(isImageFile);
   if (orient && imgFiles.length && !files.some(isPdfFile)) {
     const prevArgs = previous?.tool === 'images_to_pdf' ? (previous.args as any) : null;
     const args: any = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}), pageSize: 'a4' };
-    const hasPage = /\b(page|pages|pg|panna|photo|image|pic)\s*\d|\d+\s*(st|nd|rd|th)?\s*(page|wala|wali|vala|vali|no)\b|\b(page|pages)\b/.test(s) && /\d/.test(s);
-    const picked = hasPage ? parsePages(pagesFromText(s, imgFiles.length), imgFiles.length).pages : [];
+    const hasPage = /\b(page|pages|pg|panna|photo|image|pic|pic)s?\b|\d+\s*(st|nd|rd|th)\b/.test(sO) && /\d/.test(sO);
+    const picked = hasPage ? parsePages(pagesFromText(sO, imgFiles.length), imgFiles.length).pages : [];
     let note: string;
     if (picked.length && picked.length < imgFiles.length) {
       const map = new Map<number, string>((args.turns ? String(args.turns).split(',') : []).map((t: string) => [Number(t.split(':')[0]), t.split(':')[1]] as [number, string]));
