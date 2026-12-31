@@ -82,7 +82,7 @@ function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan
 }
 
 /* Full-screen image viewer: tap an image card to open, X / Esc / back-tap to close, arrows or swipe for other pages. */
-function ImageViewer({ pages, start, base, ext, onClose }: { pages: RenderedPage[]; start: number; base: string; ext: string; onClose: () => void }) {
+function ImageViewer({ pages, start, base, ext, onClose, title, fileName }: { pages: RenderedPage[]; start: number; base: string; ext: string; onClose: () => void; title?: string; fileName?: string }) {
   const [i, setI] = useState(start);
   const touchX = useRef<number | null>(null);
   const p = pages[i];
@@ -100,8 +100,8 @@ function ImageViewer({ pages, start, base, ext, onClose }: { pages: RenderedPage
         <button type="button" onClick={onClose} className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Close" aria-label="Close">
           <X className="w-5 h-5" />
         </button>
-        <p className="flex-1 min-w-0 text-center text-sm font-semibold truncate tabular">Page {p.index}{pages.length > 1 ? ` · ${i + 1}/${pages.length}` : ''} <span className="text-white/60 font-medium">· {fmtSize(p.blob.size)} · {ext.toUpperCase()}</span></p>
-        <button type="button" onClick={() => downloadBlob(p.blob, `${base}-page-${p.index}.${ext}`)} className="w-10 h-10 rounded-full bg-primary text-navy hover:opacity-90 flex items-center justify-center" title="Download" aria-label="Download">
+        <p className="flex-1 min-w-0 text-center text-sm font-semibold truncate tabular">{title ?? `Page ${p.index}`}{pages.length > 1 ? ` · ${i + 1}/${pages.length}` : ''} <span className="text-white/60 font-medium">· {fmtSize(p.blob.size)} · {ext.toUpperCase()}</span></p>
+        <button type="button" onClick={() => downloadBlob(p.blob, fileName ?? `${base}-page-${p.index}.${ext}`)} className="w-10 h-10 rounded-full bg-primary text-navy hover:opacity-90 flex items-center justify-center" title="Download" aria-label="Download">
           <Download className="w-5 h-5" />
         </button>
       </div>
@@ -121,7 +121,7 @@ function ImageViewer({ pages, start, base, ext, onClose }: { pages: RenderedPage
   );
 }
 
-type Viewer = { kind: 'img'; pages: RenderedPage[]; start: number; base: string; ext: string } | { kind: 'pdf'; url: string; blob: Blob; name: string };
+type Viewer = { kind: 'img'; pages: RenderedPage[]; start: number; base: string; ext: string; title?: string; fileName?: string; tempUrl?: string } | { kind: 'pdf'; url: string; blob: Blob; name: string };
 
 export function ToolsAiChat() {
   const [files, setFiles] = useState<Attached[]>([]);
@@ -132,7 +132,16 @@ export function ToolsAiChat() {
   const [drag, setDrag] = useState(false);
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const openPdf = (blob: Blob, name: string) => setViewer({ kind: 'pdf', url: URL.createObjectURL(blob), blob, name });
-  const closeViewer = () => setViewer(v => { if (v?.kind === 'pdf') URL.revokeObjectURL(v.url); return null; });
+  const closeViewer = () => setViewer(v => { if (v?.kind === 'pdf') URL.revokeObjectURL(v.url); if (v?.kind === 'img' && v.tempUrl) URL.revokeObjectURL(v.tempUrl); return null; });
+  // attached file chip -> same viewer (image full screen, PDF in the site's PDF viewer)
+  const openAttached = (f: File) => {
+    if (isPdfFile(f)) return openPdf(f, f.name);
+    if (f.type.startsWith('image/')) {
+      const url = URL.createObjectURL(f);
+      return setViewer({ kind: 'img', pages: [{ index: 1, url, blob: f }], start: 0, base: baseName(f.name), ext: (f.name.split('.').pop() || 'img').toLowerCase(), title: f.name, fileName: f.name, tempUrl: url });
+    }
+    showToast('Preview is only for images and PDFs', 'info');
+  };
   const [editing, setEditing] = useState<string | null>(null);
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
@@ -446,7 +455,7 @@ export function ToolsAiChat() {
         <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
           {files.map(f => (
             <span key={f.id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-green-500 bg-green-50 pl-2.5 pr-1 py-0.5 text-xs text-green-800">
-              <span className="truncate max-w-[9rem]">{f.file.name}</span>
+              <span role="button" tabIndex={0} title="View" onClick={() => openAttached(f.file)} onKeyDown={e => { if (e.key === 'Enter') openAttached(f.file); }} className="truncate max-w-[9rem] cursor-pointer">{f.file.name}</span>
               <span className="text-slate-500 tabular shrink-0">{fmtSize(f.file.size)}{f.pages ? ` · ${f.pages}p` : ''}</span>
               <button type="button" disabled={busy} onClick={() => setFiles(prev => prev.filter(x => x.id !== f.id))}
                 className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-green-100" title="Remove">
@@ -498,7 +507,7 @@ export function ToolsAiChat() {
         </div>
       </div>
       {viewer && createPortal(<>
-      {viewer.kind === 'img' && <ImageViewer pages={viewer.pages} start={viewer.start} base={viewer.base} ext={viewer.ext} onClose={closeViewer} />}
+      {viewer.kind === 'img' && <ImageViewer pages={viewer.pages} start={viewer.start} base={viewer.base} ext={viewer.ext} title={viewer.title} fileName={viewer.fileName} onClose={closeViewer} />}
       {viewer.kind === 'pdf' && <PdfViewerModal title={viewer.name} sourceUrl={viewer.url} onDownload={() => downloadBlob(viewer.blob, viewer.name)} onClose={closeViewer} />}
       </>, document.body)}
     </div>
