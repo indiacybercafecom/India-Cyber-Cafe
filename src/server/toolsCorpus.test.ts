@@ -166,3 +166,23 @@ test('bot replies are always short, simple English', async () => {
     assert.ok(out.length <= 160, `${m}: too long: ${out}`);
   }
 });
+
+test('PDF: "photo 2" means page 2; mixed Hindi + Hinglish message', () => {
+  const cases: [string, string][] = [['Photo 2 hata do', '1,3-10'], ['Remove page no 2', '1,3-10'], ['image 3 chahiye', '3'], ['sirf photo 4 aur 5', '4-5'],
+    ['पीडीएफ को फोटो बनाओ, 1 ko landscape, photo 2 hata do', '1,3-10'], ['pdf to photos', 'all'], ['convert to 3 images', 'all']];
+  for (const [msg, pages] of cases) {
+    const o = one(msg, PDF10);
+    assert.equal(o.status, 'RESOLVED', msg);
+    assert.equal(args(o).pages, pages, msg);
+  }
+  assert.match((one('पीडीएफ को फोटो बनाओ, 1 ko landscape, photo 2 hata do', PDF10).result as any).note, /only for photos to PDF/);
+  let st = createChatState();
+  for (const [msg, pages] of [['pdf ko jpg karo', 'all'], ['Photo 2 hata do', '1,3-10'], ['photo 5 bhi hata do', '1,3-4,6-10']]) {
+    const o = resolveLocal(msg, PDF10, st);
+    assert.equal(args(o).pages, pages, msg);
+    st = commitTurn(st, msg, o.result, o.status, 'local');
+  }
+  const img = one('photos ki pdf banao, 1 ko landscape, photo 2 hata do', IMG3);
+  assert.equal(args(img).turns, '1:L');
+  assert.match((img.result as any).note, /tap ×/);
+});

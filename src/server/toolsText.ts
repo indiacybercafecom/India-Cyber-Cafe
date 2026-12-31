@@ -201,6 +201,8 @@ export function extractPageRequest(t: string, total?: number): PageRequest | nul
   const s = normaliseText(t)
     // settings words never count as page words ("full quality" is not "all pages")
     .replace(/\b(full quality|full size|full page|high quality|same size)\b/g, ' ')
+    // in a PDF each page becomes a photo: "photo 2 hata do", "image no 3", "pic 4 chahiye" = page N
+    .replace(/\b(?:photos?|images?|pics?|imgs?|tasveer|tasvir|jpgs?|pngs?)\s*(?:no\.?|number|nambar|num)?\s*(\d+)\b(?!\s*(?:photos?|images?|pics?|pages?))/g, 'page $1')
     .replace(/\s+/g, ' ').trim();
   const hasPageWord = new RegExp(`\\b${PG}\\b`).test(s);
   // a negation that belongs to a format/quality/order word ("png nahi", "not jpg") is not about pages

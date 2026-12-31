@@ -405,6 +405,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     if (!po.global && !po.rest && !po.pages.size) {
       return R('NEEDS_CLARIFICATION', reply(`Only ${n} photo${n === 1 ? '' : 's'}. Pick a page from 1 to ${n}.`), 'orientation_out_of_range');
     }
+    if (/\b(hatao|hata do|hata|remove|delete|nikalo|nikal do|skip)\b/.test(s)) note += ' To skip a photo, tap × on it.';
     const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
   }
@@ -495,6 +496,10 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   }
 
   const { result } = mergeTool(def, text, files, previous);
+  // landscape / portrait only exists for Images to PDF
+  if (result.kind === 'plan' && def.id === 'pdf_to_image' && readOrientation(s)) {
+    result.note = [result.note, 'Landscape and portrait are only for photos to PDF.'].filter(Boolean).join(' ');
+  }
   return R(result.kind === 'plan' ? 'RESOLVED' : 'NEEDS_CLARIFICATION', result, result.kind === 'plan' ? `tool:${def.id}` : 'invalid_params');
 }
 

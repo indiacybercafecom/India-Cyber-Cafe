@@ -13,7 +13,7 @@
  *
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
-import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, DEFAULT_IMG_ARGS, } from './toolsText.js';
+import { RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, DEFAULT_IMG_ARGS, } from './toolsText.js';
 import { defaultArgs, getTool, listTools } from './toolsRegistry.js';
 export * from './toolsText.js';
 export * from './toolsRegistry.js';
@@ -432,6 +432,8 @@ export function resolveLocal(text, files, stateOrPlan) {
         if (!po.global && !po.rest && !po.pages.size) {
             return R('NEEDS_CLARIFICATION', reply(`Only ${n} photo${n === 1 ? '' : 's'}. Pick a page from 1 to ${n}.`), 'orientation_out_of_range');
         }
+        if (/\b(hatao|hata do|hata|remove|delete|nikalo|nikal do|skip)\b/.test(s))
+            note += ' To skip a photo, tap × on it.';
         const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files);
         return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
     }
@@ -518,6 +520,10 @@ export function resolveLocal(text, files, stateOrPlan) {
         }
     }
     const { result } = mergeTool(def, text, files, previous);
+    // landscape / portrait only exists for Images to PDF
+    if (result.kind === 'plan' && def.id === 'pdf_to_image' && readOrientation(s)) {
+        result.note = [result.note, 'Landscape and portrait are only for photos to PDF.'].filter(Boolean).join(' ');
+    }
     return R(result.kind === 'plan' ? 'RESOLVED' : 'NEEDS_CLARIFICATION', result, result.kind === 'plan' ? `tool:${def.id}` : 'invalid_params');
 }
 const CMD_FILLER = new Set(['karo', 'kro', 'kar', 'kardo', 'krdo', 'kare', 'karen', 'karein', 'kijiye', 'do', 'de', 'dedo', 'dijiye', 'please', 'pls', 'plz', 'ji', 'bhai', 'yaar', 'yr', 'sir', 'ab', 'abhi', 'jaldi', 'fast', 'now', 'it', 'this', 'isko', 'ise', 'iske', 'to', 'the', 'hai', 'h', 'he', 'na', 'bas', 'just', 'ek', 'dum', 'ekdum', 'sab', 'theek', 'thik', 'thick', 'hai', 'chal', 'let', 's', 'lets', 'its', 'and', 'aur', 'phir', 'fir', 'then', 'with', 'ye', 'yeh', 'wo', 'woh', 'me', 'mein', 'it', 'conversion', 'process', 'kaam', 'shuru', 'chalu', 'bana', 'banao', 'banado', 'bnao', 'bnado', 'button', 'click', 'dabao', 'press']);
