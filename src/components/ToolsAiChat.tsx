@@ -280,9 +280,9 @@ export function ToolsAiChat() {
             );
             if (m.role === 'plan') return (
               <div key={m.id} className="max-w-[95%] rounded-2xl border border-line bg-white p-3 shadow-sm">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
                   {describePlan(m.plan).map((p, i) => (
-                    <span key={i} className={`badge ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{p}</span>
+                    <span key={i} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{p}</span>
                   ))}
                 </div>
                 {m.state === 'ready' && editing === m.id && (
@@ -401,13 +401,15 @@ export function ToolsAiChat() {
       </form>
 
     </section>
-      <div className="flex flex-wrap justify-center gap-1.5 px-1">
+      <div className="no-scrollbar overflow-x-auto overscroll-x-contain w-full min-w-0 px-1 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="flex flex-nowrap w-max mx-auto gap-1.5">
         {SUGGESTIONS.map(s => (
           <button key={s} type="button" onClick={() => { setText(s); textRef.current?.focus(); }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-xs text-navy hover:border-primary hover:bg-primary/5 transition">
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-xs text-navy hover:border-primary hover:bg-primary/5 transition">
             <CornerLeftUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{s}
           </button>
         ))}
+        </div>
       </div>
     </div>
   );
