@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CornerLeftUp } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, CornerLeftUp, Download, X } from 'lucide-react';
+import { PdfViewerModal } from './PdfViewerModal';
 import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
@@ -79,6 +81,48 @@ function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan
   );
 }
 
+/* Full-screen image viewer: tap an image card to open, X / Esc / back-tap to close, arrows or swipe for other pages. */
+function ImageViewer({ pages, start, base, ext, onClose }: { pages: RenderedPage[]; start: number; base: string; ext: string; onClose: () => void }) {
+  const [i, setI] = useState(start);
+  const touchX = useRef<number | null>(null);
+  const p = pages[i];
+  const go = (d: number) => setI(v => Math.min(pages.length - 1, Math.max(0, v + d)));
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, []);
+  if (!p) return null;
+  return (
+    <div className="fixed inset-0 app-safe-inset z-[3000] flex flex-col bg-navy/95 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-white">
+        <button type="button" onClick={onClose} className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" title="Close" aria-label="Close">
+          <X className="w-5 h-5" />
+        </button>
+        <p className="flex-1 min-w-0 text-center text-sm font-semibold truncate tabular">Page {p.index}{pages.length > 1 ? ` · ${i + 1}/${pages.length}` : ''} <span className="text-white/60 font-medium">· {fmtSize(p.blob.size)} · {ext.toUpperCase()}</span></p>
+        <button type="button" onClick={() => downloadBlob(p.blob, `${base}-page-${p.index}.${ext}`)} className="w-10 h-10 rounded-full bg-primary text-navy hover:opacity-90 flex items-center justify-center" title="Download" aria-label="Download">
+          <Download className="w-5 h-5" />
+        </button>
+      </div>
+      <div className="relative flex-1 min-h-0 flex items-center justify-center p-3"
+        onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+        onTouchStart={e => { touchX.current = e.touches[0].clientX; }}
+        onTouchEnd={e => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
+        <img src={p.url} alt={`Page ${p.index}`} className="max-w-full max-h-full object-contain rounded-xl bg-white shadow-2xl select-none" draggable={false} />
+        {pages.length > 1 && i > 0 && (
+          <button type="button" onClick={() => go(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="Previous"><ChevronLeft className="w-6 h-6" /></button>
+        )}
+        {pages.length > 1 && i < pages.length - 1 && (
+          <button type="button" onClick={() => go(1)} className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="Next"><ChevronRight className="w-6 h-6" /></button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Viewer = { kind: 'img'; pages: RenderedPage[]; start: number; base: string; ext: string } | { kind: 'pdf'; url: string; blob: Blob; name: string };
+
 export function ToolsAiChat() {
   const [files, setFiles] = useState<Attached[]>([]);
   const [text, setText] = useState('');
@@ -86,6 +130,9 @@ export function ToolsAiChat() {
   const [thinking, setThinking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const openPdf = (blob: Blob, name: string) => setViewer({ kind: 'pdf', url: URL.createObjectURL(blob), blob, name });
+  const closeViewer = () => setViewer(v => { if (v?.kind === 'pdf') URL.revokeObjectURL(v.url); return null; });
   const [editing, setEditing] = useState<string | null>(null);
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
@@ -357,7 +404,9 @@ export function ToolsAiChat() {
                         <span className="badge bg-surface-muted text-navy border border-line tabular">{fmtSize(p.blob.size)}</span>
                         <span className="text-xs font-semibold text-slate-500 uppercase">{m.ext}</span>
                       </div>
-                      <div className="aspect-[3/4] bg-surface-muted rounded-xl overflow-hidden flex items-center justify-center">
+                      <div role="button" tabIndex={0} title="View" onClick={() => setViewer({ kind: 'img', pages: m.pages, start: m.pages.indexOf(p), base: m.base, ext: m.ext })}
+                        onKeyDown={e => { if (e.key === 'Enter') setViewer({ kind: 'img', pages: m.pages, start: m.pages.indexOf(p), base: m.base, ext: m.ext }); }}
+                        className="aspect-[3/4] bg-surface-muted rounded-xl overflow-hidden flex items-center justify-center cursor-zoom-in">
                         <img src={p.url} alt={`Page ${p.index}`} className="max-w-full max-h-full object-contain" />
                       </div>
                       <div className="flex items-center justify-between gap-2 px-1">
@@ -375,8 +424,13 @@ export function ToolsAiChat() {
             return (
               <div key={m.id} className="flex items-center gap-2 p-2.5 bg-green-50 rounded-lg border border-green-200 text-sm text-slate-700 min-w-0">
                 <span className="text-green-600 font-bold shrink-0">✓</span>
-                <span className="flex-1 min-w-0 break-all leading-snug">{m.name} <span className="text-xs text-slate-500">· {m.pages} page{m.pages > 1 ? 's' : ''}</span></span>
+                <span role="button" tabIndex={0} title="View PDF" onClick={() => openPdf(m.blob, m.name)} onKeyDown={e => { if (e.key === 'Enter') openPdf(m.blob, m.name); }}
+                  className="flex-1 min-w-0 break-all leading-snug cursor-pointer hover:text-navy">{m.name} <span className="text-xs text-slate-500">· {m.pages} page{m.pages > 1 ? 's' : ''}</span></span>
                 <span className="shrink-0 text-xs font-semibold text-slate-600 tabular">{fmtSize(m.blob.size)}</span>
+                <button type="button" onClick={() => openPdf(m.blob, m.name)}
+                  className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="View">
+                  <IconRenderer name="eye" className="w-4 h-4" />
+                </button>
                 <button type="button" onClick={() => downloadBlob(m.blob, m.name)}
                   className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Download">
                   <IconRenderer name="download" className="w-4 h-4" />
@@ -443,6 +497,10 @@ export function ToolsAiChat() {
         ))}
         </div>
       </div>
+      {viewer && createPortal(<>
+      {viewer.kind === 'img' && <ImageViewer pages={viewer.pages} start={viewer.start} base={viewer.base} ext={viewer.ext} onClose={closeViewer} />}
+      {viewer.kind === 'pdf' && <PdfViewerModal title={viewer.name} sourceUrl={viewer.url} onDownload={() => downloadBlob(viewer.blob, viewer.name)} onClose={closeViewer} />}
+      </>, document.body)}
     </div>
   );
 }
