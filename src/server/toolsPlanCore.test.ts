@@ -116,9 +116,9 @@ test('AI tool/file mismatch and bad output', () => {
 test('images to PDF follow-ups keep page size and order', () => {
   const r = chat(IMGS, ['make pdf same size as image', 'ulta order', 'a4 kar do']);
   assert.deepEqual(r.map(p => (p as any).args), [
-    { pageSize: 'fit', order: 'as_uploaded' },
-    { pageSize: 'fit', order: 'reverse' },
-    { pageSize: 'a4', order: 'reverse' },
+    { pageSize: 'fit', orientation: 'auto', order: 'as_uploaded' },
+    { pageSize: 'fit', orientation: 'auto', order: 'reverse' },
+    { pageSize: 'a4', orientation: 'auto', order: 'reverse' },
   ]);
 });
 

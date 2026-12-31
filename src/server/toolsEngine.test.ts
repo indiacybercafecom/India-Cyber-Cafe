@@ -152,7 +152,7 @@ test('missing files, ambiguous tool, multiple files', () => {
 test('tool switching keeps each tool separate; images follow-ups', () => {
   const r = local(IMGS, ['make pdf same size as image', 'ulta order', 'a4 kar do', 'pehle wali setting']);
   assert.deepEqual(r.map(o => (o.result as any).plan.args), [
-    { pageSize: 'fit', order: 'as_uploaded' }, { pageSize: 'fit', order: 'reverse' }, { pageSize: 'a4', order: 'reverse' }, { pageSize: 'fit', order: 'reverse' },
+    { pageSize: 'fit', orientation: 'auto', order: 'as_uploaded' }, { pageSize: 'fit', orientation: 'auto', order: 'reverse' }, { pageSize: 'a4', orientation: 'auto', order: 'reverse' }, { pageSize: 'fit', orientation: 'auto', order: 'reverse' },
   ]);
   const mixed = [...PDF10, ...IMGS];
   const s = local(mixed, ['pdf to png page 2', 'photos ko ek pdf bana do']);
