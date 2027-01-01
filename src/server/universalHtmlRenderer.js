@@ -1737,6 +1737,36 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
             structuredData: buildToolStructuredData(toolPage, rootUrl),
         });
     }
+    // 14.7. /extention — iLoveAPI chat tools (HTTP 200 + SEO head only, no extra body text)
+    if (cleanPath === '/extention') {
+        const extUrl = `${rootUrl}/extention`;
+        const extTitle = 'Free Online iLovePDF & Image Tools';
+        const extDesc = 'Use 32 online PDF, image and signature tools via /ilovepdf chat. Compress, merge, split, convert, OCR, summarize, translate, remove background and sign.';
+        const bodyHtml = `
+      <div class="space-y-6 max-w-3xl mx-auto text-center">
+        <h1 class="text-3xl sm:text-4xl font-bold text-navy">Free Online Tools</h1>
+        <p class="text-sm sm:text-base text-slate-500">All 32 iLoveAPI PDF, Image &amp; Signature tools via /ilovepdf</p>
+      </div>
+    `;
+        return buildResult(200, extTitle, extDesc, '/extention', bodyHtml, {
+            ogType: 'website',
+            omitInitialData: true,
+            structuredData: {
+                '@context': 'https://schema.org',
+                '@type': 'WebApplication',
+                name: 'India Cyber Cafe iLovePDF Tools',
+                url: extUrl,
+                applicationCategory: 'UtilitiesApplication',
+                operatingSystem: 'All',
+                description: extDesc,
+                offers: {
+                    '@type': 'Offer',
+                    price: '0',
+                    priceCurrency: 'INR',
+                },
+            },
+        });
+    }
     // 15. AUTH PAGES (/login, /register, /forgot-password, /reset-password)
     if (['/login', '/register', '/forgot-password', '/reset-password', '/auth/google-start'].includes(cleanPath)) {
         const titles = {
