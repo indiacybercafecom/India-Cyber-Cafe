@@ -2137,10 +2137,9 @@ async function startServer() {
             return executeDevSsr(req, res, next);
         });
         // In development: intercept HTML page requests to dynamically render complete SSR HTML
-        app.get(/^\/(?!api\/|data\/|assets\/|@|node_modules\/|src\/|extention\/.+|manifest\.json$|robots\.txt$|sitemap\.xml$|favicon\.?\w*$).*/, async (req, res, next) => {
-            if (req.path.startsWith('/api/') || req.path.startsWith('/data/') || req.path.startsWith('/assets/') || req.path.startsWith('/extention/')) {
-                if (req.path !== '/extention/')
-                    return next();
+        app.get(/^\/(?!api\/|data\/|assets\/|@|node_modules\/|src\/|manifest\.json$|robots\.txt$|sitemap\.xml$|favicon\.?\w*$).*/, async (req, res, next) => {
+            if (req.path.startsWith('/api/') || req.path.startsWith('/data/') || req.path.startsWith('/assets/')) {
+                return next();
             }
             const crawler = isCrawlerRequest(req);
             const isPageRequest = crawler || req.accepts('html') || !req.path.includes('.');

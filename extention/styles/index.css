@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-primary: #FF9933;
+  --color-primary-dark: #F58213;
+  --color-navy: #172033;
+  --color-navy-brand: #000080;
+  --color-navy-light: #4B6CB7;
+
+  --color-surface-page: #F8FAFC;
+  --color-surface-card: #FFFFFF;
+  --color-surface-muted: #F1F5F9;
+  --color-ink-strong: #172033;
+  --color-ink-muted: #64748B;
+  --color-line: #E2E8F0;
+  --color-line-strong: #CBD5E1;
+
+  --color-status-success: #15803D;
+  --color-status-success-bg: #DCFCE7;
+  --color-status-warning: #B45309;
+  --color-status-warning-bg: #FEF3C7;
+  --color-status-danger: #B91C1C;
+  --color-status-danger-bg: #FEE2E2;
+  --color-status-info: #0369A1;
+  --color-status-info-bg: #E0F2FE;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-md: 0 6px 18px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 28px rgb(15 23 42 / 0.12);
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface-page);
+    color: var(--color-ink-strong);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid #000080;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-navy shadow-sm transition-colors hover:bg-primary-dark active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm;
+  }
+
+  .btn-outline {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-white px-3 py-1.5 text-xs font-semibold text-navy transition-colors hover:border-navy hover:bg-surface-muted active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm;
+  }
+
+  .card {
+    @apply flex flex-col overflow-hidden rounded-xl border border-line bg-white p-3 shadow-sm;
+  }
+
+  .input-field {
+    @apply min-h-9 w-full rounded-xl border border-line bg-white px-3 py-1.5 text-sm text-ink-strong outline-hidden transition-colors placeholder:text-slate-400 hover:border-line-strong focus:border-navy focus:ring-2 focus:ring-navy/10;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.app-safe-inset {
+  inset: 0;
+}
+
+.no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Compact extension tool wrapper tuning so migrated /tools screens feel native in narrow side panels */
+.ext-tool-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.ext-tool-wrap > div {
+  gap: 0.75rem !important;
+}
+.ext-tool-wrap .space-y-6 > :not(:first-child),
+.ext-tool-wrap .sm\:space-y-10 > :not(:first-child) {
+  margin-top: 0.75rem !important;
+}
+.ext-tool-wrap h1 {
+  font-size: 1rem !important;
+  line-height: 1.35 !important;
+}

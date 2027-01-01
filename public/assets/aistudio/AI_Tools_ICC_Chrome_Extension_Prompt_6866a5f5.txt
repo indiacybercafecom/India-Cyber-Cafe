@@ -1,0 +1,360 @@
+AI TOOLS ICC — COMPLETE CHROME EXTENSION MIGRATION PROMPT
+
+PROJECT GOAL
+
+Build a compact Chrome Extension named “AI Tools ICC” by directly
+migrating the existing, already-built tools from this repository’s
+/tools implementation.
+
+IMPORTANT: DO NOT REBUILD THE TOOLS FROM SCRATCH. The website already
+contains the tools and their processing logic. The job is to COPY the
+existing /tools implementation and its required dependencies into the
+Chrome extension, then make only the changes needed for it to run
+correctly inside Chrome Extension pages.
+
+Repository: https://github.com/indiacybercafecom/India-Cyber-Cafe
+
+Website: https://b.indiacybercafe.com
+
+Existing extension folder: /extention
+
+Main existing tools source: - src/pages/Tools.tsx - src/pages/tools/ -
+src/utils/ - src/components/ - Any other files imported by the existing
+tool components
+
+The current extension code that should be reused where appropriate: -
+extention/ExtentionPage.tsx - extention/iloveMind.ts
+
+CORE REQUIREMENT — MIGRATE THE EXISTING /TOOLS IMPLEMENTATION
+
+1.  Thoroughly inspect the complete existing /tools implementation in
+    the repository before changing anything.
+2.  Identify every real, implemented tool shown or routed from the
+    existing Tools page and its subcategories.
+3.  Copy the actual tool components, processing functions, helper
+    utilities, styles, workers, and required assets into /extention.
+4.  Preserve the existing tool UI, functionality, validation, file
+    handling, processing behavior, and download behavior as closely as
+    possible.
+5.  Do not create a new version of a tool when its existing
+    implementation can be migrated.
+6.  Do not replace an existing implementation with a mock, placeholder,
+    demo, fake button, or unfinished screen.
+7.  Do not invent tools that do not exist in the website code.
+8.  If a tool card is marked “Coming Soon” or has no real
+    implementation, keep it clearly marked as unavailable/Coming Soon.
+    Never present it as working.
+9.  Migrate the complete dependency chain for each tool. If a component
+    imports a helper, utility, modal, worker, library, hook, type, or
+    stylesheet, migrate the required dependency too.
+10. Fix import paths and extension-specific compatibility issues only as
+    needed. Keep the existing business logic and processing algorithms
+    unchanged unless a specific incompatibility makes a minimal change
+    necessary.
+11. Do not modify or break the website’s existing /tools pages or their
+    source files. Extension work must remain isolated under /extention,
+    except for adding a separate extension build configuration or
+    scripts when required.
+12. Before coding, prepare an inventory of all implemented tools and
+    their source/dependency files. Use that inventory to verify that
+    nothing has been missed.
+
+COMPACT EXTENSION DESIGN
+
+The extension must be compact, clean, fast, and easy to use. Do not make
+it look like a full website squeezed into a popup.
+
+There are two compact views: A. Chrome Popup B. Chrome Side Panel
+
+Both views must share the same chatbot/session/history state and the
+same visual design system.
+
+A. POPUP VIEW
+
+1.  The popup should contain only the AI chatbot interface.
+2.  Reuse the existing extention/ExtentionPage.tsx chat UI and
+    extention/iloveMind.ts functionality wherever possible.
+3.  Keep the popup compact and optimized for Chrome’s popup dimensions.
+4.  Do not show the full tools category list in the popup.
+5.  The popup should include:
+    -   Compact header with “AI Tools ICC”
+    -   Chat messages
+    -   Message input
+    -   Send button
+    -   Existing attachment/file upload controls, if supported by the
+        current chat implementation
+    -   A small view-switch icon in the header
+6.  The view-switch control must be a small icon only. Do not add a
+    large text button or a prominent switch banner.
+7.  Clicking the icon should open the Chrome side panel using the
+    supported Chrome Side Panel API, subject to Chrome’s user-gesture
+    requirements.
+8.  Keep the popup layout minimal and avoid unnecessary padding,
+    oversized headings, decorative sections, or large cards.
+
+B. SIDE PANEL VIEW
+
+1.  The side panel should show the same AI chatbot at the top and the
+    migrated tools below it.
+2.  Keep the chatbot compact. It should not consume the entire side
+    panel height.
+3.  Add a compact tools section below the chat area.
+4.  Show existing tool categories and actual implemented tools from the
+    website’s /tools source.
+5.  Use a compact category navigation/list. Avoid large dashboard cards.
+6.  When the user selects a tool, open that tool’s migrated existing
+    component inside the side panel.
+7.  The selected tool should use the existing tool implementation and
+    processing logic.
+8.  Provide a compact back control to return from the selected tool to
+    the tools list/chat view.
+9.  Preserve the chat state and history when opening a tool and when
+    returning to the chat/tools view.
+10. The side panel must be responsive to narrow widths and must not
+    overflow horizontally.
+11. Use compact spacing, small icons, clear labels, and a simple
+    hierarchy.
+
+SMALL POPUP ↔ SIDE PANEL SWITCH ICON
+
+This is a strict UI requirement.
+
+1.  In the popup header, show one small icon that opens the side panel.
+2.  In the side panel header, show one small icon that returns/opens the
+    popup view where browser behavior allows it.
+3.  The icon must be small, subtle, and visually consistent with the
+    header. Use an appropriate simple icon such as panel-right-open /
+    panel-left-close or another suitable Lucide icon already available
+    in the project.
+4.  Do not show a large button with text such as “Open Side Panel” or
+    “Switch to Popup”.
+5.  Add a tooltip or accessible aria-label/title so users understand the
+    icon.
+6.  Do not pretend that an extension can programmatically force Chrome’s
+    popup to open from every side-panel context. Chrome popup opening is
+    controlled by browser UI. Implement the supported behavior:
+    -   Popup → Side Panel: use chrome.sidePanel.open() from a direct
+        user click, with correct permissions and configuration.
+    -   Side Panel → Popup: provide a small icon that closes/collapses
+        the side panel if supported by the available Chrome API;
+        otherwise provide a clear, compact hint/tooltip that the user
+        can click the extension toolbar icon to open the popup. Do not
+        use unsupported APIs or fake behavior.
+7.  Keep this switch icon in the header only. Do not repeat it in tool
+    cards or other sections.
+
+FUNCTIONAL PARITY AND TOOL MIGRATION
+
+1.  The extension should contain all real tools currently implemented in
+    the website’s /tools section, not just a selected sample.
+2.  Inspect all categories, subcategories, tool routes, and actual
+    components. Do not rely only on visible cards; follow routes and
+    imports to find the real implementation.
+3.  Migrate all required code from:
+    -   src/pages/Tools.tsx
+    -   src/pages/tools/
+    -   src/utils/
+    -   src/components/
+    -   Other directly imported modules required by the tools
+4.  Preserve existing PDF and image processing behavior, including local
+    browser processing where the current implementation uses it.
+5.  Preserve existing file selection, drag-and-drop, preview, progress,
+    error handling, and download flows.
+6.  If the existing component uses website routing, replace only the
+    routing/navigation wrapper with extension-compatible navigation.
+    Keep the tool itself intact.
+7.  If the existing tool depends on a website-only layout or global
+    provider, migrate the minimum required provider/context or make a
+    thin extension wrapper around the same tool component.
+8.  Do not copy unrelated website pages, website navigation, marketing
+    sections, footer, or large site-wide layout into the extension.
+9.  Do not create duplicate tool implementations in multiple folders.
+    Reuse shared migrated components and utilities.
+
+SUGGESTED EXTENSION STRUCTURE
+
+Keep the structure organized but avoid unnecessary architecture or
+overengineering. A suitable structure is:
+
+extention/ manifest.json popup/ index.html main.tsx Popup.tsx sidepanel/
+index.html main.tsx SidePanel.tsx background/ service-worker.ts
+components/ shared/ tools/ [migrated existing tool components and their
+required dependencies] services/ shared/ styles/ public/ dist/
+
+This is a suggested structure, not a reason to rewrite existing code.
+Reuse the existing extension files and preserve their functionality. If
+a simpler structure fits the current project, use it.
+
+CHATBOT MIGRATION
+
+1.  Reuse extention/ExtentionPage.tsx and extention/iloveMind.ts rather
+    than creating a new chatbot from scratch.
+2.  Preserve existing chat features and behavior.
+3.  Keep chat history/session state shared between popup and side panel.
+4.  Use an appropriate shared persistence mechanism already present in
+    the extension, such as IndexedDB or chrome.storage, without
+    duplicating histories.
+5.  Handle popup closing/reopening without losing the conversation.
+6.  Keep chatbot layout compact in both views.
+7.  Keep the current AI/API integration behavior intact during this
+    migration unless a change is required for extension compatibility.
+8.  Do not expose API keys, secrets, private credentials, or server
+    secrets in extension source code.
+
+LOCAL PROCESSING AND API HANDLING
+
+1.  Preserve local processing wherever the existing website tool already
+    processes files in the browser.
+2.  Do not unnecessarily upload local files to the ICC website or a
+    third-party API.
+3.  Do not replace existing local processing with iLoveAPI or another
+    remote service.
+4.  Where the existing tool currently uses a backend/API, preserve its
+    current behavior and clearly retain the required
+    endpoint/configuration.
+5.  Existing iLoveAPI integration may remain temporarily as a fallback
+    only where it is already required by the current extension or tool.
+    Do not make it the default for tools that already have local
+    processing.
+6.  Keep API endpoints configurable in one place where practical.
+7.  Never hardcode secret API credentials in the extension bundle. Any
+    secret must remain server-side.
+8.  Do not make blanket privacy claims such as “all files stay on your
+    device” unless that is true for the specific tool and its complete
+    processing path.
+
+CHROME EXTENSION REQUIREMENTS
+
+1.  Use Manifest V3.
+2.  Configure the popup through action.default_popup.
+3.  Configure the side panel using the supported sidePanel permission
+    and side_panel.default_path.
+4.  Add only the permissions that are actually required.
+5.  Use a background service worker only for required extension events
+    and APIs.
+6.  Keep all executable JavaScript, workers, and WASM resources packaged
+    locally in the extension. Do not depend on remotely hosted
+    executable scripts or CDN-loaded code.
+7.  Configure web-accessible resources only when genuinely required.
+8.  Ensure extension pages work without relying on website-only browser
+    globals or assumptions.
+9.  Use the Chrome APIs correctly and handle unsupported browser
+    versions gracefully.
+10. Do not request broad permissions without a clear functional need.
+11. Make sure file processing works within extension resource/CSP
+    restrictions.
+12. Do not use an iframe to display the website’s /tools page. The tool
+    components must be migrated into the extension bundle and rendered
+    natively in the side panel.
+
+BRANDING AND UI
+
+Use the existing India Cyber Cafe brand palette:
+
+Primary: #FF9933 Primary Hover: #F58213 Background: #F8FAFC Card:
+#FFFFFF Text: #172033 Secondary Text: #64748B Border: #E2E8F0
+
+Design direction: - Compact and minimal - Modern, clean, lightweight -
+Small icons - Consistent typography - Subtle borders - Limited shadows -
+No oversized cards - No unnecessary animations - No large hero section -
+No website-style header/navigation - No unnecessary blank space - Usable
+at narrow popup and side-panel widths - Accessible labels, keyboard
+focus, and readable contrast
+
+BUILD CONFIGURATION
+
+1.  Inspect the current root and extension package configuration before
+    changing it.
+2.  Reuse the existing Vite, React, TypeScript, and dependencies where
+    possible.
+3.  Add a separate extension build configuration or entrypoints without
+    breaking the website build.
+4.  Keep extension output isolated at: extention/dist/
+5.  Add or update an extension build script, preferably: npm run
+    ext:build
+6.  Ensure the build creates all required files:
+    -   manifest.json
+    -   popup HTML/JS/CSS assets
+    -   side panel HTML/JS/CSS assets
+    -   background service worker bundle, if needed
+    -   required icons and static assets
+    -   locally packaged workers/WASM where required
+7.  Do not overwrite the website’s normal build output.
+8.  Do not add unnecessary dependencies. Check whether a dependency is
+    already installed before adding it.
+9.  Ensure production build paths are relative and work when loaded as
+    an unpacked extension.
+
+TESTING AND VERIFICATION
+
+After migration:
+
+1.  Run the extension production build.
+2.  Fix all TypeScript errors, unresolved imports, missing assets,
+    worker path errors, and build errors.
+3.  Verify the generated manifest is valid Manifest V3.
+4.  Verify popup opens and displays the chatbot.
+5.  Verify the small popup header icon opens the side panel.
+6.  Verify the side panel displays the same chat history/session.
+7.  Verify the side panel tool list includes every real implemented tool
+    found in the existing website /tools source.
+8.  Open and test every migrated tool at least for:
+    -   Tool screen loading
+    -   File selection
+    -   Main processing action
+    -   Success/error state
+    -   Output preview/download, where applicable
+9.  Check narrow side-panel width and popup dimensions for overflow.
+10. Check browser console and extension service worker errors.
+11. Confirm no tool has been silently replaced with a placeholder.
+12. Confirm the website’s normal build and /tools implementation remain
+    unaffected.
+13. Provide a final migration report listing:
+
+-   Every migrated tool
+-   Original source file(s)
+-   Any compatibility changes made
+-   Any tools that could not be migrated and the exact reason
+-   Build command and build result
+-   Manual Chrome loading/testing steps
+
+STRICT DO-NOT-DO LIST
+
+-   DO NOT rebuild existing tools from scratch.
+-   DO NOT redesign or rewrite the tool processing algorithms.
+-   DO NOT create fake or demo tools.
+-   DO NOT invent additional tools.
+-   DO NOT use an iframe to load the website’s /tools page.
+-   DO NOT copy the entire website UI into the extension.
+-   DO NOT make the popup large or cluttered.
+-   DO NOT put the full tools catalogue in the popup.
+-   DO NOT use a large popup/side-panel switch button. Use only one
+    small header icon in each view.
+-   DO NOT claim popup can always be programmatically opened from the
+    side panel.
+-   DO NOT break or modify the existing website tools.
+-   DO NOT expose secrets in extension code.
+-   DO NOT mark a tool as migrated until its real implementation and
+    dependencies are included and tested.
+
+FINAL EXPECTED RESULT
+
+A compact “AI Tools ICC” Chrome Extension with:
+
+1.  Popup: only the existing AI chatbot, with one small header icon to
+    open the side panel.
+2.  Side Panel: the same chatbot at the top, followed by the complete
+    catalogue of actual implemented tools copied/migrated from the
+    existing website /tools implementation.
+3.  Tool selection: opens the actual migrated tool component inside the
+    side panel.
+4.  Shared chat history/session between popup and side panel.
+5.  Existing tool processing logic preserved, with only necessary
+    extension compatibility changes.
+6.  A clean, compact ICC-branded interface.
+7.  A working Manifest V3 production build in extention/dist/.
+
+PRIMARY INSTRUCTION: Treat this task as a DIRECT CODE MIGRATION of the
+existing /tools implementation into a compact Chrome Extension — NOT as
+a fresh tool-development project. Copy the existing working code and its
+full dependency chain, adapt the environment, build, and test it.

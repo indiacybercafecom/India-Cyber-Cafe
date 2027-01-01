@@ -23,7 +23,6 @@ const STATIC_TITLES: Record<string, string> = {
   '/forms-documents': 'Forms & Documents',
   '/my-documents': 'My Documents',
   '/tools': 'Tools',
-  '/extention': 'Extention Tools',
   '/tools/pdf': 'PDF Tools',
   '/tools/image': 'Image Tools',
   '/tools/pdf/pdf-to-image': 'PDF to Image',
