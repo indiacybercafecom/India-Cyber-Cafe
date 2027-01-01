@@ -15,7 +15,7 @@
  */
 import {
   RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, readGroups, DEFAULT_IMG_ARGS, pagesFromText,
-  type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
+  type AgentDecision, type AgentIntentContext, type FileCatalogEntry, type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
 } from './toolsText.js';
 import { defaultArgs, getTool, listTools, type ParamValue, type ToolDefinition } from './toolsRegistry.js';
 
@@ -162,7 +162,7 @@ function understoodShare(s: string): number {
   const words = s.split(/[^a-z0-9]+/).filter(Boolean);
   if (!words.length) return 1;
   const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single|har|each|every|alag|alg|separate|nikalo|nikal|extract|parts|hisse|tukde|new|nayi|naya|word|excel|exel|ppt|pptx|docx|xlsx|txt|text|powerpoint|presentation|slides|sheet|matter|copy|content)$/.test(w)
+    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single|har|each|every|alag|alg|separate|nikalo|nikal|extract|parts|hisse|tukde|new|nayi|naya|word|excel|exel|ppt|pptx|docx|xlsx|txt|text|powerpoint|presentation|slides|sheet|matter|copy|content|deg|degree|degrees|turn)$/.test(w)
     || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
   return known.length / words.length;
 }
@@ -829,3 +829,437 @@ export function describePlan(plan: ToolPlan): string[] {
 
 export type { ToolId };
 export { isImageFile, isPdfFile };
+
+/* ---------------- context-aware file agent (vault + timeline + undo/redo) ---------------- */
+
+export interface AgentLocalOutcome {
+  status: LocalStatus;
+  decision: AgentDecision;
+  reason: string;
+}
+
+const RE_ASK_REUPLOAD = /\b(please\s+)?(?:re-?upload|upload\s+(?:your\s+|the\s+|a\s+|an\s+|that\s+|this\s+)?(?:file|pdf|photo|image|document)s?\s*(?:again|first)?|attach\s+(?:a\s+|an\s+|the\s+|your\s+)?(?:file|pdf|photo|image|document)s?\s*(?:first|again|with\s*\+)|no\s+files?\s+(?:attached|found|uploaded|available))\b/i;
+
+/**
+ * Guardrail: never tell the user to re-upload a file when compatible bytes exist
+ * in the on-device chat vault. Returns a short plain-English replacement message,
+ * or null when the message is fine (or the vault genuinely lacks compatible files).
+ */
+export function guardNoFalseReupload(
+  replyMessage: string,
+  catalog: FileCatalogEntry[],
+  toolHint?: ToolId,
+): string | null {
+  const msg = String(replyMessage || '').trim();
+  if (!msg || !catalog.length || !RE_ASK_REUPLOAD.test(msg)) return null;
+
+  // Determine whether the vault actually has compatible files for what was asked.
+  const pdfs = catalog.filter(isPdfFile);
+  const imgs = catalog.filter(isImageFile);
+  const def = toolHint ? getTool(toolHint) : undefined;
+  if (def) {
+    const okCount = catalog.filter(def.accepts).length;
+    if (okCount < def.input.min) return null;
+  } else if (/\bmerge\b|\b2\s+or\s+more\b|\bmultiple\s+pdf/i.test(msg)) {
+    if (pdfs.length < 2) return null;
+  } else if (/\bpdf\b/i.test(msg) && !/\b(photo|image|jpg|png)s?\b/i.test(msg)) {
+    if (!pdfs.length) return null;
+  } else if (/\b(photo|image|jpg|png)s?\b/i.test(msg) && !/\bpdf\b/i.test(msg)) {
+    if (!imgs.length) return null;
+  }
+
+  // Pick up to 3 recent distinct files (prefer latest original + latest output).
+  const byTime = [...catalog].sort((a, b) => b.createdAt - a.createdAt);
+  const latestOrig = byTime.find(c => c.origin === 'upload');
+  const latestOut = byTime.find(c => c.origin === 'output');
+  const chosen: FileCatalogEntry[] = [];
+  const pushUnique = (entry?: FileCatalogEntry) => {
+    if (!entry || chosen.some(x => x.id === entry.id)) return;
+    chosen.push(entry);
+  };
+  pushUnique(latestOrig);
+  pushUnique(latestOut);
+  for (const c of byTime) { if (chosen.length >= 3) break; pushUnique(c); }
+
+  if (chosen.length === 1) {
+    return `Your file "${chosen[0].name}" is still saved here. Tell me what you want to do with it.`;
+  }
+  const labels = chosen.map(c => `${c.origin === 'upload' ? 'original' : 'output'}: ${c.name}`);
+  return `Your files are still saved here (${labels.join(', ')}). Tell me which one to use.`;
+}
+
+function catalogToFileInfo(entry: FileCatalogEntry): FileInfo {
+  return { id: entry.id, name: entry.name, type: entry.type, size: entry.size, pages: entry.pages };
+}
+
+function uniqueStrings(list: string[]): string[] {
+  return [...new Set(list.filter(Boolean))];
+}
+
+function formatCatalogNames(ids: string[], byId: Map<string, FileCatalogEntry>): string {
+  const names = uniqueStrings(ids.map(id => byId.get(id)?.name).filter((x): x is string => Boolean(x)));
+  if (!names.length) return 'that file';
+  if (names.length === 1) return `"${names[0]}"`;
+  if (names.length === 2) return `"${names[0]}" and "${names[1]}"`;
+  return `${names.length} files`;
+}
+
+function getUploadBatches(catalog: FileCatalogEntry[]): { batchId: string; ids: string[]; names: string[]; createdAt: number }[] {
+  const map = new Map<string, { batchId: string; ids: string[]; names: string[]; createdAt: number }>();
+  for (const c of catalog) {
+    if (c.origin !== 'upload') continue;
+    const key = c.batchId || c.id;
+    const cur = map.get(key);
+    if (cur) {
+      cur.ids.push(c.id);
+      cur.names.push(c.name);
+      cur.createdAt = Math.min(cur.createdAt, c.createdAt);
+    } else {
+      map.set(key, { batchId: key, ids: [c.id], names: [c.name], createdAt: c.createdAt });
+    }
+  }
+  return [...map.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+function getOutputBatches(ctx: AgentIntentContext): { ids: string[]; createdAt: number; label?: string }[] {
+  const byId = new Map(ctx.catalog.map(c => [c.id, c]));
+  const fromTimeline = ctx.timeline
+    .filter(t => t.kind === 'operation')
+    .map(t => ({ ids: t.fileIds.filter(id => byId.has(id)), createdAt: t.createdAt, label: t.label }))
+    .filter(b => b.ids.length > 0);
+  if (fromTimeline.length) return fromTimeline;
+  const map = new Map<string, { ids: string[]; createdAt: number; label?: string }>();
+  for (const c of ctx.catalog) {
+    if (c.origin !== 'output') continue;
+    const key = c.batchId || `ts:${Math.floor(c.createdAt / 1000)}`;
+    const cur = map.get(key);
+    if (cur) cur.ids.push(c.id);
+    else map.set(key, { ids: [c.id], createdAt: c.createdAt, label: c.operation });
+  }
+  return [...map.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+// Normalise Hinglish / English spelling variants for file-agent references without disturbing setting words.
+function normAgentPhrase(raw: string): string {
+  return (raw || '')
+    .toLowerCase()
+    .replace(/\borginal\b|\borignal\b|\boriganal\b/g, 'original')
+    .replace(/\buplod\b|\buplaod\b|\buploded\b|\buplaoded\b|\bupoad\b/g, 'upload')
+    .replace(/\bprevios\b|\bprevius\b|\bprev\b/g, 'previous')
+    .replace(/\bpahle\b|\bphle\b|\bphele\b/g, 'pehle')
+    .replace(/\bpahli\b|\bphli\b/g, 'pehli')
+    .replace(/\bmene\b|\bmne\b|\bmainee\b/g, 'maine')
+    .replace(/\bnhi\b|\bnahin\b|\bnai\b/g, 'nahi')
+    .replace(/\bvapas\b|\bwaapas\b|\bwaaps\b/g, 'wapas')
+    .replace(/\bactuly\b|\bactualy\b|\bactully\b/g, 'actually')
+    .replace(/\buse\s+use\b/g, 'use')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const RE_SETTING_UNDO = /\b(pehle|previous|purani|pichli)\s+(wali\s+|wala\s+)?(setting|settings|selection|plan|option|options)\b/i;
+const RE_ORIGINAL_SETTING = /\b(original|asli)\s+(size|saiz|order|kram|quality|format)\b|\bsame\s+as\s+original\b/i;
+
+const RE_AGENT_UNDO = /\b(undo(?:\s+karo|\s+krdo|\s+kar\s+do|\s+please|\s+pls)?|go\s+back|step\s+back|revert|back\s+karo|wapas\s+(?:jao|chalo|aao|jaye|karo)|peeche\s+jao|piche\s+jao|(?:previous|pichli|pehle\s+wali)\s+(?:file|state|step|version)\s+(?:par|pe)\s+wapas(?:\s+jao)?)\b/i;
+const RE_AGENT_REDO = /\b(redo(?:\s+karo|\s+krdo|\s+kar\s+do|\s+please|\s+pls)?|wapas\s+aage\s+jao|aage\s+jao|go\s+forward|next\s+step|restore\s+next)\b/i;
+
+const RE_REJECT_PHRASE = /\b(ye\s+(?:nahi|mat)(?:\s+karna(?:\s+tha)?|\s+chahiye)?|yeh\s+(?:nahi|mat)(?:\s+karna(?:\s+tha)?|\s+chahiye)?|nahi\s+ye\s+nahi|don'?t\s+do\s+that|do\s+not\s+do\s+that|didn'?t\s+ask\s+for\s+(?:this|that)|i\s+did\s+not\s+ask\s+for\s+(?:this|that)|not\s+(?:this|that)(?:\s+one)?|stop\s+that|wrong\s+(?:tool|action|operation|file|one)|galat\s+(?:ho\s+gaya|kar\s+diya|kardiya|hai|tool|action|file)|ye\s+galat|galti\s+se\s+ho\s+gaya|mera\s+matlab\s+(?:ye\s+)?nahi(?:\s+tha)?|actually\b|instead\b|iske\s+bajay(?:e)?|ke\s+bajay(?:e)?)\b/i;
+
+const RE_REF_ORIGINAL = /\b(?:use\s+(?:my\s+|the\s+)?original(?:\s+(?:upload|uploaded|file|pdf|photo|image|document|one))?|original\s+(?:upload|uploaded|file|pdf|photo|image|document|wala|wali|one|se)|asli\s+(?:pdf|file|photo|image|wala|wali)|start\s+(?:again|over)\s+from\s+(?:the\s+)?original|from\s+(?:the\s+)?original|shuru\s+(?:se|wali|wala)|jo\s+maine\s+(?:pehle\s+)?(?:upload|uplod|uploaded|di|diya|bheja|bheji|attach)(?:\s+kiya|\s+ki|\s+tha|\s+thi|\s+h|\s+hai)*|maine\s+jo\s+(?:file|pdf|photo|image|document)?\s*(?:pehle|shuru\s+me|first)?\s*(?:upload|uploaded|di|diya|bheja|bheji)(?:\s+kiya|\s+ki|\s+tha|\s+thi)*|pehle\s+(?:upload|uploaded|di\s+thi|wala\s+(?:pdf|file|upload)|wali\s+(?:pdf|file|upload))|first\s+(?:upload|uploaded)(?:\s+(?:file|pdf|photo|image))?|unmodified|unedited|raw\s+(?:pdf|file)|bina\s+(?:rotate|edit|change|changes)(?:\s+wali|\s+wala)?|without\s+(?:rotate|edit|editing|changes?))\b/i;
+
+const RE_REF_PREV_OUT = /\b(?:previous\s+(?:output|result|edited|version)|pichla\s+(?:output|result|pdf|file)|pichli\s+(?:output|result|pdf|file)|pehle\s+wala\s+(?:output|result)|usse\s+pehle\s+wali|uske\s+pehle\s+wali|parent\s+(?:file|pdf)|before\s+(?:rotate|rotation|compress|compression|edit|split|merge|page\s+numbers?))\b/i;
+
+const RE_REF_PREV_FILE = /\b(?:previous\s+file|pichli\s+file|pehle\s+wali\s+file|last\s+used\s+file)\b/i;
+
+const RE_REF_LATEST_OUT = /\b(?:latest\s+(?:output|result|file|pdf|one)|nayi\s+wali|naya\s+(?:output|pdf|result)|jo\s+(?:\w+\s+){0,2}(?:bani|bana|bane|banaya|banayi|mili|mila|aayi|aaya)|just\s+made|edited\s+(?:wali|wala|pdf|file|one)|abhi\s+jo\s+bani|result\s+(?:use|wali|wala|pdf|file)|output\s+(?:pdf|file)\s+use)\b/i;
+
+const RE_CONTEXT_HINT = /\b(original|upload|uploaded|previous|actually|instead|galat|wapas|pehle|pahle|maine|pichli|pichla|revert|undo|redo|before|parent|edited)\b/i;
+
+const RE_SWITCH_FILLER = /^(?:use|karna|karo|kardo|kar|krna|kro|wo|woh|wahi|vahi|uhi|usi|us|isko|ise|is|ko|ka|ki|ke|se|me|mein|par|pe|please|pls|plz|bhai|ji|sir|yaar|ya|ok|okay|haan|han|ha|ab|abhi|the|my|that|this|one|it|on|with|for|file|pdf|photo|image|document|hi|do|de|dedo|chahiye|laga|rakho|rakhna|lena|lo|shuru|again|over|start|nahi|mat|ye|yeh|tha|thi|hai|h|jo|maine|mene|wali|wala|wale|same|back|go|to|from|in|a|an|and|aur|sirf|bas|only|just|actually|instead|bhi|still|saved|here|pick|select|choose|switch|change|use)+$/i;
+
+function isSwitchOnlyText(text: string): boolean {
+  const words = normAgentPhrase(text).split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length) return true;
+  return words.every(w => RE_SWITCH_FILLER.test(w));
+}
+
+function hasToolOrSettingSignal(rawText: string, targetFiles: FileInfo[]): { hasAction: boolean; stripped: string } {
+  const stripped = normAgentPhrase(rawText)
+    .replace(new RegExp(RE_REF_ORIGINAL.source, 'gi'), ' ')
+    .replace(new RegExp(RE_REF_PREV_OUT.source, 'gi'), ' ')
+    .replace(new RegExp(RE_REF_PREV_FILE.source, 'gi'), ' ')
+    .replace(new RegExp(RE_REF_LATEST_OUT.source, 'gi'), ' ')
+    .replace(/\b(use|switch to|select|choose|pick|karna|wahi|wo|woh|usko|isko|ise|file|pdf|photo|image|document|par|pe|se|ko|me|mein|hi|please|pls|ab|abhi|my|the|that|this|with|on|for|from|again|start over|nahi|ye nahi|don'?t do that|actually|instead|galat ho gaya|jo|maine|tha|thi|wali|wala)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!stripped || isSwitchOnlyText(stripped)) return { hasAction: false, stripped: '' };
+  const s = normaliseText(stripped);
+  const tools = listTools();
+  const hasTool = tools.some(t => t.intentPatterns.some(re => re.test(s)) || t.aliases.some(a => s.includes(a)));
+  const hasSetting = tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s)));
+  const hasPages = Boolean(extractPageRequest(stripped, targetFiles.find(isPdfFile)?.pages));
+  const hasAction = hasTool || hasSetting || hasPages;
+  return { hasAction, stripped };
+}
+
+function findCatalogMatchesByName(text: string, catalog: FileCatalogEntry[]): FileCatalogEntry[] {
+  const low = (text || '').toLowerCase();
+  const matched: FileCatalogEntry[] = [];
+  for (const c of catalog) {
+    const n = c.name.toLowerCase();
+    const stem = n.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+    const exactStem = n.replace(/\.[a-z0-9]+$/i, '');
+    const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hitFull = n.length >= 4 && low.includes(n);
+    const hitStem = exactStem.length >= 4 && new RegExp(`\\b${esc(exactStem)}\\b`).test(low);
+    const hitSpaced = stem.length >= 5 && low.includes(stem);
+    if (hitFull || hitStem || hitSpaced) matched.push(c);
+  }
+  return matched;
+}
+
+/**
+ * Context-aware local resolver that sits in front of `resolveLocal` when a file
+ * vault and timeline exist. Handles:
+ *  - explicit Undo / Redo (without losing any saved files)
+ *  - rejection / correction ("ye nahi karna tha", "don't do that", "actually ...")
+ *  - original / previous / latest / named file references (Hindi, Hinglish, English, typos)
+ *  - re-binding a waiting plan card to the chosen file
+ *  - preventing false "please upload again" replies when compatible files exist
+ * Returns UNRESOLVED when contextual reasoning by Gemini is needed.
+ */
+export function resolveAgentLocal(
+  text: string,
+  agentCtx: AgentIntentContext,
+  state: ChatState,
+): AgentLocalOutcome {
+  const catalog = Array.isArray(agentCtx.catalog) ? agentCtx.catalog : [];
+  const byId = new Map(catalog.map(c => [c.id, c]));
+  const R = (status: LocalStatus, decision: AgentDecision, reason: string): AgentLocalOutcome => ({ status, decision, reason });
+  const replyD = (message: string, offerButtons?: boolean): AgentDecision => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
+
+  // No vault files yet -> delegate directly to resolveLocal.
+  if (!catalog.length) {
+    const out = resolveLocal(text, [], state);
+    if (out.result.kind === 'plan') {
+      return R(out.status, { kind: 'plan', plan: out.result.plan, fileIds: [], source: 'rules', note: out.result.note }, out.reason);
+    }
+    return R(out.status, replyD(out.result.message, out.result.offerButtons), out.reason);
+  }
+
+  const pText = normAgentPhrase(text);
+  const s = normaliseText(text);
+  const activeIds = uniqueStrings((agentCtx.activeFileIds || []).filter(id => byId.has(id)));
+  const fallbackIds = activeIds.length
+    ? activeIds
+    : (agentCtx.timeline[agentCtx.cursor]?.fileIds || agentCtx.originalFileIds || []).filter(id => byId.has(id));
+  const activeFiles = fallbackIds.map(id => catalogToFileInfo(byId.get(id)!));
+
+  // Pure setting undo ("pehle wali setting") belongs to resolveLocal.
+  const isSettingUndo = RE_SETTING_UNDO.test(pText);
+
+  // 1) Explicit Undo (file / operation timeline)
+  if (!isSettingUndo && RE_AGENT_UNDO.test(pText) && !RE_REF_ORIGINAL.test(pText)) {
+    const { hasAction } = hasToolOrSettingSignal(pText.replace(RE_AGENT_UNDO, ' '), activeFiles);
+    if (!hasAction) {
+      if (agentCtx.cursor > 0 && agentCtx.timeline.length > 1) {
+        const target = agentCtx.timeline[agentCtx.cursor - 1];
+        const targetNames = formatCatalogNames(target.fileIds, byId);
+        return R('RESOLVED', { kind: 'undo', steps: 1, source: 'rules', note: `Went back to ${targetNames}.` }, 'agent_undo');
+      }
+      return R('NEEDS_CLARIFICATION', replyD('You are already at the first step. Nothing earlier to undo.'), 'agent_undo_empty');
+    }
+  }
+
+  // 2) Explicit Redo
+  if (RE_AGENT_REDO.test(pText)) {
+    const { hasAction } = hasToolOrSettingSignal(pText.replace(RE_AGENT_REDO, ' '), activeFiles);
+    if (!hasAction) {
+      if (agentCtx.cursor >= 0 && agentCtx.cursor < agentCtx.timeline.length - 1) {
+        const target = agentCtx.timeline[agentCtx.cursor + 1];
+        const targetNames = formatCatalogNames(target.fileIds, byId);
+        return R('RESOLVED', { kind: 'redo', steps: 1, source: 'rules', note: `Moved forward to ${targetNames}.` }, 'agent_redo');
+      }
+      return R('NEEDS_CLARIFICATION', replyD('Nothing to redo. You are on the latest step.'), 'agent_redo_empty');
+    }
+  }
+
+  // 3) Check explicit file references (original / previous output / previous file / latest output / filename)
+  const hasOriginalSettingOnly = RE_ORIGINAL_SETTING.test(pText) && !/\b(upload|uploaded|jo\s+maine|asli\s+(?:pdf|file)|start\s+(?:again|over)|unmodified|unedited|raw)\b/i.test(pText);
+  const wantsOriginal = !hasOriginalSettingOnly && RE_REF_ORIGINAL.test(pText);
+  const wantsPrevOut = RE_REF_PREV_OUT.test(pText);
+  const wantsPrevFile = !wantsPrevOut && !wantsOriginal && RE_REF_PREV_FILE.test(pText);
+  const wantsLatestOut = !wantsOriginal && !wantsPrevOut && !wantsPrevFile && RE_REF_LATEST_OUT.test(pText);
+  const nameMatches = findCatalogMatchesByName(text, catalog);
+
+  let targetIds: string[] | null = null;
+  let refLabel = '';
+
+  if (wantsOriginal) {
+    const batches = getUploadBatches(catalog);
+    if (nameMatches.length) {
+      const origNameMatches = nameMatches.filter(m => m.origin === 'upload');
+      if (origNameMatches.length) {
+        const batchKey = origNameMatches[origNameMatches.length - 1].batchId || origNameMatches[origNameMatches.length - 1].id;
+        const b = batches.find(x => x.batchId === batchKey);
+        if (b) { targetIds = b.ids; refLabel = 'original'; }
+      }
+    }
+    if (!targetIds) {
+      if (batches.length === 1) {
+        targetIds = batches[0].ids;
+        refLabel = 'original';
+      } else if (batches.length > 1) {
+        // Check if user specified a number ("first upload", "upload 2", "1st")
+        const ordM = pText.match(/\b(first|pehli|pehla|second|dusri|doosri|third|teesri|last|aakhri)\b|\b(?:upload|file|pdf)\s*(\d+)\b/);
+        if (ordM) {
+          const w = ordM[1];
+          const num = ordM[2] ? Number(ordM[2]) : w === 'first' || w === 'pehli' || w === 'pehla' ? 1 : w === 'second' || w === 'dusri' || w === 'doosri' ? 2 : w === 'third' || w === 'teesri' ? 3 : w === 'last' || w === 'aakhri' ? batches.length : 0;
+          if (num >= 1 && num <= batches.length) { targetIds = batches[num - 1].ids; refLabel = 'original'; }
+        }
+        if (!targetIds) {
+          // If one of the batches is specifically the parent chain of the active/latest output, still ask cleanly when truly ambiguous.
+          const summary = batches.slice(-3).map((b, i) => `${i + 1}. ${b.names.length > 1 ? `${b.names.length} files (${b.names[0]}…)` : b.names[0]}`).join(', ');
+          return R('NEEDS_CLARIFICATION', replyD(`You uploaded multiple files: ${summary}. Which original file should I use?`), 'ambiguous_original');
+        }
+      } else {
+        return R('NEEDS_CLARIFICATION', replyD('No original upload found in this chat yet. Attach a file with +.'), 'no_original');
+      }
+    }
+  } else if (wantsPrevOut) {
+    const outBatches = getOutputBatches(agentCtx);
+    if (outBatches.length >= 2) {
+      targetIds = outBatches[outBatches.length - 2].ids;
+      refLabel = 'previous output';
+    } else if (outBatches.length === 1) {
+      // Only one output exists -> its parent is the original upload
+      const parents = uniqueStrings(outBatches[0].ids.flatMap(id => byId.get(id)?.parentIds || []).filter(id => byId.has(id)));
+      if (parents.length) { targetIds = parents; refLabel = 'previous file'; }
+      else { targetIds = outBatches[0].ids; refLabel = 'previous output'; }
+    } else {
+      const uploads = getUploadBatches(catalog);
+      if (uploads.length) { targetIds = uploads[uploads.length - 1].ids; refLabel = 'original'; }
+    }
+  } else if (wantsPrevFile) {
+    // Prefer timeline step before cursor; fallback to parent of active file
+    if (agentCtx.cursor > 0 && agentCtx.timeline[agentCtx.cursor - 1]?.fileIds?.length) {
+      targetIds = agentCtx.timeline[agentCtx.cursor - 1].fileIds.filter(id => byId.has(id));
+      refLabel = 'previous';
+    } else {
+      const parents = uniqueStrings(fallbackIds.flatMap(id => byId.get(id)?.parentIds || []).filter(id => byId.has(id)));
+      if (parents.length) { targetIds = parents; refLabel = 'previous'; }
+    }
+  } else if (wantsLatestOut) {
+    const outBatches = getOutputBatches(agentCtx);
+    if (outBatches.length) {
+      targetIds = outBatches[outBatches.length - 1].ids;
+      refLabel = 'latest output';
+    } else {
+      return R('NEEDS_CLARIFICATION', replyD('There is no edited output yet. Tell me what to do with your uploaded file.'), 'no_output_yet');
+    }
+  } else if (nameMatches.length && /\b(use|switch|select|pick|choose|wahi|isko|ise|par|pe)\b/i.test(pText)) {
+    const preferred = nameMatches[nameMatches.length - 1];
+    targetIds = [preferred.id];
+    refLabel = preferred.origin === 'upload' ? 'original' : 'saved';
+  }
+
+  // 4) Explicit Rejection / Correction ("ye nahi karna tha", "don't do that", "actually mujhe compress karna hai")
+  const hasReject = RE_REJECT_PHRASE.test(pText);
+  if (hasReject) {
+    const afterReject = pText.replace(new RegExp(RE_REJECT_PHRASE.source, 'gi'), ' ').replace(/\s+/g, ' ').trim();
+    const hasFileRef = Boolean(targetIds && targetIds.length);
+    const filesForCheck = hasFileRef ? targetIds!.map(id => catalogToFileInfo(byId.get(id)!)) : activeFiles;
+    const { hasAction, stripped } = hasToolOrSettingSignal(afterReject, filesForCheck);
+
+    // Reject-only: cancel waiting card OR roll back to previous file state
+    if (!hasFileRef && !hasAction && !/\d/.test(afterReject)) {
+      const cancelPending = Boolean(agentCtx.pendingPlan);
+      const rollback = !cancelPending && agentCtx.cursor > 0;
+      const note = cancelPending
+        ? 'Okay, cancelled that waiting step.'
+        : rollback
+          ? `Okay, went back to ${formatCatalogNames(agentCtx.timeline[agentCtx.cursor - 1]?.fileIds || [], byId)}.`
+          : 'Okay, I will not run that. Tell me what you want to do instead.';
+      return R('RESOLVED', { kind: 'reject', cancelPending, rollback, source: 'rules', note }, 'agent_reject');
+    }
+
+    // Reject + explicit replacement file/action -> resolve locally if crystal clear, else let Gemini reason!
+    if (hasFileRef && !hasAction) {
+      const nameList = formatCatalogNames(targetIds!, byId);
+      const rebindPending = Boolean(agentCtx.pendingPlan);
+      const note = rebindPending
+        ? `Cancelled that and switched to your ${refLabel || 'saved'} file ${nameList}.`
+        : `Okay, switched to your ${refLabel || 'saved'} file ${nameList}.`;
+      return R('RESOLVED', { kind: 'select_files', fileIds: targetIds!, source: 'rules', note, rebindPending }, 'agent_reject_select');
+    }
+    if (hasAction) {
+      const candidateIds = hasFileRef ? targetIds! : (agentCtx.cursor > 0 && !agentCtx.pendingPlan ? agentCtx.timeline[agentCtx.cursor - 1].fileIds.filter(id => byId.has(id)) : fallbackIds);
+      const candidateFiles = candidateIds.map(id => catalogToFileInfo(byId.get(id)!));
+      const baseState: ChatState = { ...createChatState(), instructions: state.instructions, previousPlans: state.previousPlans, plan: null };
+      const repOut = resolveLocal(stripped || afterReject, candidateFiles, baseState);
+      if (repOut.status === 'RESOLVED' && repOut.result.kind === 'plan') {
+        const nameList = formatCatalogNames(candidateIds, byId);
+        return R('RESOLVED', {
+          kind: 'reject',
+          cancelPending: Boolean(agentCtx.pendingPlan),
+          rollback: false,
+          plan: repOut.result.plan,
+          fileIds: candidateIds,
+          source: 'rules',
+          note: `Okay, switching to ${repOut.result.plan.tool.replace(/_/g, ' ')} on ${nameList}.`,
+        }, `agent_reject_replace:${repOut.reason}`);
+      }
+      // Complex correction -> hand to Gemini with full context!
+      return R('UNRESOLVED', replyD('Tell me what you want to do instead.'), 'complex_correction');
+    }
+  }
+
+  // 5) Resolved explicit file reference (no rejection)
+  if (targetIds && targetIds.length) {
+    const targetFiles = targetIds.map(id => catalogToFileInfo(byId.get(id)!));
+    const { hasAction, stripped } = hasToolOrSettingSignal(text, targetFiles);
+    const nameList = formatCatalogNames(targetIds, byId);
+    if (!hasAction) {
+      const rebindPending = Boolean(agentCtx.pendingPlan);
+      const note = rebindPending
+        ? `Switched to your ${refLabel || 'saved'} file ${nameList} and updated the waiting step.`
+        : `Switched to your ${refLabel || 'saved'} file ${nameList}. What would you like to do with it?`;
+      return R('RESOLVED', { kind: 'select_files', fileIds: targetIds, source: 'rules', note, rebindPending }, 'select_file_ref');
+    }
+    // File ref + tool/setting in the same message (e.g. "original PDF compress karo")
+    const compatPrev = state.plan && targetFiles.some(getTool(state.plan.tool)?.accepts || (() => false)) ? state.plan : null;
+    const local = resolveLocal(stripped || text, targetFiles, { ...state, plan: compatPrev });
+    if (local.status === 'RESOLVED' && local.result.kind === 'plan') {
+      return R('RESOLVED', {
+        kind: 'plan',
+        plan: local.result.plan,
+        fileIds: targetIds,
+        source: 'rules',
+        note: local.result.note || `Using your ${refLabel || 'saved'} file ${nameList}.`,
+        rebind: Boolean(agentCtx.pendingPlan),
+      }, `select_and_${local.reason}`);
+    }
+    return R('UNRESOLVED', replyD(`I found ${nameList}. Tell me what you want to do with it.`), 'file_ref_with_ambiguous_action');
+  }
+
+  // 6) Contextual words that didn't hit a crisp rule -> send to Gemini with full catalog/timeline!
+  const pureFileNumRef = /\b(?:file|pdf|document)\s*(?:no\.?|number|#)?\s*\d+\b/i.test(pText);
+  const purePageFirst = /\b(?:pehle|first)\s+\d+\s+(?:pages?|pg)\b/i.test(pText);
+  if (RE_CONTEXT_HINT.test(pText) && !isSettingUndo && !hasOriginalSettingOnly && !pureFileNumRef && !purePageFirst) {
+    // Allow normal local tool/page corrections like "1 nhi 2 hata do" or "page 3 hatao"
+    if (!readCorrection(s) && !/\bundo\b/.test(pText)) {
+      return R('UNRESOLVED', replyD('Which saved file or action did you mean?'), 'contextual_unresolved');
+    }
+  }
+
+  // 7) Standard local engine on the active files
+  const out = resolveLocal(text, activeFiles, state);
+  if (out.result.kind === 'plan') {
+    return R(out.status, { kind: 'plan', plan: out.result.plan, fileIds: fallbackIds, source: 'rules', note: out.result.note }, out.reason);
+  }
+  const guarded = guardNoFalseReupload(out.result.message, catalog, state.plan?.tool);
+  if (guarded) {
+    return R('NEEDS_CLARIFICATION', replyD(guarded), 'guarded_no_reupload');
+  }
+  return R(out.status, replyD(out.result.message, out.result.offerButtons), out.reason);
+}

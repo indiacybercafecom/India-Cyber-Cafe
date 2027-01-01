@@ -38,7 +38,44 @@ export type AnyToolPlan = { tool: ToolId; args: Record<string, string | number> 
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
   | { kind: 'reply'; message: string; source: 'ai' | 'rules'; offerButtons?: boolean };
-export interface FileInfo { name: string; type: string; size: number; pages?: number }
+export interface FileInfo { name: string; type: string; size: number; pages?: number; id?: string }
+export type FileOrigin = 'upload' | 'output';
+export interface FileCatalogEntry {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  pages?: number;
+  origin: FileOrigin;
+  parentIds: string[];
+  operation?: string;
+  createdAt: number;
+  batchId?: string;
+}
+export interface TimelineSnapshotMeta {
+  id: string;
+  fileIds: string[];
+  label: string;
+  kind: 'upload' | 'operation' | 'switch';
+  tool?: ToolId;
+  createdAt: number;
+}
+export interface AgentIntentContext {
+  catalog: FileCatalogEntry[];
+  activeFileIds: string[];
+  originalFileIds: string[];
+  timeline: TimelineSnapshotMeta[];
+  cursor: number;
+  pendingPlan?: ToolPlan | null;
+  pendingFileIds?: string[];
+}
+export type AgentDecision =
+  | { kind: 'plan'; plan: ToolPlan; fileIds: string[]; source: 'ai' | 'rules'; note?: string; rebind?: boolean }
+  | { kind: 'select_files'; fileIds: string[]; source: 'ai' | 'rules'; note: string; rebindPending?: boolean }
+  | { kind: 'undo'; steps?: number; source: 'ai' | 'rules'; note?: string }
+  | { kind: 'redo'; steps?: number; source: 'ai' | 'rules'; note?: string }
+  | { kind: 'reject'; cancelPending?: boolean; rollback?: boolean; plan?: ToolPlan; fileIds?: string[]; source: 'ai' | 'rules'; note: string }
+  | { kind: 'reply'; message: string; source: 'ai' | 'rules'; offerButtons?: boolean };
 export type PagesMode = 'replace' | 'add' | 'remove';
 
 export const isPdfFile = (f: { name: string; type: string }) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
@@ -419,6 +456,7 @@ export function groupsToPages(groups: string, total?: number): number[][] {
 export function readEditAction(s: string): 'rotate' | 'delete' | 'numbers' | 'editor' | undefined {
   if (/\bpage\s*(numbers?|no\.?|numbering)\b(?![\s.:-]*\d)|\bnumbering\b|\bnumbers?\s+(lagao|laga do|daalo|dalo|add|likho|do|chahiye)\b|\bpagination\b/.test(s)) return 'numbers';
   if (/\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palat do|palto|clockwise|anticlockwise|anti clockwise|seedha karo|sidha karo)\b/.test(s)) return 'rotate';
+  if (/\b(?:90|180|270)\s*(?:deg|degree|degrees|°)\b|\b(?:90|180|270)\s*(?:deg|degree|degrees|°)?\s*(?:left|right|baaye|bayen|baen|daaye|dayen|daen|clockwise|anticlockwise)\b|\b(?:left|right)\s+(?:90|180|270)\b|\bturn\s+(?:left|right|180)\b/.test(s)) return 'rotate';
   if (/\b(delete|del|hatao|hata do|hatado|remove|nikal do|nikalo)\b/.test(s)) return 'delete';
   if (/\b(edit|editor|text|likho|likhna|sign|signature|watermark|highlight|whiteout|draw|stamp|open)\b/.test(s)) return 'editor';
   return undefined;

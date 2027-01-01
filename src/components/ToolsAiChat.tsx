@@ -6,30 +6,28 @@ import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
-  checkPlan, commitTurn, createChatState, defaultArgs, describePlan, fetchServerStats, formatStats, getTool, isPdfFile, isToolsDebug,
-  listTools, readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand,
-  type ChatState, type FileInfo, type IntentResult, type ToolPlan,
+  checkPlan, commitTurn, createChatState, defaultArgs, describePlan, fetchServerStats, formatStats, getTool, guardNoFalseReupload, isPdfFile, isToolsDebug,
+  listTools, readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understandAgent,
+  type AgentDecision, type AgentIntentContext, type ChatState, type FileCatalogEntry, type FileInfo, type IntentResult, type TimelineSnapshotMeta, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler, type ToolOutput } from '../utils/toolHandlers';
 import { useNavigate } from 'react-router-dom';
 import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
-import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps } from '../utils/toolsChatStore';
+import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps, type StoredFileRecord } from '../utils/toolsChatStore';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
 interface Attached { id: string; file: File; pages?: number }
 
 type Msg =
-  | { id: string; role: 'user'; text: string; files: string[] }
+  | { id: string; role: 'user'; text: string; files: string[]; fileIds?: string[] }
   | { id: string; role: 'bot'; text: string; offerButtons?: boolean }
-  | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled'; steps?: ToolPlan[]; files?: Attached[] }
+  | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled'; steps?: ToolPlan[]; files?: Attached[]; fileIds?: string[] }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
   | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number }
   | { id: string; role: 'file'; blob: Blob; name: string; meta: string; url?: string };
 
-// "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
-const RE_USE_RESULT = /\b(result|output|jo\s+(?:\w+\s+){0,3}(bani|bana|bane|banaya|banayi|banaye|banai|mili|mila|diya|di|diye|aaya|aayi|aya|ayi|nikla|nikli)|(?:abhi|just|recently)\s+(?:wal[aei]|made|bani|banaya|banayi|banaye|created)|made\s+(?:pdf|file|images?)|tumne\s+(?:jo\s+)?bana\w*|banaye\s+ho|banaya\s+(?:hai|tha|ho)|isi|wahi|same\s+(file|pdf))\b/i;
 const RE_WRONG_FILE_REASON = /^(image_has_no_pages|image_for_pdf_tool|pdf_for_image_tool|wrong_file_for_tool)$/;
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -268,11 +266,156 @@ export function ToolsAiChat() {
   const lastUploaded = useRef<Attached[]>([]); // most recent batch uploaded & sent by the user
   const lastOut = useRef<Attached[]>([]); // files the last run produced, for chaining
   const preferSource = useRef<'upload' | 'out'>('upload'); // which source is newer for empty-draft follow-ups
+  // Immutable on-device file vault + ordered timeline for Undo/Redo/original recovery
+  const fileRecordsRef = useRef<Map<string, StoredFileRecord>>(new Map());
+  const timelineRef = useRef<TimelineSnapshotMeta[]>([]);
+  const cursorRef = useRef<number>(-1);
+  const originalBatchIdsRef = useRef<string[]>([]);
+
+  const hydrateFiles = (ids: string[]): Attached[] => {
+    const out: Attached[] = [];
+    for (const id of ids) {
+      const rec = fileRecordsRef.current.get(id);
+      if (rec?.file) out.push({ id: rec.id, file: rec.file, pages: rec.pages });
+    }
+    return out;
+  };
+  const currentActiveIds = (): string[] => {
+    const cur = timelineRef.current[cursorRef.current];
+    if (cur?.fileIds?.length) {
+      const valid = cur.fileIds.filter(id => fileRecordsRef.current.has(id));
+      if (valid.length) return valid;
+    }
+    if (preferSource.current === 'out' && lastOut.current.length) return lastOut.current.map(f => f.id).filter(id => fileRecordsRef.current.has(id));
+    if (lastUploaded.current.length) return lastUploaded.current.map(f => f.id).filter(id => fileRecordsRef.current.has(id));
+    return lastOut.current.map(f => f.id).filter(id => fileRecordsRef.current.has(id));
+  };
   const effectiveSessionFiles = (): Attached[] => {
+    const active = hydrateFiles(currentActiveIds());
+    if (active.length) return active;
     if (preferSource.current === 'out' && lastOut.current.length) return lastOut.current;
     if (lastUploaded.current.length) return lastUploaded.current;
     return lastOut.current;
   };
+  const syncLegacyRefsFromIds = (ids: string[]) => {
+    const hydrated = hydrateFiles(ids);
+    if (!hydrated.length) return;
+    const allUpload = ids.every(id => fileRecordsRef.current.get(id)?.origin === 'upload');
+    if (allUpload) {
+      lastUploaded.current = hydrated;
+      preferSource.current = 'upload';
+    } else {
+      lastOut.current = hydrated;
+      preferSource.current = 'out';
+    }
+  };
+  const pushTimelineEntry = (entry: Omit<TimelineSnapshotMeta, 'id' | 'createdAt'>) => {
+    const step: TimelineSnapshotMeta = { ...entry, id: uid(), createdAt: Date.now() };
+    // Keep all fileRecords immutable; advance timeline branch from cursor so Undo/Redo stays linear.
+    const next = timelineRef.current.slice(0, Math.max(0, cursorRef.current + 1));
+    next.push(step);
+    timelineRef.current = next;
+    cursorRef.current = next.length - 1;
+  };
+  const registerUploadBatch = (uploads: Attached[], msgId?: string): string[] => {
+    if (!uploads.length) return [];
+    const batchId = uid();
+    const now = Date.now();
+    const ids: string[] = [];
+    for (const a of uploads) {
+      if (!fileRecordsRef.current.has(a.id)) {
+        fileRecordsRef.current.set(a.id, {
+          id: a.id,
+          file: a.file,
+          name: a.file.name,
+          type: a.file.type,
+          size: a.file.size,
+          pages: a.pages,
+          origin: 'upload',
+          parentIds: [],
+          msgId,
+          batchId,
+          createdAt: now,
+        });
+      }
+      ids.push(a.id);
+    }
+    originalBatchIdsRef.current = [...new Set([...originalBatchIdsRef.current, ...ids])];
+    const label = uploads.length === 1 ? `Uploaded ${uploads[0].file.name}` : `Uploaded ${uploads.length} files`;
+    pushTimelineEntry({ fileIds: ids, label, kind: 'upload' });
+    lastUploaded.current = uploads;
+    preferSource.current = 'upload';
+    return ids;
+  };
+  const registerOutputBatch = (outputs: Attached[], parentIds: string[], operation: string, msgId: string, tool?: ToolPlan['tool']): string[] => {
+    if (!outputs.length) return [];
+    const batchId = uid();
+    const now = Date.now();
+    const ids: string[] = [];
+    for (const a of outputs) {
+      fileRecordsRef.current.set(a.id, {
+        id: a.id,
+        file: a.file,
+        name: a.file.name,
+        type: a.file.type,
+        size: a.file.size,
+        pages: a.pages,
+        origin: 'output',
+        parentIds: [...new Set(parentIds)],
+        operation,
+        msgId,
+        batchId,
+        createdAt: now,
+      });
+      ids.push(a.id);
+    }
+    pushTimelineEntry({ fileIds: ids, label: operation || 'Processed output', kind: 'operation', tool });
+    lastOut.current = outputs;
+    preferSource.current = 'out';
+    return ids;
+  };
+  const toCatalogEntries = (): FileCatalogEntry[] => {
+    return [...fileRecordsRef.current.values()]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .slice(-50)
+      .map(r => ({
+        id: r.id,
+        name: r.name,
+        type: r.type,
+        size: r.size,
+        pages: r.pages,
+        origin: r.origin,
+        parentIds: r.parentIds,
+        operation: r.operation,
+        createdAt: r.createdAt,
+        batchId: r.batchId,
+      }));
+  };
+  const buildAgentContext = (pendingMsg?: Extract<Msg, { role: 'plan' }>): AgentIntentContext => {
+    const activeIds = currentActiveIds();
+    const origIds = originalBatchIdsRef.current.filter(id => fileRecordsRef.current.has(id));
+    const pendingFileIds = pendingMsg
+      ? (pendingMsg.fileIds?.length ? pendingMsg.fileIds : pendingMsg.files?.map(f => f.id) || []).filter(id => fileRecordsRef.current.has(id))
+      : [];
+    return {
+      catalog: toCatalogEntries(),
+      activeFileIds: activeIds,
+      originalFileIds: origIds,
+      timeline: timelineRef.current.slice(-30),
+      cursor: Math.min(cursorRef.current, timelineRef.current.length - 1),
+      pendingPlan: pendingMsg?.plan || null,
+      pendingFileIds,
+    };
+  };
+  const fileNamesForIds = (ids: string[]) => ids.map(id => fileRecordsRef.current.get(id)?.name).filter((x): x is string => Boolean(x));
+  const formatNames = (ids: string[]) => {
+    const names = [...new Set(fileNamesForIds(ids))];
+    if (!names.length) return 'your saved file';
+    if (names.length === 1) return `"${names[0]}"`;
+    if (names.length === 2) return `"${names[0]}" and "${names[1]}"`;
+    return `${names.length} files`;
+  };
+
   // attached PDFs that are password protected (checked once per file, on device)
   const [locked, setLocked] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -290,6 +433,7 @@ export function ToolsAiChat() {
     add(draftFiles);
     add(lastUploaded.current);
     add(lastOut.current);
+    fileRecordsRef.current.forEach(r => add([{ id: r.id, file: r.file, pages: r.pages }]));
     msgs.forEach(m => { if (m.role === 'plan' && m.state === 'ready') add(m.files); });
     toCheck.forEach(f => {
       isEncryptedPdf(f.file).then(v => { if (live) setLocked(prev => (f.id in prev ? prev : { ...prev, [f.id]: v })); });
@@ -297,8 +441,8 @@ export function ToolsAiChat() {
     return () => { live = false; };
   }, [draftFiles, msgs]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Protected PDFs the plan will use (Protect/Unlock have their own field). */
-  const lockedFor = (plan: ToolPlan, targetFiles?: Attached[]) => {
-    const list = targetFiles ?? effectiveSessionFiles();
+  const lockedFor = (plan: ToolPlan, targetFiles?: Attached[], fileIds?: string[]) => {
+    const list = targetFiles ?? (fileIds?.length ? hydrateFiles(fileIds) : effectiveSessionFiles());
     return plan.tool === 'protect_pdf' || plan.tool === 'unlock_pdf' ? [] : list.filter(f => locked[f.id] && getTool(plan.tool)?.accepts(f.file));
   };
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
@@ -309,13 +453,34 @@ export function ToolsAiChat() {
   const listRef = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
 
+  const persistSnapshot = (nextMsgs: Msg[], nextDrafts: Attached[]) => {
+    if (!nextMsgs.length && !nextDrafts.length && !fileRecordsRef.current.size && !lastUploaded.current.length && !lastOut.current.length) {
+      clearToolsChat();
+      return;
+    }
+    const fileRecordsObj: Record<string, StoredFileRecord> = {};
+    fileRecordsRef.current.forEach((v, k) => { fileRecordsObj[k] = v; });
+    saveToolsChat({
+      msgs: nextMsgs.filter(m => m.role !== 'progress'),
+      draftFiles: nextDrafts,
+      lastUploaded: lastUploaded.current,
+      lastOut: lastOut.current,
+      preferSource: preferSource.current,
+      fileRecords: fileRecordsObj,
+      timeline: timelineRef.current,
+      cursor: cursorRef.current,
+      originalBatchIds: originalBatchIdsRef.current,
+      chat: chat.current,
+    });
+  };
+
   useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), []);
-  // ---- keep the chat after a reload (on device, IndexedDB, 24 h) ----
+  // ---- keep the chat after a reload (on device, IndexedDB, stays until Clear chat) ----
   const restored = useRef(false);
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => {
     loadToolsChat().then(snap => {
-      if (snap && snap.msgs?.length) {
+      if (snap && (snap.msgs?.length || snap.fileRecords || snap.lastUploaded?.length || snap.files?.length || snap.draftFiles?.length)) {
         const restoredUploaded = ((snap.lastUploaded ?? snap.files) || []) as Attached[];
         const restoredOut = (snap.lastOut || []) as Attached[];
         const restoredDraft = (snap.draftFiles || []) as Attached[];
@@ -323,15 +488,71 @@ export function ToolsAiChat() {
         lastUploaded.current = restoredUploaded;
         lastOut.current = restoredOut;
         preferSource.current = restoredPrefer;
-        const fallbackForReady = restoredPrefer === 'out' && restoredOut.length ? restoredOut : (restoredUploaded.length ? restoredUploaded : restoredOut);
+
+        // Restore or migrate the immutable file vault
+        const map = new Map<string, StoredFileRecord>();
+        if (snap.fileRecords && typeof snap.fileRecords === 'object') {
+          Object.entries(snap.fileRecords).forEach(([k, rec]) => {
+            if (rec?.file) map.set(k, { ...rec, id: rec.id || k });
+          });
+        } else {
+          // Legacy snapshot migration: keep every old upload & output intact in the vault
+          const now = snap.savedAt || Date.now();
+          const upIds: string[] = [];
+          if (restoredUploaded.length) {
+            const batchId = uid();
+            for (const f of restoredUploaded) {
+              if (!f?.file) continue;
+              const id = f.id || uid();
+              map.set(id, { id, file: f.file, name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages, origin: 'upload', parentIds: [], batchId, createdAt: now - 1000 });
+              upIds.push(id);
+            }
+          }
+          const outIds: string[] = [];
+          if (restoredOut.length) {
+            const batchId = uid();
+            for (const f of restoredOut) {
+              if (!f?.file) continue;
+              const id = f.id || uid();
+              map.set(id, { id, file: f.file, name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages, origin: 'output', parentIds: upIds, batchId, createdAt: now });
+              outIds.push(id);
+            }
+          }
+          originalBatchIdsRef.current = upIds;
+          const t: TimelineSnapshotMeta[] = [];
+          if (upIds.length) t.push({ id: uid(), fileIds: upIds, label: upIds.length === 1 ? `Uploaded ${map.get(upIds[0])!.name}` : `Uploaded ${upIds.length} files`, kind: 'upload', createdAt: now - 1000 });
+          if (outIds.length) t.push({ id: uid(), fileIds: outIds, label: 'Previous output', kind: 'operation', createdAt: now });
+          timelineRef.current = t;
+          cursorRef.current = t.length ? (restoredPrefer === 'upload' && upIds.length ? 0 : t.length - 1) : -1;
+        }
+        fileRecordsRef.current = map;
+        if (Array.isArray(snap.timeline)) timelineRef.current = snap.timeline as TimelineSnapshotMeta[];
+        if (typeof snap.cursor === 'number') cursorRef.current = Math.max(-1, Math.min(snap.cursor, timelineRef.current.length - 1));
+        if (Array.isArray(snap.originalBatchIds)) originalBatchIdsRef.current = snap.originalBatchIds;
+
+        // Also ensure any File embedded on old plan cards is registered in the vault
+        const fallbackIds = (restoredPrefer === 'out' && restoredOut.length ? restoredOut : (restoredUploaded.length ? restoredUploaded : restoredOut))
+          .map(f => f.id).filter(id => fileRecordsRef.current.has(id));
         const mk = (b: Blob) => { const u = URL.createObjectURL(b); urls.current.push(u); return u; };
-        const back = (snap.msgs as Msg[])
+        const back = ((snap.msgs || []) as Msg[])
           .filter(m => m.role !== 'progress')
           .map(m => {
             if (m.role === 'plan') {
               const nextState = m.state === 'running' ? ('ready' as const) : m.state;
-              const nextFiles = m.files ?? (nextState === 'ready' ? fallbackForReady : undefined);
-              return { ...m, state: nextState, files: nextFiles };
+              if (m.files?.length) {
+                for (const f of m.files) {
+                  if (f?.file && !fileRecordsRef.current.has(f.id)) {
+                    fileRecordsRef.current.set(f.id, {
+                      id: f.id, file: f.file, name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages,
+                      origin: 'upload', parentIds: [], createdAt: snap.savedAt || Date.now(),
+                    });
+                  }
+                }
+              }
+              const ids = (m.fileIds?.length ? m.fileIds : m.files?.map(f => f.id) || (nextState === 'ready' ? fallbackIds : []))
+                .filter(id => fileRecordsRef.current.has(id));
+              const nextFiles = ids.length ? hydrateFiles(ids) : m.files;
+              return { ...m, state: nextState, fileIds: ids.length ? ids : m.fileIds, files: nextFiles };
             }
             if (m.role === 'images') return { ...m, pages: m.pages.map(pg => ({ ...pg, url: mk(pg.blob) })) };
             if (m.role === 'file' && m.url) return { ...m, url: mk(m.blob) };
@@ -346,23 +567,15 @@ export function ToolsAiChat() {
   }, []);
   useEffect(() => {
     if (!restored.current) return;
-    const t = setTimeout(() => {
-      if (!msgs.length && !draftFiles.length && !lastUploaded.current.length && !lastOut.current.length) { clearToolsChat(); return; }
-      saveToolsChat({
-        msgs: msgs.filter(m => m.role !== 'progress'),
-        draftFiles,
-        lastUploaded: lastUploaded.current,
-        lastOut: lastOut.current,
-        preferSource: preferSource.current,
-        chat: chat.current,
-      });
-    }, 400);
+    const t = setTimeout(() => { persistSnapshot(msgs, draftFiles); }, 400);
     return () => clearTimeout(t);
-  }, [msgs, draftFiles]);
+  }, [msgs, draftFiles]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearChat = () => {
     runAbortRef.current?.abort();
     setMsgs([]); setDraftFiles([]); setEditing(null); setPasswords({}); setShowPw({}); setLocked({}); setConfirmClear(false);
-    lastUploaded.current = []; lastOut.current = []; preferSource.current = 'upload'; chat.current = createChatState();
+    lastUploaded.current = []; lastOut.current = []; preferSource.current = 'upload';
+    fileRecordsRef.current = new Map(); timelineRef.current = []; cursorRef.current = -1; originalBatchIdsRef.current = [];
+    chat.current = createChatState();
     urls.current.forEach(u => URL.revokeObjectURL(u)); urls.current = [];
     clearToolsChat();
   };
@@ -390,6 +603,8 @@ export function ToolsAiChat() {
       if (isPdfFile(a.file)) {
         const pages = await countPdfPages(a.file);
         setDraftFiles(prev => prev.map(x => (x.id === a.id ? { ...x, pages } : x)));
+        const rec = fileRecordsRef.current.get(a.id);
+        if (rec) fileRecordsRef.current.set(a.id, { ...rec, pages });
         lastUploaded.current = lastUploaded.current.map(x => (x.id === a.id ? { ...x, pages } : x));
         setMsgs(prev => prev.map(m => (m.role === 'plan' && m.files?.some(x => x.id === a.id)
           ? { ...m, files: m.files.map(x => (x.id === a.id ? { ...x, pages } : x)) }
@@ -398,17 +613,20 @@ export function ToolsAiChat() {
     }
   };
 
-  const infos = (list: Attached[] = effectiveSessionFiles()): FileInfo[] => list.map(f => ({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
+  const infos = (list: Attached[] = effectiveSessionFiles()): FileInfo[] => list.map(f => ({ id: f.id, name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages }));
 
-  const handle = (result: IntentResult, boundFiles?: Attached[]) => {
+  const handle = (result: IntentResult, boundFiles?: Attached[], boundFileIds?: string[]) => {
     if (result.kind === 'reply') {
-      push({ id: uid(), role: 'bot', text: result.message, offerButtons: result.offerButtons });
+      const guarded = guardNoFalseReupload(result.message, toCatalogEntries(), chat.current.plan?.tool);
+      push({ id: uid(), role: 'bot', text: guarded || result.message, offerButtons: result.offerButtons });
       return;
     }
     if (result.note) push({ id: uid(), role: 'bot', text: result.note });
     setEditing(null);
+    const ids = boundFileIds?.length ? boundFileIds : (boundFiles?.map(f => f.id) || []);
+    const files = ids.length ? hydrateFiles(ids) : boundFiles;
     // only the newest card stays actionable, older unstarted ones are replaced
-    setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: result.plan, state: 'ready', files: boundFiles }]);
+    setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: result.plan, state: 'ready', files: files?.length ? files : boundFiles, fileIds: ids.length ? ids : undefined }]);
   };
 
   const send = async (raw?: string) => {
@@ -441,7 +659,7 @@ export function ToolsAiChat() {
     if (cmd && pending) {
       push({ id: uid(), role: 'user', text: message, files: [] });
       setText('');
-      if (cmd === 'confirm') { run(pending.id, pending.plan, pending.files); return; }
+      if (cmd === 'confirm') { run(pending.id, pending.plan, pending.files, pending.fileIds); return; }
       if (cmd === 'cancel') {
         patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
         setEditing(null);
@@ -458,44 +676,38 @@ export function ToolsAiChat() {
       push({ id: uid(), role: 'bot', text: 'Nothing is running. Tell me what to convert.' });
       return;
     }
-    // resolve files: explicit "use the result" -> lastOut; else draft uploads; else latest output first, then latest upload
+    // Stamp user message with newly attached drafts immediately, or resolve target fileIds BEFORE stamping for follow-ups.
     const draftSnapshot = draftFiles;
-    let current: Attached[] = [];
-    let chained = false;
-    if (lastOut.current.length && RE_USE_RESULT.test(message)) {
-      current = [...lastOut.current];
-      chained = true;
-    } else if (draftSnapshot.length) {
-      current = draftSnapshot;
-      lastUploaded.current = draftSnapshot;
-      preferSource.current = 'upload';
-    } else if (preferSource.current === 'out' && lastOut.current.length) {
-      current = [...lastOut.current];
-      chained = true;
-    } else if (lastUploaded.current.length) {
-      current = lastUploaded.current;
-    } else if (lastOut.current.length) {
-      current = [...lastOut.current];
-      chained = true;
+    const userMsgId = uid();
+    if (draftSnapshot.length) {
+      setDraftFiles([]);
+      registerUploadBatch(draftSnapshot, userMsgId);
     }
-    // clear composer upload chips immediately on Send (never repopulated by auto-chaining)
-    if (draftSnapshot.length) setDraftFiles([]);
-    push({ id: uid(), role: 'user', text: message || 'Convert', files: current.map(f => f.file.name) });
+    const activeIdsBefore = currentActiveIds();
+    const initialUserFiles = draftSnapshot.length ? draftSnapshot.map(f => f.file.name) : [];
+    const initialUserFileIds = draftSnapshot.length ? draftSnapshot.map(f => f.id) : undefined;
+    push({ id: userMsgId, role: 'user', text: message || 'Convert', files: initialUserFiles, fileIds: initialUserFileIds });
     setText('');
     setThinking(true);
     sending.current = true;
     const said = message || 'Convert this';
+    const stampUserFiles = (ids: string[]) => {
+      if (!ids.length || draftSnapshot.length) return;
+      const names = fileNamesForIds(ids);
+      patch(userMsgId, m => (m.role === 'user' ? { ...m, fileIds: ids, files: names } : m));
+    };
+
     try {
+      const current = draftSnapshot.length ? draftSnapshot : hydrateFiles(activeIdsBefore);
       // several jobs in one message ("rotate page 1 and add page numbers") -> one card, run one after another
       const parts = message ? splitSteps(message) : [];
-      if (parts.length > 1) {
+      if (parts.length > 1 && !/\b(original|upload|uploaded|undo|redo|previous|pichli|pichla|ye nahi|don'?t do that|actually|instead|galat)\b/i.test(message)) {
         const steps: ToolPlan[] = [];
         let stepInfos = infos(current);
         for (const part of parts) {
           const r = resolveLocal(part, stepInfos, chat.current).result;
           if (r.kind !== 'plan') { steps.length = 0; break; }
           steps.push(r.plan);
-          // next step works on what this step makes: images after PDF to Image, else one PDF
           const base = (stepInfos[0]?.name || 'file').replace(/\.[^.]+$/, '');
           stepInfos = r.plan.tool === 'pdf_to_image'
             ? [{ name: `${base}-page-1.jpg`, type: 'image/jpeg', size: 1 } as any]
@@ -504,32 +716,167 @@ export function ToolsAiChat() {
         const key = (pl: ToolPlan) => `${pl.tool}:${(pl.args as any)?.action ?? ''}`;
         if (steps.length > 1 && new Set(steps.map(key)).size === steps.length) {
           const fixed = steps.map((pl, i) => (i > 0 && 'fileIndex' in (pl.args as any) ? ({ ...pl, args: { ...(pl.args as any), fileIndex: 0 } } as ToolPlan) : pl));
+          const stepIds = current.map(f => f.id);
+          stampUserFiles(stepIds);
+          const isChained = !draftSnapshot.length && stepIds.some(id => fileRecordsRef.current.get(id)?.origin === 'output');
           chat.current = commitTurn(chat.current, said, { kind: 'plan', plan: fixed[fixed.length - 1], source: 'rules' } as IntentResult, 'RESOLVED' as any, 'local');
-          if (chained) push({ id: uid(), role: 'bot', text: 'Using the file you just made.' });
+          if (isChained) push({ id: uid(), role: 'bot', text: 'Using the file you just made.' });
           setEditing(null);
-          setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: fixed[0], steps: fixed, state: 'ready', files: current }]);
+          setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: fixed[0], steps: fixed, state: 'ready', files: current, fileIds: stepIds }]);
           return;
         }
       }
-      let u = await understand(said, infos(current), chat.current);
-      // active files can't do it, but the alternate chat file source can -> use that locally (no second AI call)
-      if (!chained && u.result.kind === 'reply' && lastOut.current.length && current.length && RE_WRONG_FILE_REASON.test(u.reason)) {
-        const viaOut = [...lastOut.current];
-        const u2 = resolveLocal(said, infos(viaOut), chat.current);
-        if (u2.result.kind === 'plan') { u = { result: u2.result, status: u2.status, handledBy: 'LOCAL ENGINE', reason: u2.reason }; current = viaOut; chained = true; }
-      } else if (chained && u.result.kind === 'reply' && lastUploaded.current.length && RE_WRONG_FILE_REASON.test(u.reason)) {
-        const viaUp = lastUploaded.current;
-        const u2 = resolveLocal(said, infos(viaUp), chat.current);
-        if (u2.result.kind === 'plan') { u = { result: u2.result, status: u2.status, handledBy: 'LOCAL ENGINE', reason: u2.reason }; current = viaUp; chained = false; }
+
+      const agentCtx = buildAgentContext(pending);
+      let u = await understandAgent(said, agentCtx, chat.current);
+      let d: AgentDecision = u.decision;
+
+      // Active files incompatible, user did NOT explicitly specify a file -> try most recent compatible vault batch locally
+      if (
+        d.kind === 'reply' &&
+        RE_WRONG_FILE_REASON.test(u.reason) &&
+        !draftSnapshot.length &&
+        !/\b(original|upload|uploaded|previous|pichli|pichla|latest|edited)\b/i.test(said)
+      ) {
+        const candidates = [
+          ...(lastOut.current.length ? [lastOut.current.map(f => f.id)] : []),
+          ...(lastUploaded.current.length ? [lastUploaded.current.map(f => f.id)] : []),
+        ].filter(ids => ids.length && ids.join(',') !== activeIdsBefore.join(','));
+        for (const candIds of candidates) {
+          const candFiles = hydrateFiles(candIds);
+          if (!candFiles.length) continue;
+          const tryLocal = resolveLocal(said, infos(candFiles), { ...chat.current, plan: null });
+          if (tryLocal.status === 'RESOLVED' && tryLocal.result.kind === 'plan') {
+            u = { decision: { kind: 'plan', plan: tryLocal.result.plan, fileIds: candIds, source: 'rules', note: tryLocal.result.note }, status: 'RESOLVED', handledBy: 'LOCAL ENGINE', reason: tryLocal.reason };
+            d = u.decision;
+            break;
+          }
+        }
       }
-      chat.current = commitTurn(chat.current, said, u.result, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
-      if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
-      if (chained && u.result.kind === 'plan') {
-        const n = current.length;
-        const what = isPdfFile(current[0].file) ? (n > 1 ? `the ${n} PDFs` : 'the PDF') : n > 1 ? `the ${n} images` : 'the image';
-        u.result = { ...u.result, note: u.result.note || `Using ${what} you just made.` };
+
+      if (isToolsDebug()) console.debug('[tools-agent]', u.handledBy, u.status, u.reason, d);
+
+      if (d.kind === 'select_files') {
+        const targetIds = d.fileIds.filter(id => fileRecordsRef.current.has(id));
+        if (!targetIds.length) {
+          const guarded = guardNoFalseReupload('Please upload your file again.', toCatalogEntries());
+          push({ id: uid(), role: 'bot', text: guarded || 'Which saved file should I use?' });
+          return;
+        }
+        stampUserFiles(targetIds);
+        syncLegacyRefsFromIds(targetIds);
+        pushTimelineEntry({ fileIds: targetIds, label: `Switched to ${formatNames(targetIds)}`, kind: 'switch' });
+        const targetFiles = hydrateFiles(targetIds);
+        if (d.rebindPending && pending) {
+          const rechecked = checkPlan(pending.plan, infos(targetFiles));
+          if (rechecked.kind === 'plan') {
+            chat.current = setPlan(chat.current, rechecked.plan);
+            setEditing(null);
+            push({ id: uid(), role: 'bot', text: d.note });
+            setMsgs(prev => [
+              ...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)),
+              { id: uid(), role: 'plan', plan: rechecked.plan, steps: pending.steps, state: 'ready', files: targetFiles, fileIds: targetIds },
+            ]);
+          } else {
+            patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
+            push({ id: uid(), role: 'bot', text: `${d.note} ${rechecked.message}` });
+          }
+        } else {
+          push({ id: uid(), role: 'bot', text: d.note });
+        }
+        return;
       }
-      handle(u.result, current);
+
+      if (d.kind === 'undo') {
+        const stepsBack = Math.max(1, d.steps ?? 1);
+        const nextCursor = Math.max(0, cursorRef.current - stepsBack);
+        if (nextCursor === cursorRef.current || !timelineRef.current[nextCursor]) {
+          push({ id: uid(), role: 'bot', text: 'You are already at the first step. Nothing earlier to undo.' });
+          return;
+        }
+        cursorRef.current = nextCursor;
+        const snap = timelineRef.current[nextCursor];
+        const validIds = snap.fileIds.filter(id => fileRecordsRef.current.has(id));
+        stampUserFiles(validIds);
+        syncLegacyRefsFromIds(validIds);
+        setEditing(null);
+        if (pending) patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
+        push({ id: uid(), role: 'bot', text: d.note || `Went back to ${formatNames(validIds)}.` });
+        return;
+      }
+
+      if (d.kind === 'redo') {
+        const stepsFwd = Math.max(1, d.steps ?? 1);
+        const nextCursor = Math.min(timelineRef.current.length - 1, cursorRef.current + stepsFwd);
+        if (nextCursor === cursorRef.current || !timelineRef.current[nextCursor]) {
+          push({ id: uid(), role: 'bot', text: 'Nothing to redo. You are on the latest step.' });
+          return;
+        }
+        cursorRef.current = nextCursor;
+        const snap = timelineRef.current[nextCursor];
+        const validIds = snap.fileIds.filter(id => fileRecordsRef.current.has(id));
+        stampUserFiles(validIds);
+        syncLegacyRefsFromIds(validIds);
+        setEditing(null);
+        if (pending) patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
+        push({ id: uid(), role: 'bot', text: d.note || `Moved forward to ${formatNames(validIds)}.` });
+        return;
+      }
+
+      if (d.kind === 'reject') {
+        setEditing(null);
+        if (d.cancelPending && pending) {
+          patch(pending.id, m => (m.role === 'plan' ? { ...m, state: 'cancelled' } : m));
+        }
+        if (d.plan) {
+          const targetIds = (d.fileIds?.length ? d.fileIds : activeIdsBefore).filter(id => fileRecordsRef.current.has(id));
+          stampUserFiles(targetIds);
+          if (targetIds.length) {
+            syncLegacyRefsFromIds(targetIds);
+          }
+          const planResult: IntentResult = { kind: 'plan', plan: d.plan, source: d.source, note: d.note };
+          chat.current = commitTurn(chat.current, said, planResult, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
+          handle(planResult, hydrateFiles(targetIds), targetIds);
+          return;
+        }
+        if (d.rollback && cursorRef.current > 0) {
+          cursorRef.current -= 1;
+          const snap = timelineRef.current[cursorRef.current];
+          const validIds = snap.fileIds.filter(id => fileRecordsRef.current.has(id));
+          stampUserFiles(validIds);
+          syncLegacyRefsFromIds(validIds);
+        }
+        push({ id: uid(), role: 'bot', text: d.note });
+        return;
+      }
+
+      if (d.kind === 'plan') {
+        const targetIds = (d.fileIds?.length ? d.fileIds : activeIdsBefore).filter(id => fileRecordsRef.current.has(id));
+        const targetFiles = hydrateFiles(targetIds);
+        stampUserFiles(targetIds);
+        const switchedFiles = targetIds.join(',') !== activeIdsBefore.join(',');
+        if (switchedFiles && targetIds.length) {
+          syncLegacyRefsFromIds(targetIds);
+          pushTimelineEntry({ fileIds: targetIds, label: `Selected ${formatNames(targetIds)}`, kind: 'switch' });
+        }
+        const isChainedOutput = !draftSnapshot.length && !switchedFiles && targetIds.length > 0 && targetIds.every(id => fileRecordsRef.current.get(id)?.origin === 'output');
+        let note = d.note;
+        if (!note && isChainedOutput && targetFiles.length) {
+          const n = targetFiles.length;
+          const what = isPdfFile(targetFiles[0].file) ? (n > 1 ? `the ${n} PDFs` : 'the PDF') : n > 1 ? `the ${n} images` : 'the image';
+          note = `Using ${what} you just made.`;
+        }
+        const planResult: IntentResult = { kind: 'plan', plan: d.plan, source: d.source, note };
+        chat.current = commitTurn(chat.current, said, planResult, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
+        handle(planResult, targetFiles, targetIds);
+        return;
+      }
+
+      // Reply
+      const guarded = guardNoFalseReupload(d.message, toCatalogEntries(), chat.current.plan?.tool);
+      const replyResult: IntentResult = { kind: 'reply', message: guarded || d.message, source: d.source, offerButtons: d.offerButtons };
+      chat.current = commitTurn(chat.current, said, replyResult, u.status === 'GEMINI' ? 'UNRESOLVED' : u.status, u.handledBy === 'GEMINI' ? 'gemini' : 'local');
+      handle(replyResult);
     } finally {
       sending.current = false;
       setThinking(false);
@@ -539,20 +886,22 @@ export function ToolsAiChat() {
   const pickTool = (tool: ToolPlan['tool']) => {
     const def = getTool(tool);
     if (!def) return;
+    let targetIds: string[];
     let targetFiles: Attached[];
     if (draftFiles.length) {
       targetFiles = draftFiles;
-      lastUploaded.current = draftFiles;
-      preferSource.current = 'upload';
+      targetIds = registerUploadBatch(draftFiles);
       setDraftFiles([]);
     } else {
-      targetFiles = effectiveSessionFiles();
+      targetIds = currentActiveIds();
+      targetFiles = hydrateFiles(targetIds);
+      if (!targetFiles.length) targetFiles = effectiveSessionFiles();
     }
     const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
     const plan: ToolPlan = prev ?? ({ tool, args: defaultArgs(def) } as unknown as ToolPlan);
     const r = checkPlan(plan, infos(targetFiles));
     if (r.kind === 'plan') chat.current = setPlan(chat.current, r.plan);
-    handle(r, targetFiles);
+    handle(r, targetFiles, targetIds);
   };
 
   const runAbortRef = useRef<AbortController | null>(null);
@@ -560,11 +909,17 @@ export function ToolsAiChat() {
     runAbortRef.current?.abort();
   };
 
-  const run = async (msgId: string, plan: ToolPlan, cardFilesArg?: Attached[]) => {
+  const run = async (msgId: string, plan: ToolPlan, cardFilesArg?: Attached[], cardFileIdsArg?: string[]) => {
     const cardMsg = msgs.find(m => m.id === msgId) as Extract<Msg, { role: 'plan' }> | undefined;
-    const activeFiles = cardFilesArg ?? cardMsg?.files ?? effectiveSessionFiles();
+    const boundIds = (cardFileIdsArg?.length ? cardFileIdsArg : cardMsg?.fileIds || []).filter(id => fileRecordsRef.current.has(id));
+    const activeFiles = boundIds.length ? hydrateFiles(boundIds) : (cardFilesArg ?? cardMsg?.files ?? effectiveSessionFiles());
+    const parentIds = boundIds.length ? boundIds : activeFiles.map(f => f.id);
     const checked = checkPlan(plan, infos(activeFiles));
-    if (checked.kind === 'reply') { push({ id: uid(), role: 'bot', text: checked.message }); return; }
+    if (checked.kind === 'reply') {
+      const guarded = guardNoFalseReupload(checked.message, toCatalogEntries(), plan.tool);
+      push({ id: uid(), role: 'bot', text: guarded || checked.message });
+      return;
+    }
     plan = checked.plan;
     chat.current = setPlan(chat.current, plan);
     if (plan.tool === 'edit_pdf' && plan.args.action === 'editor') {
@@ -584,8 +939,6 @@ export function ToolsAiChat() {
       const list: ToolPlan[] = stepsOf && stepsOf.length > 1 ? [plan, ...stepsOf.slice(1)] : [plan];
       for (const st of list) if (!getToolHandler(st.tool)) throw new Error('This tool is coming soon.');
       let shown = false;
-      // password-protected PDFs: ask the password on device and work on an unlocked copy
-      // (Protect / Unlock PDF keep their own password box)
       let runFiles = activeFiles.map(f => f.file);
       if (plan.tool !== 'protect_pdf' && plan.tool !== 'unlock_pdf' && activeFiles.some(f => locked[f.id])) {
         const pw = passwords[msgId] || '';
@@ -617,34 +970,36 @@ export function ToolsAiChat() {
         setPasswords(prev => { const next = { ...prev }; delete next[msgId]; return next; });
       }
       setMsgs(prev => prev.filter(m => m.id !== progId));
+      const opLabel = list.map(st => describePlan(st).join(' · ')).join(' → ');
+      const outMsgId = uid();
       if (out.kind === 'file') {
         lastOut.current = [];
         preferSource.current = 'upload';
-        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: `${out.pages} page${out.pages > 1 ? 's' : ''} · ${fmtSize(out.blob.size)}` });
+        push({ id: outMsgId, role: 'file', blob: out.blob, name: out.name, meta: `${out.pages} page${out.pages > 1 ? 's' : ''} · ${fmtSize(out.blob.size)}` });
       } else if (out.kind === 'pdfs') {
-        lastOut.current = out.parts.map(p => ({ id: uid(), file: new File([p.blob], p.name, { type: 'application/pdf' }), pages: p.pages }));
-        preferSource.current = 'out';
+        const produced = out.parts.map(p => ({ id: uid(), file: new File([p.blob], p.name, { type: 'application/pdf' }), pages: p.pages }));
+        registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
         out.parts.forEach(p => push({ id: uid(), role: 'pdf', blob: p.blob, name: p.name, pages: p.pages }));
       } else if (out.kind === 'images') {
         const mime = out.ext === 'png' ? 'image/png' : 'image/jpeg';
-        lastOut.current = out.pages.map(p => ({ id: uid(), file: new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }) }));
-        preferSource.current = 'out';
+        const produced = out.pages.map(p => ({ id: uid(), file: new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }) }));
+        registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
         out.pages.forEach(p => urls.current.push(p.url));
-        push({ id: uid(), role: 'images', pages: out.pages, ext: out.ext, base: out.base });
+        push({ id: outMsgId, role: 'images', pages: out.pages, ext: out.ext, base: out.base });
       } else if (out.kind === 'pdf') {
-        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
-        preferSource.current = 'out';
-        push({ id: uid(), role: 'pdf', blob: out.blob, name: out.name, pages: out.pages, sizeBefore: out.sizeBefore, sizeAfter: out.sizeAfter });
+        const produced = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
+        registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
+        push({ id: outMsgId, role: 'pdf', blob: out.blob, name: out.name, pages: out.pages, sizeBefore: out.sizeBefore, sizeAfter: out.sizeAfter });
       } else if (out.kind === 'zip') {
-        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: `${out.count} files · ${fmtSize(out.blob.size)}` });
+        push({ id: outMsgId, role: 'file', blob: out.blob, name: out.name, meta: `${out.count} files · ${fmtSize(out.blob.size)}` });
       } else if (out.kind === 'text') {
         const blob = new Blob([out.text], { type: 'text/plain;charset=utf-8' });
-        push({ id: uid(), role: 'file', blob, name: out.name, meta: fmtSize(blob.size) });
+        push({ id: outMsgId, role: 'file', blob, name: out.name, meta: fmtSize(blob.size) });
       } else if (out.kind === 'image') {
         urls.current.push(out.url);
-        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: out.blob.type || 'image/png' }) }];
-        preferSource.current = 'out';
-        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: fmtSize(out.blob.size), url: out.url });
+        const produced = [{ id: uid(), file: new File([out.blob], out.name, { type: out.blob.type || 'image/png' }) }];
+        registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
+        push({ id: outMsgId, role: 'file', blob: out.blob, name: out.name, meta: fmtSize(out.blob.size), url: out.url });
       } else {
         push({ id: uid(), role: 'bot', text: 'Could not display the result.' });
         patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'ready' } : m));
@@ -740,7 +1095,7 @@ export function ToolsAiChat() {
                     <span key={`${si}-${i}`} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{all.length > 1 && i === 0 ? `${si + 1}. ${p}` : p}</span>
                   )))}
                 </div>
-                {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan, m.files).length > 0) && (
+                {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan, m.files, m.fileIds).length > 0) && (
                   <div className="pt-2.5">
                     <div className="relative">
                       <input
@@ -765,11 +1120,11 @@ export function ToolsAiChat() {
                   </div>
                 )}
                 {m.state === 'ready' && editing === m.id && m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
-                  <PlanEditor plan={m.plan} names={(m.files ?? effectiveSessionFiles()).filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
+                  <PlanEditor plan={m.plan} names={((m.fileIds?.length ? hydrateFiles(m.fileIds) : m.files) ?? effectiveSessionFiles()).filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
-                    <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan, m.files).length > 0) && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan, m.files)}>
+                    <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan, m.files, m.fileIds).length > 0) && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan, m.files, m.fileIds)}>
                       <IconRenderer name={m.plan.tool === 'protect_pdf' ? 'lock' : m.plan.tool === 'unlock_pdf' ? 'unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'file-pen' : 'bolt'} className="w-4 h-4" /> {m.plan.tool === 'protect_pdf' ? 'Protect' : m.plan.tool === 'unlock_pdf' ? 'Unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'Open editor' : 'Start'}
                     </button>
                     {m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (

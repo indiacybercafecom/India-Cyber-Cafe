@@ -12,7 +12,10 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createChatState, geminiToolDeclarations, listTools, resolveLocal, sanitizePlan, validateAiAction, type FileInfo, type IntentResult, type ToolId, type ToolPlan } from './toolsPlanCore.js';
+import {
+  createChatState, geminiToolDeclarations, getTool, guardNoFalseReupload, listTools, plainEnglish, resolveAgentLocal, resolveLocal, sanitizePlan, validateAiAction,
+  type AgentDecision, type AgentIntentContext, type FileCatalogEntry, type FileInfo, type IntentResult, type TimelineSnapshotMeta, type ToolId, type ToolPlan,
+} from './toolsPlanCore.js';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
@@ -21,7 +24,7 @@ const LOCAL_RATE_LIMIT = 240; // local-engine requests per IP per minute (cheap,
 const WINDOW_MS = 60_000;
 const TIMEOUT_MS = 20_000;
 
-export type ToolName = ToolId | 'reply';
+export type ToolName = ToolId | 'reply' | 'select_file' | 'undo' | 'redo' | 'reject';
 
 export type { FileInfo } from './toolsPlanCore.js';
 
@@ -32,7 +35,7 @@ export interface IntentAction {
 
 const COMING_SOON_WORDS = ['Word', 'Excel', 'ZIP', 'video', 'compress', 'merge', 'edit', 'OCR'];
 
-export function buildSystemInstruction(): string {
+export function buildSystemInstruction(hasAgentContext = false): string {
   const live = listTools().filter(t => t.status !== 'coming_soon');
   const toolLines = live.map(t => `- ${t.id}: ${t.description} Needs ${t.inputLabel}.`).join('\n');
   const soon = COMING_SOON_WORDS.filter(w => {
@@ -43,6 +46,17 @@ export function buildSystemInstruction(): string {
       t.aliases.some(a => a.toLowerCase().includes(wl))
     );
   });
+  const agentRules = hasAgentContext
+    ? `
+- You also receive FILE CATALOG (all files saved in this chat), ORIGINAL UPLOAD IDs, ACTIVE FILE IDs, TIMELINE, CURSOR, and PENDING CARD.
+- Every file in FILE CATALOG is already saved on the user's device. NEVER ask the user to upload or re-upload a file if a compatible file exists in FILE CATALOG.
+- Use ONLY exact id values from FILE CATALOG when supplying fileIds. Never invent IDs.
+- If the user refers to their original upload ("use my original upload", "jo maine upload kiya tha", "maine jo file pahle di thi"), previous output, or a saved filename: pick those exact fileIds. If they only want to switch files (or re-bind the pending card), call select_file with rebindPending=true when PENDING CARD exists.
+- If the user wants to undo/go back to an earlier step, call undo. If they want to redo/go forward, call redo.
+- If the user rejects the current waiting card or last operation ("ye nahi karna tha", "don't do that", "I didn't ask for this"), call reject (or directly call the replacement tool with the right fileIds if clearly stated).
+- When the user asks for a tool on a specific saved file (e.g. original PDF instead of latest output), call that tool with fileIds set to the chosen file(s).
+- If it is genuinely ambiguous which file or tool the user wants, call reply in short simple English naming the saved options.`
+    : '';
   return `You are the helper inside India Cyber Cafe's free online Tools page.
 You never touch files. You only choose ONE function to call.
 Available tools:
@@ -60,8 +74,224 @@ Rules:
 - Keep the same tool as the current settings unless the user clearly asks for another one.
 - images_to_pdf settings: pageSize ("same as image", "image jitna", "no margin" -> fit; "A4" -> a4), orientation, order, sequence.
 - sequence = custom photo order as uploaded photo numbers, e.g. "photo 3 ko pehle" with 4 photos -> "3,1,2,4"; "2 aur 3 swap" -> "1,3,2,4". Only when the message changes the order.
-- Words like "page size", "page order" with photos attached are images_to_pdf settings, NOT PDF pages.
+- Words like "page size", "page order" with photos attached are images_to_pdf settings, NOT PDF pages.${agentRules}
 - Reply text: ALWAYS simple, short English (max 2 short sentences, easy words, no Hindi, no Hinglish, no Devanagari), even when the user writes in Hindi or Hinglish. You understand the user; the user reads simple English.`;
+}
+
+function buildToolDeclarations(hasAgentContext = false): any[] {
+  const base = geminiToolDeclarations();
+  if (!hasAgentContext) return base;
+  const extended = base.map(t => {
+    if (t.name === 'reply') return t;
+    return {
+      ...t,
+      parameters: {
+        ...t.parameters,
+        properties: {
+          ...t.parameters.properties,
+          fileIds: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Exact file IDs from FILE CATALOG to run this tool on. Omit to keep ACTIVE FILE IDs.',
+          },
+        },
+      },
+    };
+  });
+  extended.push(
+    {
+      type: 'function',
+      name: 'select_file',
+      description: 'Switch the active file(s) to existing saved file(s) in FILE CATALOG without deleting anything. Set rebindPending=true to re-bind the waiting PENDING CARD to these files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          fileIds: { type: 'array', items: { type: 'string' }, description: 'Exact IDs from FILE CATALOG.' },
+          rebindPending: { type: 'boolean', description: 'True if PENDING CARD should be updated to use these fileIds.' },
+          note: { type: 'string', description: 'Short plain English confirmation (1 sentence).' },
+        },
+        required: ['fileIds'],
+      },
+    },
+    {
+      type: 'function',
+      name: 'undo',
+      description: 'Step backward on the TIMELINE to restore the previous file state without deleting any files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          steps: { type: 'integer', description: 'How many steps back (default 1).' },
+          note: { type: 'string', description: 'Short plain English confirmation.' },
+        },
+        required: [],
+      },
+    },
+    {
+      type: 'function',
+      name: 'redo',
+      description: 'Step forward on the TIMELINE to restore the next file state.',
+      parameters: {
+        type: 'object',
+        properties: {
+          steps: { type: 'integer', description: 'How many steps forward (default 1).' },
+          note: { type: 'string', description: 'Short plain English confirmation.' },
+        },
+        required: [],
+      },
+    },
+    {
+      type: 'function',
+      name: 'reject',
+      description: 'Reject/cancel the waiting PENDING CARD or roll back the last unwanted operation when the user says they did not want it.',
+      parameters: {
+        type: 'object',
+        properties: {
+          cancelPending: { type: 'boolean', description: 'True to cancel the waiting PENDING CARD.' },
+          rollback: { type: 'boolean', description: 'True to revert to the previous timeline state.' },
+          note: { type: 'string', description: 'Short plain English confirmation.' },
+        },
+        required: [],
+      },
+    },
+  );
+  return extended;
+}
+
+const cleanName = (v: unknown) =>
+  String(v || 'file').replace(/\.\.[/\\]|[/\\]/g, '').replace(/[<>]/g, '').trim().slice(0, 200) || 'file';
+
+export function sanitizeAgentContext(raw: any): AgentIntentContext | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.catalog)) return null;
+  const catalog: FileCatalogEntry[] = raw.catalog.slice(0, 50)
+    .map((c: any): FileCatalogEntry | null => {
+      const id = String(c?.id || '').trim().slice(0, 100);
+      if (!id) return null;
+      const pagesNum = Number(c?.pages);
+      return {
+        id,
+        name: cleanName(c?.name),
+        type: String(c?.type || '').slice(0, 100),
+        size: Math.max(0, Number(c?.size) || 0),
+        pages: Number.isFinite(pagesNum) && pagesNum > 0 ? pagesNum : undefined,
+        origin: c?.origin === 'output' ? 'output' : 'upload',
+        parentIds: Array.isArray(c?.parentIds) ? c.parentIds.slice(0, 20).map((p: unknown) => String(p || '').trim().slice(0, 100)).filter(Boolean) : [],
+        operation: c?.operation ? String(c.operation).replace(/\s+/g, ' ').trim().slice(0, 120) : undefined,
+        createdAt: Number.isFinite(Number(c?.createdAt)) ? Number(c.createdAt) : 0,
+        batchId: c?.batchId ? String(c.batchId).trim().slice(0, 100) : undefined,
+      };
+    })
+    .filter((x: FileCatalogEntry | null): x is FileCatalogEntry => Boolean(x));
+
+  const validIds = new Set(catalog.map(c => c.id));
+  const filterIds = (arr: unknown, max = 50): string[] =>
+    Array.isArray(arr) ? [...new Set(arr.slice(0, max).map(x => String(x || '').trim()).filter(id => validIds.has(id)))] : [];
+
+  const timeline: TimelineSnapshotMeta[] = Array.isArray(raw.timeline)
+    ? raw.timeline.slice(-30).map((t: any): TimelineSnapshotMeta | null => {
+        const id = String(t?.id || '').trim().slice(0, 100);
+        if (!id) return null;
+        const kind = t?.kind === 'operation' || t?.kind === 'switch' ? t.kind : 'upload';
+        const toolDef = t?.tool ? getTool(t.tool) : undefined;
+        return {
+          id,
+          fileIds: filterIds(t?.fileIds, 50),
+          label: String(t?.label || kind).replace(/\s+/g, ' ').trim().slice(0, 120),
+          kind,
+          tool: toolDef?.id,
+          createdAt: Number.isFinite(Number(t?.createdAt)) ? Number(t.createdAt) : 0,
+        };
+      }).filter((x: TimelineSnapshotMeta | null): x is TimelineSnapshotMeta => Boolean(x))
+    : [];
+
+  const rawCursor = Number(raw.cursor);
+  const cursor = Number.isInteger(rawCursor) ? Math.max(-1, Math.min(rawCursor, timeline.length - 1)) : (timeline.length ? timeline.length - 1 : -1);
+  const activeFileIds = filterIds(raw.activeFileIds, 50);
+  const originalFileIds = filterIds(raw.originalFileIds, 50);
+  const pendingFileIds = filterIds(raw.pendingFileIds, 50);
+  const pendingInfos: FileInfo[] = (pendingFileIds.length ? pendingFileIds : activeFileIds)
+    .map(id => catalog.find(c => c.id === id))
+    .filter((c): c is FileCatalogEntry => Boolean(c))
+    .map(c => ({ id: c.id, name: c.name, type: c.type, size: c.size, pages: c.pages }));
+  const pendingPlan = raw.pendingPlan ? sanitizePlan(raw.pendingPlan, pendingInfos) : null;
+
+  return { catalog, activeFileIds, originalFileIds, timeline, cursor, pendingPlan, pendingFileIds };
+}
+
+export function validateAiAgentDecision(
+  action: IntentAction,
+  message: string,
+  agentCtx: AgentIntentContext,
+  fallbackFiles: FileInfo[],
+  previous: ToolPlan | null,
+): AgentDecision {
+  const byId = new Map(agentCtx.catalog.map(c => [c.id, c]));
+  const pickValidIds = (raw: unknown): string[] =>
+    Array.isArray(raw) ? [...new Set(raw.map(x => String(x || '').trim()).filter(id => byId.has(id)))] : [];
+  const toInfos = (ids: string[]): FileInfo[] =>
+    ids.map(id => byId.get(id)!).map(c => ({ id: c.id, name: c.name, type: c.type, size: c.size, pages: c.pages }));
+
+  const args = action?.args && typeof action.args === 'object' ? (action.args as Record<string, unknown>) : {};
+
+  if (action.tool === 'select_file') {
+    const ids = pickValidIds(args.fileIds);
+    if (!ids.length) {
+      return {
+        kind: 'reply',
+        source: 'ai',
+        message: guardNoFalseReupload('Please upload your file again.', agentCtx.catalog) || 'Which saved file should I use?',
+      };
+    }
+    const rebindPending = Boolean(args.rebindPending && agentCtx.pendingPlan);
+    const names = ids.map(id => `"${byId.get(id)!.name}"`).join(', ');
+    const note = plainEnglish(String(args.note || '')) || (rebindPending ? `Switched to ${names} and updated the waiting step.` : `Switched to ${names}. What would you like to do with it?`);
+    return { kind: 'select_files', fileIds: ids, source: 'ai', note, rebindPending };
+  }
+  if (action.tool === 'undo') {
+    const steps = Math.max(1, Math.min(10, Number.isInteger(args.steps) ? Number(args.steps) : 1));
+    if (agentCtx.cursor <= 0) {
+      return { kind: 'reply', source: 'ai', message: 'You are already at the first step. Nothing earlier to undo.' };
+    }
+    const note = plainEnglish(String(args.note || '')) || 'Went back to the previous file.';
+    return { kind: 'undo', steps, source: 'ai', note };
+  }
+  if (action.tool === 'redo') {
+    const steps = Math.max(1, Math.min(10, Number.isInteger(args.steps) ? Number(args.steps) : 1));
+    if (agentCtx.cursor < 0 || agentCtx.cursor >= agentCtx.timeline.length - 1) {
+      return { kind: 'reply', source: 'ai', message: 'Nothing to redo. You are on the latest step.' };
+    }
+    const note = plainEnglish(String(args.note || '')) || 'Moved forward to the next file.';
+    return { kind: 'redo', steps, source: 'ai', note };
+  }
+  if (action.tool === 'reject') {
+    const cancelPending = args.cancelPending !== undefined ? Boolean(args.cancelPending) : Boolean(agentCtx.pendingPlan);
+    const rollback = args.rollback !== undefined ? Boolean(args.rollback) : (!cancelPending && agentCtx.cursor > 0);
+    const note = plainEnglish(String(args.note || '')) || (cancelPending ? 'Okay, cancelled that waiting step.' : 'Okay, went back to the previous file.');
+    return { kind: 'reject', cancelPending, rollback, source: 'ai', note };
+  }
+
+  const def = getTool(action.tool);
+  if (def) {
+    const explicitIds = pickValidIds(args.fileIds);
+    const activeIds = agentCtx.activeFileIds.filter(id => byId.has(id));
+    const chosenIds = explicitIds.length ? explicitIds : activeIds;
+    const chosenFiles = chosenIds.length ? toInfos(chosenIds) : fallbackFiles;
+    const prevCompat = previous && chosenFiles.some(getTool(previous.tool)?.accepts || (() => false)) ? previous : null;
+    const cleanArgs = { ...args };
+    delete cleanArgs.fileIds;
+    const r = validateAiAction({ tool: action.tool, args: cleanArgs }, message, chosenFiles, prevCompat);
+    if (r.kind === 'plan') {
+      return { kind: 'plan', plan: r.plan, fileIds: chosenIds, source: 'ai', note: r.note, rebind: explicitIds.length > 0 && Boolean(agentCtx.pendingPlan) };
+    }
+    const guarded = guardNoFalseReupload(r.message, agentCtx.catalog, def.id);
+    return { kind: 'reply', source: 'ai', message: guarded || r.message };
+  }
+
+  const r = validateAiAction(action, message, fallbackFiles, previous);
+  if (r.kind === 'plan') {
+    return { kind: 'plan', plan: r.plan, fileIds: agentCtx.activeFileIds.filter(id => byId.has(id)), source: 'ai', note: r.note };
+  }
+  const guarded = guardNoFalseReupload(r.message, agentCtx.catalog, previous?.tool);
+  return { kind: 'reply', source: 'ai', message: guarded || r.message, ...(r.offerButtons ? { offerButtons: r.offerButtons } : {}) };
 }
 
 /* ---------------- validation (code double-checks the AI) ---------------- */
@@ -73,6 +303,17 @@ export function validateAction(action: IntentAction, files: FileInfo[], message 
 function toAction(r: IntentResult): IntentAction & { note?: string } {
   if (r.kind === 'reply') return { tool: 'reply', args: { message: r.message } };
   return { tool: r.plan.tool, args: { ...r.plan.args }, ...(r.note ? { note: r.note } : {}) };
+}
+
+function decisionToAction(d: AgentDecision): IntentAction & { note?: string } {
+  switch (d.kind) {
+    case 'plan': return { tool: d.plan.tool, args: { ...d.plan.args, fileIds: d.fileIds }, ...(d.note ? { note: d.note } : {}) };
+    case 'select_files': return { tool: 'select_file', args: { fileIds: d.fileIds, rebindPending: Boolean(d.rebindPending), note: d.note }, note: d.note };
+    case 'undo': return { tool: 'undo', args: { steps: d.steps ?? 1, note: d.note }, note: d.note };
+    case 'redo': return { tool: 'redo', args: { steps: d.steps ?? 1, note: d.note }, note: d.note };
+    case 'reject': return { tool: 'reject', args: { cancelPending: Boolean(d.cancelPending), rollback: Boolean(d.rollback), note: d.note }, note: d.note };
+    case 'reply': return { tool: 'reply', args: { message: d.message } };
+  }
 }
 
 function describeContext(prev: ToolPlan | null): string {
@@ -95,8 +336,17 @@ export function statsSnapshot() {
 const CACHE_MS = 24 * 60 * 60_000;
 const CACHE_MAX = 500;
 const aiCache = new Map<string, { at: number; body: any }>();
-function cacheKey(message: string, files: FileInfo[], context: ToolPlan | null) {
-  return JSON.stringify([message.toLowerCase().replace(/\s+/g, ' ').trim(), files.map(f => [f.type, f.pages]), context]);
+function cacheKey(message: string, files: FileInfo[], context: ToolPlan | null, agentCtx?: AgentIntentContext | null) {
+  const ctxKey = agentCtx
+    ? [
+        agentCtx.activeFileIds,
+        agentCtx.originalFileIds,
+        agentCtx.cursor,
+        agentCtx.pendingPlan || null,
+        agentCtx.catalog.map(c => [c.id, c.name, c.origin, c.parentIds]),
+      ]
+    : null;
+  return JSON.stringify([message.toLowerCase().replace(/\s+/g, ' ').trim(), files.map(f => [f.type, f.pages]), context, ctxKey]);
 }
 function cacheGet(k: string) {
   const v = aiCache.get(k);
@@ -157,17 +407,21 @@ function allow(ip: string, limit = RATE_LIMIT, bucket = 'ai'): boolean {
 }
 
 /* ---------------- Gemini call ---------------- */
-async function askGemini(message: string, files: FileInfo[], context: ToolPlan | null, history: string[] = []): Promise<IntentAction> {
+async function askGemini(message: string, files: FileInfo[], context: ToolPlan | null, history: string[] = [], agentCtx?: AgentIntentContext | null): Promise<IntentAction> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw Object.assign(new Error('AI not configured'), { code: 'NO_KEY' });
   const fileText = files.length
     ? files.map((f, i) => `${i}. ${f.name} | ${f.type || 'unknown'} | ${f.size} bytes${f.pages ? ` | ${f.pages} pages` : ''}`).join('\n')
     : '(no files attached)';
   const past = history.length ? history.map(h => `- ${h}`).join('\n') : '(none)';
-  const input = `Attached files:\n${fileText}\n\nCURRENT SETTINGS: ${describeContext(context)}\n\nEarlier user messages (oldest first):\n${past}\n\nUser (this message): ${message}`;
+  const hasAgent = Boolean(agentCtx && agentCtx.catalog.length);
+  const agentBlock = hasAgent && agentCtx
+    ? `\n\nFILE CATALOG (all files saved on device):\n${agentCtx.catalog.map(c => `- id=${c.id} | origin=${c.origin} | name=${c.name} | type=${c.type || 'unknown'}${c.pages ? ` | ${c.pages}p` : ''}${c.parentIds.length ? ` | parent=${c.parentIds.join(',')}` : ''}${c.operation ? ` | op=${c.operation}` : ''}`).join('\n')}\nORIGINAL UPLOAD IDs: ${agentCtx.originalFileIds.join(', ') || '(none)'}\nACTIVE FILE IDs: ${agentCtx.activeFileIds.join(', ') || '(none)'}\nPENDING CARD: ${agentCtx.pendingPlan ? JSON.stringify({ plan: agentCtx.pendingPlan, fileIds: agentCtx.pendingFileIds }) : 'none'}\nTIMELINE (cursor=${agentCtx.cursor}):\n${agentCtx.timeline.map((t, i) => `${i === agentCtx.cursor ? '-> ' : '   '}[${i}] ${t.kind}: ${t.label} (files=${t.fileIds.join(',')})`).join('\n') || '(empty)'}`
+    : '';
+  const input = `Attached files:\n${fileText}${agentBlock}\n\nCURRENT SETTINGS: ${describeContext(context)}\n\nEarlier user messages (oldest first):\n${past}\n\nUser (this message): ${message}`;
 
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
-  const base = { model, system_instruction: buildSystemInstruction(), input, tools: geminiToolDeclarations(), store: false };
+  const base = { model, system_instruction: buildSystemInstruction(hasAgent), input, tools: buildToolDeclarations(hasAgent), store: false };
   // Try the richest request first; if the API rejects a field (400), retry with a simpler body.
   const bodies = [
     { ...base, generation_config: { tool_choice: 'any', thinking_level: 'low' } },
@@ -284,40 +538,69 @@ export function createToolsIntentRouter() {
 
     // Never trust the client's context blindly: rebuild it as a clean plan.
     const context = sanitizePlan(req.body?.context, files);
+    const agentContext = sanitizeAgentContext(req.body?.agentContext);
     const previousPlans = (Array.isArray(req.body?.previousPlans) ? req.body.previousPlans.slice(-10) : [])
       .map((p: unknown) => sanitizePlan(p, files)).filter(Boolean) as ToolPlan[];
     const history: string[] = Array.isArray(req.body?.history)
       ? req.body.history.slice(-6).map((h: unknown) => String(h ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)).filter(Boolean)
       : [];
     const text = message || 'Convert this';
+    const chatState = { ...createChatState(), plan: context, previousPlans, instructions: history };
     toolsStats.totalMessages++;
 
     // 1) LOCAL ENGINE FIRST. Safeguard: anything it understands never reaches Gemini.
-    const local = resolveLocal(text, files, { ...createChatState(), plan: context, previousPlans, instructions: history });
-    if (local.status !== 'UNRESOLVED') {
-      if (req.body?.unresolved) toolsStats.blockedResolved++;
-      if (local.status === 'RESOLVED') toolsStats.local++; else toolsStats.clarification++;
-      countTool(local.result);
-      return res.json({ success: true, source: 'local', status: local.status, action: toAction(local.result) });
+    if (agentContext && agentContext.catalog.length) {
+      const localAgent = resolveAgentLocal(text, agentContext, chatState);
+      if (localAgent.status !== 'UNRESOLVED') {
+        if (req.body?.unresolved) toolsStats.blockedResolved++;
+        if (localAgent.status === 'RESOLVED') toolsStats.local++; else toolsStats.clarification++;
+        if (localAgent.decision.kind === 'plan') toolsStats.toolUsage[localAgent.decision.plan.tool] = (toolsStats.toolUsage[localAgent.decision.plan.tool] || 0) + 1;
+        return res.json({ success: true, source: 'local', status: localAgent.status, action: decisionToAction(localAgent.decision), agentDecision: localAgent.decision });
+      }
+    } else {
+      const local = resolveLocal(text, files, chatState);
+      if (local.status !== 'UNRESOLVED') {
+        if (req.body?.unresolved) toolsStats.blockedResolved++;
+        if (local.status === 'RESOLVED') toolsStats.local++; else toolsStats.clarification++;
+        countTool(local.result);
+        return res.json({ success: true, source: 'local', status: local.status, action: toAction(local.result) });
+      }
     }
 
-    // 2) UNRESOLVED -> Gemini fallback (once per identical message).
-    const key = cacheKey(text, files, context);
+    const fallbackLocal = () => {
+      if (agentContext && agentContext.catalog.length) {
+        const la = resolveAgentLocal(text, agentContext, chatState);
+        return { action: decisionToAction(la.decision), agentDecision: la.decision };
+      }
+      const lr = resolveLocal(text, files, chatState);
+      return { action: toAction(lr.result), agentDecision: undefined };
+    };
+
+    // 2) UNRESOLVED -> Gemini fallback (once per identical message + context).
+    const key = cacheKey(text, files, context, agentContext);
     const cached = cacheGet(key);
     if (cached) { toolsStats.geminiCacheHits++; return res.json(cached); }
     if (!allow(ip)) {
       toolsStats.clarification++;
       logUnresolved(text, files.map(f => f.type), 'rate_limit');
-      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', code: 'RATE_LIMIT', action: toAction(local.result) });
+      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', code: 'RATE_LIMIT', ...fallbackLocal() });
     }
     if (!process.env.GEMINI_API_KEY) {
       toolsStats.clarification++;
       logUnresolved(text, files.map(f => f.type), 'no_key');
-      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', action: toAction(local.result) });
+      return res.json({ success: true, source: 'local', status: 'UNRESOLVED', ...fallbackLocal() });
     }
     try {
       toolsStats.geminiCalls++;
-      const raw = await askGemini(text, files, context, history);
+      const raw = await askGemini(text, files, context, history, agentContext);
+      if (agentContext && agentContext.catalog.length) {
+        const decision = validateAiAgentDecision(raw, text, agentContext, files, context);
+        if (decision.kind === 'plan') toolsStats.toolUsage[decision.plan.tool] = (toolsStats.toolUsage[decision.plan.tool] || 0) + 1;
+        logUnresolved(text, files.map(f => f.type), decision.kind === 'plan' ? `ai:${decision.plan.tool}` : `ai:${decision.kind}`);
+        const body = { success: true, source: 'ai', status: 'GEMINI', action: decisionToAction(decision), agentDecision: decision };
+        cacheSet(key, body);
+        return res.json(body);
+      }
       const result = validateAiAction(raw, text, files, context);
       countTool(result);
       logUnresolved(text, files.map(f => f.type), result.kind === 'plan' ? `ai:${result.plan.tool}` : 'ai:reply');

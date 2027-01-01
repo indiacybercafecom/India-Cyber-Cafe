@@ -1,20 +1,40 @@
 /**
- * On-device save of the /tools AI chat (messages, result files, attached files,
- * chat state) in IndexedDB, so a reload does not wipe the chat. Same idea as the
- * Apply form drafts. Nothing is sent to the server. Expires after 24 hours.
+ * On-device save of the /tools AI chat (messages, immutable file vault,
+ * operation timeline, undo/redo cursor, composer drafts, and chat state)
+ * in IndexedDB. Nothing is sent to the server. Everything stays until the
+ * user explicitly taps "Clear chat".
  */
 const DB_NAME = 'icc-tools-chat';
 const STORE = 'chat';
 const KEY = 'current';
 export const TOOLS_CHAT_TTL_MS = 24 * 60 * 60 * 1000;
 
+export interface StoredFileRecord {
+  id: string;
+  file: File;
+  name: string;
+  type: string;
+  size: number;
+  pages?: number;
+  origin: 'upload' | 'output';
+  parentIds: string[];
+  operation?: string;
+  msgId?: string;
+  batchId?: string;
+  createdAt: number;
+}
+
 export interface ToolsChatSnapshot {
   msgs: any[];        // Blobs/Files are stored natively by IndexedDB (object URLs are rebuilt on load)
-  files?: any[];      // legacy field (migrated into lastUploaded on load)
+  files?: any[];      // legacy field (migrated into fileRecords + timeline on load)
   draftFiles?: any[];
   lastUploaded?: any[];
   lastOut: any[];
   preferSource?: 'upload' | 'out';
+  fileRecords?: Record<string, StoredFileRecord>;
+  timeline?: any[];
+  cursor?: number;
+  originalBatchIds?: string[];
   chat: any;
   savedAt: number;
 }
@@ -58,7 +78,6 @@ export async function loadToolsChat(): Promise<ToolsChatSnapshot | null> {
   try {
     const snap = (await tx<ToolsChatSnapshot>('readonly', st => st.get(KEY))) || null;
     if (!snap) return null;
-    if (Date.now() - snap.savedAt > TOOLS_CHAT_TTL_MS) { await clearToolsChat(); return null; }
     return snap;
   } catch { return null; }
 }

@@ -3,16 +3,20 @@
  * message in the browser. Only a message it cannot read goes to the AI.
  */
 import {
-  checkPlan, createChatState, resolveLocal, sanitizePlan,
-  type ChatState, type FileInfo, type IntentResult, type LocalStatus, type ToolPlan,
+  checkPlan, createChatState, guardNoFalseReupload, resolveAgentLocal, resolveLocal, sanitizePlan,
+  type AgentDecision, type AgentIntentContext, type ChatState, type FileCatalogEntry, type FileInfo, type IntentResult, type LocalStatus, type TimelineSnapshotMeta, type ToolPlan,
 } from '../server/toolsPlanCore';
 
 export {
   checkPlan, guessIntent, sanitizePlan, isPdfFile, isImageFile, normaliseText, pagesFromText, describePlan,
-  extractPageRequest, applyPages, normalisePages, parsePages, formatPages, resolveLocal, createChatState, commitTurn, setPlan,
+  extractPageRequest, applyPages, normalisePages, parsePages, formatPages, resolveLocal, resolveAgentLocal, guardNoFalseReupload, createChatState, commitTurn, setPlan,
   listTools, getTool, registerTool, readCommand, defaultArgs, groupsToPages,
 } from '../server/toolsPlanCore';
-export type { ChatCommand, ToolId, PdfToImageArgs, ImagesToPdfArgs, CompressPdfArgs, ProtectPdfArgs, UnlockPdfArgs, EditPdfArgs, AnyToolPlan, ToolPlan, IntentResult, FileInfo, ChatState, LocalStatus, ToolDefinition } from '../server/toolsPlanCore';
+export type {
+  ChatCommand, ToolId, PdfToImageArgs, ImagesToPdfArgs, CompressPdfArgs, ProtectPdfArgs, UnlockPdfArgs, EditPdfArgs,
+  AnyToolPlan, ToolPlan, IntentResult, FileInfo, FileOrigin, FileCatalogEntry, TimelineSnapshotMeta, AgentIntentContext, AgentDecision,
+  ChatState, LocalStatus, ToolDefinition,
+} from '../server/toolsPlanCore';
 
 /* ---------------- client-side stats (debug view) ---------------- */
 export const clientStats = { total: 0, local: 0, clarification: 0, gemini: 0, geminiFailures: 0, reused: 0, toolUsage: {} as Record<string, number> };
@@ -79,6 +83,150 @@ async function askServer(text: string, files: FileInfo[], state: ChatState, cont
   } catch {
     clientStats.geminiFailures++;
     return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'network_error' };
+  }
+}
+
+export interface UnderstoodAgent {
+  decision: AgentDecision;
+  status: LocalStatus | 'GEMINI';
+  handledBy: 'LOCAL ENGINE' | 'GEMINI';
+  reason: string;
+}
+
+const askedAgentOnce = new Map<string, UnderstoodAgent>();
+
+/**
+ * Context-aware local-first understanding with file vault, timeline, undo/redo,
+ * rejection/correction, and Gemini fallback when reasoning is needed.
+ */
+export async function understandAgent(text: string, agentCtx: AgentIntentContext, state: ChatState): Promise<UnderstoodAgent> {
+  clientStats.total++;
+  const local = resolveAgentLocal(text, agentCtx, state);
+  const count = (d: AgentDecision) => { if (d.kind === 'plan') clientStats.toolUsage[d.plan.tool] = (clientStats.toolUsage[d.plan.tool] || 0) + 1; };
+  if (local.status !== 'UNRESOLVED') {
+    if (local.status === 'RESOLVED') clientStats.local++; else clientStats.clarification++;
+    count(local.decision);
+    return { decision: local.decision, status: local.status, handledBy: 'LOCAL ENGINE', reason: local.reason };
+  }
+
+  const byId = new Map(agentCtx.catalog.map(c => [c.id, c]));
+  const activeInfos: FileInfo[] = agentCtx.activeFileIds
+    .map(id => byId.get(id))
+    .filter((c): c is FileCatalogEntry => Boolean(c))
+    .map(c => ({ id: c.id, name: c.name, type: c.type, size: c.size, pages: c.pages }));
+  const context = state.plan ? sanitizePlan(state.plan, activeInfos) : null;
+  const cacheK = JSON.stringify([
+    text.toLowerCase().trim(),
+    agentCtx.activeFileIds,
+    agentCtx.originalFileIds,
+    agentCtx.cursor,
+    agentCtx.pendingPlan || null,
+    agentCtx.catalog.map(c => [c.id, c.name, c.origin, c.parentIds]),
+    context,
+  ]);
+  const seen = askedAgentOnce.get(cacheK);
+  if (seen) { clientStats.reused++; return seen; }
+
+  const out = await askAgentServer(text, activeInfos, agentCtx, state, context, local.decision);
+  if (out.handledBy === 'GEMINI') clientStats.gemini++; else clientStats.clarification++;
+  count(out.decision);
+  askedAgentOnce.set(cacheK, out);
+  if (askedAgentOnce.size > 200) askedAgentOnce.delete(askedAgentOnce.keys().next().value as string);
+  return out;
+}
+
+async function askAgentServer(
+  text: string,
+  activeFiles: FileInfo[],
+  agentCtx: AgentIntentContext,
+  state: ChatState,
+  context: ToolPlan | null,
+  fallbackDecision: AgentDecision,
+): Promise<UnderstoodAgent> {
+  const byId = new Map(agentCtx.catalog.map(c => [c.id, c]));
+  const validIds = (ids: unknown): string[] =>
+    Array.isArray(ids) ? [...new Set(ids.map(x => String(x || '')).filter(id => byId.has(id)))] : [];
+  const toInfos = (ids: string[]): FileInfo[] =>
+    ids.map(id => byId.get(id)!).map(c => ({ id: c.id, name: c.name, type: c.type, size: c.size, pages: c.pages }));
+
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 18_000);
+    const res = await fetch('/api/tools/intent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text,
+        files: activeFiles,
+        context: context || undefined,
+        agentContext: agentCtx,
+        unresolved: true,
+        previousPlans: state.previousPlans.slice(-5),
+        history: state.instructions.slice(-6),
+      }),
+      signal: ctrl.signal,
+    }).finally(() => clearTimeout(timer));
+    const data = await res.json().catch(() => null);
+    if (!data?.success || (!data.agentDecision && !data.action)) {
+      clientStats.geminiFailures++;
+      return { decision: fallbackDecision, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_unavailable' };
+    }
+    const handledBy = data.source === 'ai' ? 'GEMINI' : 'LOCAL ENGINE';
+
+    if (data.agentDecision && typeof data.agentDecision === 'object') {
+      const d = data.agentDecision as AgentDecision;
+      if (d.kind === 'reply') {
+        const guarded = guardNoFalseReupload(d.message, agentCtx.catalog, state.plan?.tool);
+        return {
+          decision: { ...d, message: guarded || d.message },
+          status: handledBy === 'GEMINI' ? 'GEMINI' : 'NEEDS_CLARIFICATION',
+          handledBy,
+          reason: guarded ? 'guarded_no_reupload' : 'server_agent_reply',
+        };
+      }
+      if (d.kind === 'select_files') {
+        const ids = validIds(d.fileIds);
+        if (!ids.length) {
+          return {
+            decision: { kind: 'reply', source: handledBy === 'GEMINI' ? 'ai' : 'rules', message: guardNoFalseReupload('Please upload your file again.', agentCtx.catalog) || 'Which saved file should I use?' },
+            status: 'NEEDS_CLARIFICATION',
+            handledBy,
+            reason: 'invalid_file_ids',
+          };
+        }
+        return { decision: { ...d, fileIds: ids }, status: handledBy === 'GEMINI' ? 'GEMINI' : 'RESOLVED', handledBy, reason: 'server_agent_select' };
+      }
+      if (d.kind === 'plan') {
+        const ids = validIds(d.fileIds);
+        const targetIds = ids.length ? ids : agentCtx.activeFileIds.filter(id => byId.has(id));
+        const checked = checkPlan(d.plan, toInfos(targetIds));
+        if (checked.kind === 'plan') {
+          return { decision: { ...d, plan: checked.plan, fileIds: targetIds }, status: handledBy === 'GEMINI' ? 'GEMINI' : 'RESOLVED', handledBy, reason: 'server_agent_plan' };
+        }
+        const guarded = guardNoFalseReupload(checked.message, agentCtx.catalog, d.plan.tool);
+        return { decision: { kind: 'reply', source: d.source, message: guarded || checked.message }, status: 'NEEDS_CLARIFICATION', handledBy, reason: 'server_plan_check_failed' };
+      }
+      return { decision: d, status: handledBy === 'GEMINI' ? 'GEMINI' : 'RESOLVED', handledBy, reason: `server_agent_${d.kind}` };
+    }
+
+    // Legacy action fallback
+    const { tool, args, note } = data.action;
+    if (tool === 'reply') {
+      const msg = String(args?.message || '');
+      const guarded = guardNoFalseReupload(msg, agentCtx.catalog, state.plan?.tool);
+      return { decision: { kind: 'reply', source: handledBy === 'GEMINI' ? 'ai' : 'rules', message: guarded || msg, offerButtons: handledBy !== 'GEMINI' }, status: handledBy === 'GEMINI' ? 'GEMINI' : 'UNRESOLVED', handledBy, reason: 'server_reply' };
+    }
+    const ids = validIds(args?.fileIds);
+    const targetIds = ids.length ? ids : agentCtx.activeFileIds.filter(id => byId.has(id));
+    const checked = checkPlan({ tool, args } as ToolPlan, toInfos(targetIds));
+    if (checked.kind === 'plan') {
+      return { decision: { kind: 'plan', plan: checked.plan, fileIds: targetIds, source: 'ai', note: typeof note === 'string' ? note : undefined }, status: 'GEMINI', handledBy, reason: 'server_plan' };
+    }
+    const guarded = guardNoFalseReupload(checked.message, agentCtx.catalog, tool);
+    return { decision: { kind: 'reply', source: 'ai', message: guarded || checked.message }, status: 'NEEDS_CLARIFICATION', handledBy, reason: 'server_plan_reply' };
+  } catch {
+    clientStats.geminiFailures++;
+    return { decision: fallbackDecision, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'network_error' };
   }
 }
 

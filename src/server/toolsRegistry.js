@@ -319,6 +319,7 @@ export const EDIT_PDF = {
     intentPatterns: [
         /\b(edit|editor|edt)\b/,
         /\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palat do|palto|clockwise|anticlockwise)\b/,
+        /\b(?:90|180|270)\s*(?:deg|degree|degrees|°)\b|\b(?:90|180|270)\s*(?:deg|degree|degrees|°)?\s*(?:left|right|baaye|bayen|baen|daaye|dayen|daen|clockwise|anticlockwise)\b|\b(?:left|right)\s+(?:90|180|270)\b|\bturn\s+(?:left|right|180)\b/,
         /\bpage\s*(numbers?|no\.?|numbering)\b(?![\s.:-]*\d)|\bnumbering\b|\bpagination\b/,
         /\b(delete|del)\b/,
         /\b(watermark|signature|sign|whiteout|highlight)\b/,

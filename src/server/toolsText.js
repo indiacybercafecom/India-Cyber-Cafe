@@ -428,6 +428,8 @@ export function readEditAction(s) {
         return 'numbers';
     if (/\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palat do|palto|clockwise|anticlockwise|anti clockwise|seedha karo|sidha karo)\b/.test(s))
         return 'rotate';
+    if (/\b(?:90|180|270)\s*(?:deg|degree|degrees|°)\b|\b(?:90|180|270)\s*(?:deg|degree|degrees|°)?\s*(?:left|right|baaye|bayen|baen|daaye|dayen|daen|clockwise|anticlockwise)\b|\b(?:left|right)\s+(?:90|180|270)\b|\bturn\s+(?:left|right|180)\b/.test(s))
+        return 'rotate';
     if (/\b(delete|del|hatao|hata do|hatado|remove|nikal do|nikalo)\b/.test(s))
         return 'delete';
     if (/\b(edit|editor|text|likho|likhna|sign|signature|watermark|highlight|whiteout|draw|stamp|open)\b/.test(s))
