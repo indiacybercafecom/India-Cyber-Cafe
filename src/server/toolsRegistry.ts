@@ -8,7 +8,7 @@
  * Dependency-free: used by the browser and the server.
  */
 import {
-  isImageFile, isPdfFile, readFormat, readOrder, readOrientation, readPageSize, readQuality,
+  isImageFile, isPdfFile, readFormat, readOrder, readOrientation, readPageSize, readQuality, readSplitMode,
   type FileInfo, type ToolId,
 } from './toolsText.js';
 
@@ -17,7 +17,7 @@ export type ParamValue = string | number;
 export interface ToolParam {
   name: string;
   /** enum: one of `values`; pages: a page selection merged with replace/add/remove. */
-  kind: 'enum' | 'pages' | 'turns' | 'sequence';
+  kind: 'enum' | 'pages' | 'turns' | 'sequence' | 'groups';
   values?: readonly string[];
   default: string;
   description: string;
@@ -137,6 +137,37 @@ export const MERGE_PDF: ToolDefinition = {
   ui: { button: 'Merge PDF', icon: 'layer-group' },
 };
 
+export const SPLIT_PDF: ToolDefinition = {
+  id: 'split_pdf',
+  name: 'Split PDF',
+  aliases: ['split pdf', 'pdf split', 'pdf alag', 'pdf tod', 'separate pdf', 'extract pages', 'pdf todo'],
+  description: 'Split ONE PDF: every page as its own PDF (each), chosen pages as ONE new PDF (extract), or page groups as separate PDFs (groups).',
+  accepts: isPdfFile,
+  inputLabel: 'a PDF',
+  input: { min: 1, single: true },
+  outputs: ['pdf'],
+  operations: ['split', 'extract', 'select_pages'],
+  params: [
+    { name: 'mode', kind: 'enum', values: ['each', 'extract', 'groups'], default: 'each', description: 'each = every page its own PDF; extract = the chosen pages as one PDF; groups = each page group its own PDF.', read: readSplitMode, label: v => (v === 'extract' ? 'Selected pages' : v === 'groups' ? 'Page groups' : 'Every page separate') },
+    { name: 'pages', kind: 'pages', default: 'all', description: 'Pages for extract mode, e.g. "2-5" or "1,3".', label: v => (v === 'all' ? '' : `Pages ${v}`) },
+    { name: 'groups', kind: 'groups', default: '', description: 'Page groups for groups mode, separated by ";", e.g. "1-3;4-6".', label: v => (v ? `Parts ${v.replace(/;/g, ' | ')}` : '') },
+  ],
+  intentPatterns: [
+    /\b(split|splt|spilt|seperate|separate|divide|tukde|tukdo|baant|baanto|banto)\b/,
+    /\b(alag|alg)\s*(alag|alg)?\s*(pdf|pdfs|file|files|kar|karo|kardo|kar do|karna|se)\b/,
+    /\b(tod|todo|tod do|todna)\b/,
+    /\bpages?\b.*\b(?:ki|ka|ke|as|into|in)\s+(?:alag\s+|ek\s+|one\s+|new\s+|nayi\s+)?(?:pdf|pdfs)\b/,
+    /\b(har page|each page|every page|har \d+ page|every \d+ pages?)\b.*\b(pdf|alag|separate)\b/,
+    /\b(extract|nikalo|nikal do)\b.*\b(pdf|pdfs)\b|\b(pdf|pdfs)\b.*\b(extract|nikalo|nikal do)\b/,
+  ],
+  synonyms: /\b(split|separate|alag|tod|todo|divide|parts?|hisse|tukde)\b/,
+  messages: {
+    needInput: 'Split PDF needs a PDF file. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. Split PDF needs a PDF file.',
+  },
+  ui: { button: 'Split PDF', icon: 'file-text' },
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -149,6 +180,7 @@ export function listTools(): ToolDefinition[] { return [...REGISTRY.values()]; }
 registerTool(PDF_TO_IMAGE);
 registerTool(IMAGES_TO_PDF);
 registerTool(MERGE_PDF);
+registerTool(SPLIT_PDF);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {
@@ -171,6 +203,8 @@ export function geminiToolDeclarations() {
           ? { type: 'string', enum: p.values, description: `${p.description} Only if the user asks for it in THIS message.` }
           : p.kind === 'sequence'
           ? { type: 'string', description: `${p.description} Only if the user asks to change the photo order in THIS message.` }
+          : p.kind === 'groups'
+          ? { type: 'string', description: `${p.description} Only if THIS message names page groups.` }
           : { type: 'string', description: `${p.description} Only the pages mentioned in THIS message. Omit if not mentioned.` }]),
         ...(def.params.some(p => p.kind === 'pages') ? [['pages_mode', { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages; add = keep previous and add; remove = previous minus these.' }]] : []),
         ...(def.input.single ? [['fileIndex', { type: 'integer', description: 'Index (0-based) of the file to use.' }]] : []),

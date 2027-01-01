@@ -5,7 +5,7 @@
  */
 import { imagesToPdf } from './imagesToPdf';
 import { renderPdfToImages, type RenderedPage } from './pdfToImages';
-import { isImageFile, isPdfFile, parsePages, type ToolPlan } from './toolsIntent';
+import { isImageFile, isPdfFile, parsePages, groupsToPages, type ToolPlan } from './toolsIntent';
 
 export type ToolOutput =
   | { kind: 'images'; pages: RenderedPage[]; ext: string; base: string; warning?: string; toast: string }
@@ -78,4 +78,24 @@ registerToolHandler('merge_pdf', async (plan, ctx) => {
   ctx.onProgress('Merging', 0, pdfs.length);
   const out = await mergePdfs(pdfs, (d, t) => ctx.onProgress('Merging', d, t));
   return { kind: 'pdf', blob: out.blob, name: out.name, pages: out.pages, toast: `${pdfs.length} PDFs merged` };
+});
+
+registerToolHandler('split_pdf', async (plan, ctx) => {
+  if (plan.tool !== 'split_pdf') throw new Error('Wrong tool');
+  const src = ctx.files[plan.args.fileIndex];
+  if (!src || !isPdfFile(src)) throw new Error('PDF not found. Attach it again with +.');
+  const { splitPdf, pdfPageTotal } = await import('./pdfMergeSplit');
+  ctx.onProgress('Splitting', 0, 0);
+  const total = await pdfPageTotal(src);
+  let groups: number[][];
+  if (plan.args.mode === 'extract') groups = [parsePages(plan.args.pages || 'all', total).pages];
+  else if (plan.args.mode === 'groups') groups = groupsToPages(plan.args.groups, total);
+  else groups = parsePages(plan.args.pages || 'all', total).pages.map(p => [p]);
+  if (!groups.length || !groups.some(g => g.length)) throw new Error(`This PDF has only ${total} page${total === 1 ? '' : 's'}. Please choose pages from 1 to ${total}.`);
+  const parts = await splitPdf(src, groups, (d, t) => ctx.onProgress('Splitting', d, t));
+  if (plan.args.mode === 'extract' || parts.length === 1) {
+    const p = parts[0];
+    return { kind: 'pdf', blob: p.blob, name: p.name, pages: p.pages, toast: 'PDF ready' };
+  }
+  return { kind: 'pdfs', parts, toast: `${parts.length} PDFs made` };
 });

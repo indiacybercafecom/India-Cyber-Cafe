@@ -14,7 +14,7 @@
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
 import {
-  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, DEFAULT_IMG_ARGS, pagesFromText,
+  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, readGroups, DEFAULT_IMG_ARGS, pagesFromText,
   type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
 } from './toolsText.js';
 import { defaultArgs, getTool, listTools, type ParamValue, type ToolDefinition } from './toolsRegistry.js';
@@ -73,6 +73,7 @@ export function sanitizePlan(raw: any, files: FileInfo[] = []): ToolPlan | null 
   }
   for (const p of def.params) {
     if (p.kind === 'sequence') { args[p.name] = cleanSequence(a[p.name], files.filter(def.accepts).length); continue; }
+    if (p.kind === 'groups') { const g = typeof a[p.name] === 'string' ? a[p.name].replace(/\s+/g, '') : ''; args[p.name] = /^\d+(-\d+)?(,\d+(-\d+)?)*(;\d+(-\d+)?(,\d+(-\d+)?)*)*$/.test(g) ? g : ''; continue; }
     args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
   }
   return { tool: def.id, args } as unknown as ToolPlan;
@@ -148,7 +149,7 @@ export function readSequence(s: string, n: number, current = ''): string | undef
 
 /* ---------------- vocabulary / understanding ---------------- */
 
-const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|split|alag karo|word|docx?|excel|xlsx?|csv|ppt|pptx|powerpoint|zip|rar|video|mp4|mp3|audio|ocr|text nikalo|extract text|edit|rotate|ghumao|watermark|password|unlock|protect|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
+const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|word|docx?|excel|xlsx?|csv|ppt|pptx|powerpoint|zip|rar|video|mp4|mp3|audio|ocr|text nikalo|extract text|edit|rotate|ghumao|watermark|password|unlock|protect|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
 const RE_GREETING = /^(hi+|hello|hey|hii+|namaste|namaskar|helo|yo|good (morning|evening|afternoon)|thanks?|thank you|shukriya|dhanyavad|dhanyawad|ok thanks)\b/;
 const RE_HELP = /\b(help|madad|kya kar sakte|what can you do|kaise|how to|how do i|guide|kya kya)\b/;
 const RE_RESET = /\b(reset|clear|saaf|default|shuru se|start over|naya|new start|cancel selection)\b/;
@@ -161,7 +162,7 @@ function understoodShare(s: string): number {
   const words = s.split(/[^a-z0-9]+/).filter(Boolean);
   if (!words.length) return 1;
   const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single)$/.test(w)
+    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single|har|each|every|alag|alg|separate|nikalo|nikal|extract|parts|hisse|tukde|new|nayi|naya)$/.test(w)
     || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
   return known.length / words.length;
 }
@@ -232,6 +233,14 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
       continue;
     }
     if (p.kind === 'turns') { if (typeof args[p.name] !== 'string') args[p.name] = p.default; continue; }
+    if (p.kind === 'groups') {
+      let v = readGroups(s, total);
+      if (v === undefined && ai && typeof ai[p.name] === 'string' && /^\d+(-\d+)?(,\d+(-\d+)?)*(;\d+(-\d+)?(,\d+(-\d+)?)*)*$/.test(String(ai[p.name]).replace(/\s+/g, ''))) v = String(ai[p.name]).replace(/\s+/g, '');
+      if (v !== undefined && v !== args[p.name]) changed.push(p.name);
+      if (v !== undefined) args[p.name] = v;
+      if (typeof args[p.name] !== 'string') args[p.name] = p.default;
+      continue;
+    }
     if (p.kind === 'sequence') {
       const n = files.filter(def.accepts).length;
       let v = readSequence(s, n, String(args[p.name] || ''));
@@ -243,8 +252,9 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
       if (typeof args[p.name] !== 'string') args[p.name] = p.default;
       continue;
     }
-    // pages
-    let req: PageRequest | null = extractPageRequest(text, total);
+    // pages ("page 2 nikalo" in Split PDF = take page 2 out as a PDF, not remove it)
+    const pageText = def.id === 'split_pdf' ? text.replace(/\b(nikalo|nikal do|nikaal do|nikaalo|nikal lo|nikal ke|extract)\b/gi, 'chahiye') : text;
+    let req: PageRequest | null = extractPageRequest(pageText, total);
     if (!req && ai && typeof ai[p.name] === 'string' && String(ai[p.name]).trim()) {
       const aiSpec = String(ai[p.name]).trim().toLowerCase();
       const aiMode: PagesMode = ai.pages_mode === 'add' || ai.pages_mode === 'remove' ? ai.pages_mode : 'replace';
@@ -273,6 +283,19 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
     if (next !== normalisePages(args[p.name], total)) changed.push(p.name);
     args[p.name] = next;
     if (req) note = outOfRangeNote(req.outOfRange, total);
+  }
+  if (def.id === 'split_pdf') {
+    const before = prev ? String(prev.pages ?? 'all') : 'all';
+    if (changed.includes('groups') || args.mode === 'groups' && changed.includes('mode')) {
+      args.mode = 'groups';
+      args.pages = before; // "har 2 page" / "1-3 aur 4-6" are groups, not a page pick
+      if (!args.groups) return { changed, result: { kind: 'reply', source: 'rules', message: 'Which page groups? Say "1-3 and 4-6 separate" or "every 2 pages".' } };
+    } else if (changed.includes('pages') && !changed.includes('mode') && args.pages !== 'all') {
+      args.mode = 'extract';
+    } else if (args.mode === 'extract' && args.pages === 'all' && !changed.includes('pages')) {
+      // "ek pdf me nikalo" with no pages yet: keep asking-free default of all pages
+    }
+    if (args.mode === 'each' && changed.includes('mode')) args.pages = 'all';
   }
   return { changed, result: { kind: 'plan', source: 'rules', note, plan: { tool: def.id, args } as unknown as ToolPlan } };
 }
@@ -337,6 +360,12 @@ export function fileMismatch(
         message: `This is ${many ? 'a photo set' : 'a photo'}, not a PDF. Please upload a PDF. Or say "make PDF".`,
       };
     }
+  }
+  // a tool asked for by name that none of these files can feed ("split" on photos), when no usable tool was asked for
+  const usable = listTools().filter(t => files.some(t.accepts));
+  const wanted = listTools().filter(t => !files.some(t.accepts)).map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n)[0];
+  if (wanted && wanted.n > 0 && usable.every(t => (scores.get(t.id) || 0) === 0) && wanted.t.id !== 'pdf_to_image' && wanted.t.id !== 'images_to_pdf') {
+    return { reason: 'wrong_file_for_tool', message: wanted.t.messages.wrongInput };
   }
   if (hasPdf && !hasImg && imgTool > pdfTool && !pageReq && !/\b(combine|merge|join)\b/.test(s)
       && /\b(images?|photos?|pics?|jpe?g|png)\s*(?:2|to|->|→|se|ki|ka|ko)\s*(an?\s+)?pdf\b/.test(s)) {
@@ -598,6 +627,11 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     if (ranked[0].n > ranked[1].n) def = ranked[0].t;
     else if (previous && candidates.some(t => t.id === previous.tool)) def = getTool(previous.tool);
     else if (pageReq || tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s) && t.id === 'pdf_to_image'))) def = getTool('pdf_to_image');
+    else {
+      // still tied: the tool whose words appear ("3 images" -> PDF to Image), else PDF to Image for a PDF as before
+      const tied = ranked.filter(r => r.n === ranked[0].n).map(r => r.t);
+      def = tied.find(t => t.synonyms.test(s)) || (ranked[0].n === 0 && tied.some(t => t.id === 'pdf_to_image') && !tied.some(t => t.id === 'images_to_pdf') ? getTool('pdf_to_image') : undefined);
+    }
   }
   if (!def) return R('NEEDS_CLARIFICATION', reply('Which tool do you want? Pick one below.', true), 'ambiguous_tool');
 

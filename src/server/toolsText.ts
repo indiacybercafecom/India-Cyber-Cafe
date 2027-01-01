@@ -12,14 +12,17 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 
-export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf';
+export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
 export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
+/** each = every page its own PDF; extract = chosen pages as ONE PDF; groups = "1-3;4-6" each group its own PDF. */
+export interface SplitPdfArgs { mode: 'each' | 'extract' | 'groups'; pages: string; groups: string; fileIndex: number }
 export interface MergePdfArgs { order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs }
-  | { tool: 'merge_pdf'; args: MergePdfArgs };
+  | { tool: 'merge_pdf'; args: MergePdfArgs }
+  | { tool: 'split_pdf'; args: SplitPdfArgs };
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
   | { kind: 'reply'; message: string; source: 'ai' | 'rules'; offerButtons?: boolean };
@@ -334,3 +337,50 @@ export const readOrder = (s: string) => pickLast<'as_uploaded' | 'reverse' | 'by
   [/\b(same order|as uploaded|jaise|wahi order|original order|seedha|sidha)\b/, 'as_uploaded'],
 ]);
 
+
+/* ---------------- Split PDF ---------------- */
+
+export const RE_SPLIT = /\b(split|splt|spilt|seperate|separate|alag|alg|tod|todo|tod do|todna|tukde|tukdo|divide|break|baant|bant|baanto|banto|hisse|hissa|parts?)\b/;
+const RE_EACH = /\b(har page|har ek page|each page|every page|all pages? (?:separate|alag)|sab pages? alag|sabhi pages? alag|page by page|single pages?|har page ki|1 1 page|ek ek page)\b/;
+const RE_EXTRACT = /\b(extract|nikalo|nikal do|nikaal|alag se ek|ek pdf|one pdf|single pdf|new pdf|nayi pdf|naya pdf|(?:ki|ka|ke|as|into|in)\s+(?:ek\s+|one\s+|new\s+|nayi\s+)?pdf)\b/;
+
+/** Which split: each page / chosen pages as one PDF / groups. undefined when not said. */
+export const readSplitMode = (s: string): 'each' | 'extract' | 'groups' | undefined => {
+  if (RE_EACH.test(s)) return 'each';
+  if (/\b(har|every|each)\s+\d+\s+pages?\b|\b\d+\s+(parts?|hisse|hisso|tukde|pdfs|files)\b/.test(s)) return 'groups';
+  return undefined;
+};
+
+/**
+ * Groups for "groups" mode, as "1-3;4-6". "har 2 page" / "every 3 pages" / "3 parts" need the page total;
+ * "1-3 aur 4-6 alag" lists ranges. undefined when the message names no groups.
+ */
+export function readGroups(s: string, total?: number): string | undefined {
+  const every = s.match(/\b(?:har|every|each)\s+(\d+)\s+pages?\b/);
+  if (every && total) {
+    const k = Math.max(1, Number(every[1])); const out: string[] = [];
+    for (let a = 1; a <= total; a += k) { const b = Math.min(total, a + k - 1); out.push(a === b ? `${a}` : `${a}-${b}`); }
+    return out.join(';');
+  }
+  const parts = s.match(/\b(\d+)\s+(?:parts?|hisse|hisso|tukde|pdfs|files)\b/);
+  if (parts && total) {
+    const n = Math.min(total, Math.max(1, Number(parts[1]))); const size = Math.ceil(total / n); const out: string[] = [];
+    for (let a = 1; a <= total; a += size) { const b = Math.min(total, a + size - 1); out.push(a === b ? `${a}` : `${a}-${b}`); }
+    return out.join(';');
+  }
+  // "1-3 aur 4-6 alag", "1 to 3, 4 to 6 separate"
+  const ranges = [...s.matchAll(/(\d+)\s*(?:-|to|se|till|tak)\s*(\d+)|\b(\d+)\b/g)].map(m => (m[1] ? `${Math.min(+m[1], +m[2])}-${Math.max(+m[1], +m[2])}` : m[3]));
+  const rangeCount = [...s.matchAll(/(\d+)\s*(?:-|to|se|till|tak)\s*(\d+)/g)].length;
+  if (ranges.length >= 2 && rangeCount >= 1 && RE_SPLIT.test(s)) {
+    const clean = ranges.filter(r => !total || Number(r.split('-')[0]) <= total).map(r => {
+      if (!total || !r.includes('-')) return r; const [a, b] = r.split('-').map(Number); return `${a}-${Math.min(b, total)}`;
+    });
+    return clean.length >= 2 ? clean.join(';') : undefined;
+  }
+  return undefined;
+}
+
+/** "1-3;4-6" -> [[1,2,3],[4,5,6]] */
+export function groupsToPages(groups: string, total?: number): number[][] {
+  return String(groups || '').split(';').map(g => parsePages(g, total).pages).filter(g => g.length);
+}

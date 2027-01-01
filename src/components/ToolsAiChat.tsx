@@ -26,7 +26,7 @@ type Msg =
 
 // "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
 const RE_USE_RESULT = /\b(result|output|jo\s+(?:\w+\s+){0,3}(bani|bana|bane|banaya|banayi|banaye|banai|mili|mila|diya|di|diye|aaya|aayi|aya|ayi|nikla|nikli)|(?:abhi|just|recently)\s+(?:wal[aei]|made|bani|banaya|banayi|banaye|created)|made\s+(?:pdf|file|images?)|tumne\s+(?:jo\s+)?bana\w*|banaye\s+ho|banaya\s+(?:hai|tha|ho)|isi|wahi|same\s+(file|pdf))\b/i;
-const RE_WRONG_FILE_REASON = /^(image_has_no_pages|image_for_pdf_tool|pdf_for_image_tool)$/;
+const RE_WRONG_FILE_REASON = /^(image_has_no_pages|image_for_pdf_tool|pdf_for_image_tool|wrong_file_for_tool)$/;
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function fmtSize(bytes: number) {
@@ -46,7 +46,7 @@ function downloadBlob(blob: Blob, name: string) {
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
 const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
-const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Only page 2 as PNG'];
+const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Merge these PDFs', 'Split this PDF into pages'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -79,6 +79,22 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
         <Toggle value={a.sequence ? ('custom' as any) : a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v, sequence: '' } })} />
         {names.length > 1 && <PhotoOrder title="PDF order" names={names} sequence={a.sequence || ''} onChange={seq => onChange({ ...plan, args: { ...a, order: 'as_uploaded', sequence: seq } })} />}
+      </div>
+    );
+  }
+  if (plan.tool === 'split_pdf') {
+    const a = plan.args;
+    return (
+      <div className="grid grid-cols-1 gap-2 pt-2">
+        <Toggle value={a.mode} options={[['each', 'Every page'], ['extract', 'Selected pages'], ['groups', 'Groups']]} onChange={v => onChange({ ...plan, args: { ...a, mode: v } })} />
+        {a.mode === 'extract' && (
+          <input value={a.pages} onChange={e => onChange({ ...plan, args: { ...a, pages: e.target.value.replace(/[^0-9,\-alAL]/g, '') || 'all' } })}
+            className="min-h-9 rounded-xl border border-line px-3 text-sm text-navy" placeholder="2-5 / 1,3" aria-label="Pages" />
+        )}
+        {a.mode === 'groups' && (
+          <input value={a.groups} onChange={e => onChange({ ...plan, args: { ...a, groups: e.target.value.replace(/[^0-9,;\-]/g, '') } })}
+            className="min-h-9 rounded-xl border border-line px-3 text-sm text-navy" placeholder="1-3;4-6" aria-label="Page groups" />
+        )}
       </div>
     );
   }
