@@ -235,7 +235,7 @@ function ImageViewer({ pages, start, base, ext, onClose, title, fileName }: { pa
 
 type Viewer = { kind: 'img'; pages: RenderedPage[]; start: number; base: string; ext: string; title?: string; fileName?: string; tempUrl?: string } | { kind: 'pdf'; url: string; blob: Blob; name: string };
 
-export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
+export function ToolsAiChat({ compact = false, popup = false }: { compact?: boolean; popup?: boolean } = {}) {
   const navigate = useNavigate();
   const [draftFiles, setDraftFiles] = useState<Attached[]>([]); // transient composer chips (cleared on Send)
   const [text, setText] = useState('');
@@ -598,7 +598,14 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [text]);
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs, thinking]);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [msgs, thinking, draftFiles.length]);
 
   const push = (m: Msg) => setMsgs(prev => [...prev, m]);
   const patch = (id: string, fn: (m: Msg) => Msg) => setMsgs(prev => prev.map(m => (m.id === id ? fn(m) : m)));
@@ -1187,16 +1194,16 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
   const boxClass = drag ? 'border-primary bg-primary/5' : 'border-line bg-white';
 
   return (
-    <div className="w-full space-y-2">
+    <div className={popup ? 'flex-1 min-h-0 flex flex-col w-full gap-1.5 overflow-hidden' : 'w-full space-y-2'}>
     <section
-      className={`rounded-2xl border border-line ${boxClass} shadow-sm ${compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'} transition w-full`}
+      className={`rounded-2xl border border-line ${boxClass} shadow-sm ${popup ? 'flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 gap-2' : compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'} transition w-full`}
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); addFiles(Array.from(e.dataTransfer.files || [])); }}
       aria-label="AI tools chat"
     >
       {msgs.length > 0 && (
-        <div className="flex justify-end -mt-0.5 mb-1">
+        <div className="shrink-0 flex justify-end -mt-0.5 mb-0.5">
           {confirmClear ? (
             <div role="alertdialog" aria-label="Clear chat" className="w-full rounded-xl border border-line bg-white p-2 shadow-sm flex items-center gap-2">
               <p className="flex-1 text-xs text-navy">Clear this chat?</p>
@@ -1209,7 +1216,7 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
         </div>
       )}
       {(msgs.length > 0 || thinking) && (
-        <div ref={listRef} className={`no-scrollbar ${compact ? 'max-h-[15rem]' : 'max-h-[25rem]'} overflow-y-auto space-y-2`}>
+        <div ref={listRef} className={popup ? 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-0.5 space-y-2' : `no-scrollbar ${compact ? 'max-h-[15rem]' : 'max-h-[25rem]'} overflow-y-auto overflow-x-hidden space-y-2`}>
           {msgs.map(m => {
             if (m.role === 'user') {
               const uSlash = /^(\s*\/[^\s]+)([\s\S]*)$/.exec(m.text);
@@ -1379,7 +1386,7 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
       )}
 
       {draftFiles.length > 0 && (
-        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="shrink-0 no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
           {draftFiles.map(f => (
             <span key={f.id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-green-500 bg-green-50 pl-2.5 pr-1 py-0.5 text-xs text-green-800">
               <span role="button" tabIndex={0} title="View" onClick={() => openAttached(f.file)} onKeyDown={e => { if (e.key === 'Enter') openAttached(f.file); }} className="truncate max-w-[9rem] cursor-pointer">{f.file.name}</span>
@@ -1409,7 +1416,7 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
           requestAnimationFrame(() => textRef.current?.focus());
         };
         return (
-          <form className={`relative flex items-end rounded-2xl border bg-white transition-colors ${hasSlashCmd ? 'border-emerald-500' : 'border-line focus-within:border-primary'}`} onSubmit={e => { e.preventDefault(); send(); }}>
+          <form className={`shrink-0 relative flex items-end rounded-2xl border bg-white transition-colors ${hasSlashCmd ? 'border-emerald-500' : 'border-line focus-within:border-primary'}`} onSubmit={e => { e.preventDefault(); send(); }}>
             {slashMatches.length > 0 && (
               <div role="listbox" aria-label="Slash commands" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 overflow-hidden rounded-2xl border border-line bg-white p-1 shadow-md">
                 {slashMatches.map((item, idx) => (
@@ -1489,7 +1496,7 @@ export function ToolsAiChat({ compact = false }: { compact?: boolean } = {}) {
       })()}
 
     </section>
-      <div className="no-scrollbar overflow-x-auto overscroll-x-contain w-full min-w-0 px-1 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <div className="shrink-0 no-scrollbar overflow-x-auto overscroll-x-contain w-full min-w-0 px-1 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
         <div className="flex flex-nowrap w-max mx-auto gap-1.5">
         {SUGGESTIONS.map(s => (
           <button key={s} type="button" onClick={() => { setText(s); textRef.current?.focus(); }}

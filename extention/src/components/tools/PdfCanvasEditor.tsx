@@ -35,6 +35,7 @@ interface Drag {
   handle?: 'tl' | 'tr' | 'bl' | 'br' | 'r' | 'l';
   sx: number; sy: number; // pointer start (normalised)
   orig?: { x: number; y: number; w: number; h: number };
+  box?: { x: number; y: number; w: number; h: number };
   points?: number[];
   moved?: boolean;
 }
@@ -64,6 +65,10 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
   const drag = useRef<Drag | null>(null);
   const pagesBeforeDrag = useRef<PageItem[] | null>(null);
   const [live, setLive] = useState<{ box?: { x: number; y: number; w: number; h: number }; points?: number[]; end?: { x: number; y: number } } | null>(null);
+  const colorRef = useRef(color);
+  const hlColorRef = useRef(hlColor);
+  colorRef.current = color;
+  hlColorRef.current = hlColor;
   const imgInput = useRef<HTMLInputElement>(null);
 
   const page = pages[idx];
@@ -241,7 +246,9 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
       let x = Math.min(d.sx, p.x); let y = Math.min(d.sy, p.y);
       let w = Math.abs(dx); let h = Math.abs(dy);
       if (e.shiftKey && (tool === 'rect' || tool === 'ellipse')) { const s = Math.max(w, h * (cssH / cssW)); w = s; h = s * (cssW / cssH); x = dx < 0 ? d.sx - w : d.sx; y = dy < 0 ? d.sy - h : d.sy; }
-      setLive({ box: { x, y, w, h }, end: p });
+      const box = { x, y, w, h };
+      d.box = box;
+      setLive({ box, end: p });
       return;
     }
     const o = objs.find(x => x.id === d.id);
@@ -287,12 +294,12 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
       const widthFrac = penPt / disp.w;
       const aspect = cssW / cssH;
       const f = fitStrokes([pts], widthFrac * 0.75, aspect);
-      const o: DrawObj = { id: uid('d'), type: 'draw', x: f.x, y: f.y, w: f.w, h: f.h, strokes: f.strokes, color, width: widthFrac };
+      const o: DrawObj = { id: uid('d'), type: 'draw', x: f.x, y: f.y, w: f.w, h: f.h, strokes: f.strokes, color: colorRef.current, width: widthFrac };
       updatePage(list => [...list, o]);
       return;
     }
     if (d.kind === 'create') {
-      const box = live?.box;
+      const box = d.box ?? live?.box;
       setLive(null);
       if (!box) return;
       let { x, y, w, h } = box;
@@ -302,18 +309,19 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
         const defH = tool === 'highlight' ? 18 / disp.h : tool === 'line' || tool === 'arrow' ? 0.0001 : 0.08;
         w = defW; h = tool === 'line' || tool === 'arrow' ? 0.002 : defH;
       }
+      const activeColor = colorRef.current;
       let o: EditObj;
-      if (tool === 'highlight') o = { id: uid('h'), type: 'highlight', x, y, w, h, color: hlColor };
+      if (tool === 'highlight') o = { id: uid('h'), type: 'highlight', x, y, w, h, color: hlColorRef.current };
       else if (tool === 'whiteout') o = { id: uid('w'), type: 'whiteout', x, y, w, h, color: '#FFFFFF' };
-      else if (tool === 'rect' || tool === 'ellipse') o = { id: uid('s'), type: tool, x, y, w, h, stroke: color, width: penPt / disp.w };
+      else if (tool === 'rect' || tool === 'ellipse') o = { id: uid('s'), type: tool, x, y, w, h, stroke: activeColor, width: penPt / disp.w };
       else {
         const startLeft = d.sx <= x + 1e-9;
         const dir: 0 | 1 = (startLeft === (d.sy <= y + 1e-9)) ? 0 : 1;
         const pad = 0.002;
-        o = { id: uid('l'), type: 'line', x, y, w: Math.max(w, pad), h: Math.max(h, pad), dir, rev: !startLeft, color, width: penPt / disp.w, arrow: tool === 'arrow' } as LineObj;
+        o = { id: uid('l'), type: 'line', x, y, w: Math.max(w, pad), h: Math.max(h, pad), dir, rev: !startLeft, color: activeColor, width: penPt / disp.w, arrow: tool === 'arrow' } as LineObj;
       }
       updatePage(list => [...list, o]);
-      setSelected(o.id);
+      setSelected(null);
       return;
     }
     if (d.moved) {
@@ -369,10 +377,14 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
     else if (sel.type === 'highlight' && patch.color) patchObj(sel.id, { color: patch.color });
   };
 
-  const pickColor = (c: string) => { setColor(c); if (sel && sel.type !== 'highlight' && sel.type !== 'whiteout' && sel.type !== 'image') applyStyle({ color: c }); };
+  const pickColor = (c: string) => {
+    colorRef.current = c;
+    setColor(c);
+    if (tool === 'select' && sel && sel.type !== 'highlight' && sel.type !== 'whiteout' && sel.type !== 'image') applyStyle({ color: c });
+  };
   const setSize = (pt: number) => {
-    if (sel?.type === 'text') { setFontPt(pt); patchObj(sel.id, { size: pt / disp.h } as Partial<TextObj>); return; }
-    if (sel && (sel.type === 'draw' || sel.type === 'line' || sel.type === 'rect' || sel.type === 'ellipse')) { setPenPt(pt); applyStyle({ width: pt / disp.w } as any); return; }
+    if (tool === 'select' && sel?.type === 'text') { setFontPt(pt); patchObj(sel.id, { size: pt / disp.h } as Partial<TextObj>); return; }
+    if (tool === 'select' && sel && (sel.type === 'draw' || sel.type === 'line' || sel.type === 'rect' || sel.type === 'ellipse')) { setPenPt(pt); applyStyle({ width: pt / disp.w } as any); return; }
     if (tool === 'text') setFontPt(pt); else setPenPt(pt);
   };
   const sizeValue = sel?.type === 'text' ? Math.round((sel as TextObj).size * disp.h)
@@ -450,13 +462,21 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
         </div>
         {/* style row */}
         <div className="flex items-center gap-2 px-3 py-1.5 border-t border-line overflow-x-auto no-scrollbar">
-          {sel?.type !== 'image' && (tool === 'highlight' || sel?.type === 'highlight' ? HL_COLORS : COLORS).map(c => {
-            const active = (tool === 'highlight' || sel?.type === 'highlight') ? (sel?.type === 'highlight' ? (sel as any).color === c : hlColor === c) : color === c;
+          {sel?.type !== 'image' && (tool === 'highlight' || (tool === 'select' && sel?.type === 'highlight') ? HL_COLORS : COLORS).map(c => {
+            const isHl = tool === 'highlight' || (tool === 'select' && sel?.type === 'highlight');
+            const selColor = tool === 'select' && sel
+              ? (sel.type === 'rect' || sel.type === 'ellipse' ? sel.stroke : 'color' in sel ? (sel as any).color : null)
+              : null;
+            const active = isHl
+              ? (tool === 'select' && sel?.type === 'highlight' ? (sel as any).color === c : hlColor === c)
+              : (selColor ? selColor.toUpperCase() === c.toUpperCase() : color.toUpperCase() === c.toUpperCase());
             return (
               <button
                 key={c}
                 type="button"
-                onClick={() => (tool === 'highlight' || sel?.type === 'highlight') ? (setHlColor(c), sel?.type === 'highlight' && applyStyle({ color: c })) : pickColor(c)}
+                onClick={() => isHl
+                  ? (hlColorRef.current = c, setHlColor(c), tool === 'select' && sel?.type === 'highlight' && applyStyle({ color: c }))
+                  : pickColor(c)}
                 className={`shrink-0 w-7 h-7 rounded-full border ${active ? 'ring-2 ring-navy ring-offset-2' : ''} ${c === '#FFFFFF' ? 'border-line-strong' : 'border-transparent'}`}
                 style={{ background: c }}
                 aria-label={`Colour ${c}`}

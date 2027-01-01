@@ -23,8 +23,8 @@ export interface ExtCatalogItem {
 }
 
 /**
- * Verified inventory matching src/pages/Tools.tsx exactly:
- * 8 real PDF tools + 1 real Image tool + 1 Coming Soon placeholder.
+ * Verified inventory matching src/pages/Tools.tsx real tools:
+ * 8 real PDF tools + 1 real Image tool.
  */
 export const EXT_TOOL_CATALOG: ExtCatalogItem[] = [
   // PDF Tools (8 real)
@@ -100,7 +100,7 @@ export const EXT_TOOL_CATALOG: ExtCatalogItem[] = [
     icon: 'unlock',
     route: '/tools/pdf/unlock-pdf',
   },
-  // Image Tools (1 real + 1 Coming Soon matching website /tools/image)
+  // Image Tools (1 real)
   {
     id: 'image-to-pdf',
     toolId: 'image-to-pdf',
@@ -109,14 +109,6 @@ export const EXT_TOOL_CATALOG: ExtCatalogItem[] = [
     description: 'Combine photos into one PDF file.',
     icon: 'file-text',
     route: '/tools/image/image-to-pdf',
-  },
-  {
-    id: 'image-soon',
-    category: 'image',
-    title: 'Coming Soon',
-    description: 'More tools are on the way.',
-    icon: 'clock',
-    comingSoon: true,
   },
 ];
 

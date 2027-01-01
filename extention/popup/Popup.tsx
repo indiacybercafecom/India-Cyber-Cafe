@@ -26,7 +26,7 @@ export function Popup() {
 
   return (
     <ExtNavProvider viewMode="popup">
-      <div className="w-[390px] min-h-[420px] max-h-[600px] bg-surface-page text-ink-strong flex flex-col overflow-hidden">
+      <div className="w-[390px] max-h-[580px] bg-surface-page text-ink-strong flex flex-col overflow-hidden">
         <header className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-line">
           <div className="flex items-center gap-2 min-w-0">
             <img src="../icons/icon-32.png" alt="" className="w-5 h-5 rounded-md shrink-0" />
@@ -43,8 +43,8 @@ export function Popup() {
           </button>
         </header>
 
-        <main className="flex-1 min-h-0 overflow-y-auto p-2.5">
-          <ToolsAiChat key={syncKey} />
+        <main className="flex-1 min-h-0 flex flex-col overflow-hidden p-2.5">
+          <ToolsAiChat key={syncKey} popup />
         </main>
         <ToastContainer />
       </div>
