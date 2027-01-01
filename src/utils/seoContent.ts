@@ -374,40 +374,8 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
       { label: 'PDF Tools', href: '/tools/pdf' },
       { label: 'PDF to Image' },
     ],
-    highlights: [
-      'Choose JPG for smaller file size or PNG for crisp text and graphics.',
-      'Select Normal or High quality rendering before converting.',
-      'Download individual pages or save all converted images at once.',
-      'Zero uploads, zero watermarks, and no registration required.',
-    ],
-    steps: [
-      { name: 'Select a PDF file', text: 'Tap the upload box or drag and drop a PDF document from your device.' },
-      { name: 'Choose format and quality', text: 'Pick JPG or PNG output format and choose Normal or High quality.' },
-      { name: 'Convert to images', text: 'Click Convert to Images to render every PDF page directly inside your browser.' },
-      { name: 'Download your images', text: 'Preview each page with file size details and download one page or all pages.' },
-    ],
-    faqs: [
-      {
-        question: 'Should I choose JPG or PNG when converting a PDF?',
-        answer:
-          'Choose JPG for smaller file sizes that upload easily to online application portals. Choose PNG when you want lossless, ultra-sharp text, signatures, or diagrams.',
-      },
-      {
-        question: 'Is there any watermark added to converted images?',
-        answer:
-          'No. Converted JPG and PNG images are clean and watermark-free.',
-      },
-      {
-        question: 'Is it safe to convert Aadhaar, PAN, or certificate PDFs here?',
-        answer:
-          'Yes. Files are processed strictly inside your browser using local memory and are never uploaded to our server.',
-      },
-      {
-        question: 'What if my PDF has multiple pages?',
-        answer:
-          'Every page is converted and shown in order with its file size. You can download a single page or click Download All.',
-      },
-    ],
+    highlights: [],
+    faqs: [],
     relatedLinks: [
       { label: 'Images to PDF Converter', href: '/tools/image/image-to-pdf', description: 'Combine JPG, PNG, or WebP photos into a single PDF.' },
       { label: 'PDF Tools', href: '/tools/pdf', description: 'See all PDF utilities on India Cyber Cafe.' },
@@ -436,40 +404,8 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
       { label: 'Image Tools', href: '/tools/image' },
       { label: 'Images to PDF' },
     ],
-    highlights: [
-      'Add multiple JPG, PNG, WebP, or mobile camera photos in one go.',
-      'Reorder pages easily or remove unwanted images before exporting.',
-      'Pick A4 (Auto, Portrait, or Landscape) or Same as image page sizing.',
-      'Private client-side PDF generation with no server upload or watermark.',
-    ],
-    steps: [
-      { name: 'Upload your photos', text: 'Tap the upload box or drag and drop one or more images from your device.' },
-      { name: 'Arrange page order', text: 'Use the left and right arrows to put pages in the exact sequence you need.' },
-      { name: 'Pick page size and orientation', text: 'Choose A4 with Auto, Portrait, or Landscape orientation, or select Same as image.' },
-      { name: 'Create and save PDF', text: 'Click Create PDF to generate and instantly download your combined PDF file.' },
-    ],
-    faqs: [
-      {
-        question: 'Can I merge multiple photos into one A4 PDF?',
-        answer:
-          'Yes. Select all your photos, keep page size set to A4, pick Auto/Portrait/Landscape orientation, and download a single combined PDF.',
-      },
-      {
-        question: 'What does Auto orientation do?',
-        answer:
-          'Auto orientation automatically matches each A4 page to its photo: tall photos use portrait pages and wide photos use landscape pages.',
-      },
-      {
-        question: 'When should I use "Same as image" page size?',
-        answer:
-          'Use Same as image when you want each PDF page to match the exact aspect ratio of its photo without white A4 margins.',
-      },
-      {
-        question: 'Are my photos uploaded to a server?',
-        answer:
-          'No. The PDF is generated completely inside your browser, so personal documents and ID photos remain on your device.',
-      },
-    ],
+    highlights: [],
+    faqs: [],
     relatedLinks: [
       { label: 'PDF to Image Converter', href: '/tools/pdf/pdf-to-image', description: 'Convert PDF pages into high-resolution JPG or PNG images.' },
       { label: 'Image Tools', href: '/tools/image', description: 'See all image utilities on India Cyber Cafe.' },

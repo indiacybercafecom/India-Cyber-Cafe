@@ -58,81 +58,6 @@ function ToolSeoMeta({ page }: { page: ToolSeoPage }) {
   );
 }
 
-function ToolSeoSections({ page }: { page: ToolSeoPage }) {
-  return (
-    <div className="space-y-6 sm:space-y-8 pt-2">
-      <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
-        <h2 className="text-lg sm:text-xl font-bold text-navy">About {page.appName}</h2>
-        <p className="text-sm text-slate-600 leading-relaxed">{page.summary}</p>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm text-slate-700 pt-1">
-          {page.highlights.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2.5 rounded-xl bg-surface-page border border-line p-3">
-              <span className="text-status-success font-bold shrink-0" aria-hidden="true">✓</span>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {page.steps && page.steps.length > 0 && (
-        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
-          <h2 className="text-lg sm:text-xl font-bold text-navy">How to use {page.appName}</h2>
-          <ol className="grid grid-cols-1 sm:grid-cols-2 gap-3 list-none p-0 m-0">
-            {page.steps.map((step, idx) => (
-              <li key={idx} className="flex items-start gap-3 rounded-xl bg-surface-page border border-line p-4">
-                <span className="w-7 h-7 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0">
-                  {idx + 1}
-                </span>
-                <div className="space-y-1 min-w-0">
-                  <h3 className="text-sm font-bold text-navy">{step.name}</h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{step.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {page.faqs.length > 0 && (
-        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-3" aria-labelledby={`faq-${page.path.replace(/\W+/g, '-')}`}>
-          <h2 id={`faq-${page.path.replace(/\W+/g, '-')}`} className="text-lg sm:text-xl font-bold text-navy">
-            Frequently Asked Questions
-          </h2>
-          <div className="divide-y divide-line">
-            {page.faqs.map((faq, idx) => (
-              <details key={idx} className="py-3 group">
-                <summary className="cursor-pointer text-sm sm:text-base font-semibold text-navy list-none flex items-center justify-between gap-3">
-                  <span>{faq.question}</span>
-                  <span className="text-slate-400 group-open:rotate-180 transition-transform shrink-0" aria-hidden="true">▾</span>
-                </summary>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{faq.answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {page.relatedLinks.length > 0 && (
-        <section className="rounded-2xl border border-line bg-white p-5 sm:p-8 shadow-sm space-y-4">
-          <h2 className="text-lg sm:text-xl font-bold text-navy">Related Tools &amp; Resources</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {page.relatedLinks.map(link => (
-              <Link
-                key={link.href}
-                to={link.href}
-                className="block rounded-xl border border-line bg-surface-page p-4 hover:border-navy/40 hover:bg-primary/5 transition-colors"
-              >
-                <span className="block text-sm font-bold text-navy">{link.label} →</span>
-                <span className="block text-xs sm:text-sm text-slate-600 mt-1">{link.description}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
-
 function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="text-center space-y-1 sm:space-y-2 md:space-y-3 px-2 sm:px-4">
@@ -491,7 +416,6 @@ export function PdfToImage() {
       )}
 
       <PrivacyNote />
-      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
@@ -637,7 +561,6 @@ export function ImageToPdf() {
       )}
 
       <PrivacyNote />
-      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
