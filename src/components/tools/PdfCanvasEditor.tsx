@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpRight, Bold, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Eraser, Highlighter, Image as ImageIcon,
   Italic, Minus, MousePointer2, PenLine, Plus, Redo2, Signature, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
-  AlignLeft, AlignCenter, AlignRight, BringToFront,
+  AlignLeft, AlignCenter, AlignRight, BringToFront, Crop,
 } from 'lucide-react';
 import {
   clamp, displaySize, fitStrokes, totalRot, uid,
@@ -53,6 +53,7 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState({ w: 600, h: 800 });
   const [sigOpen, setSigOpen] = useState(false);
+  const [cropId, setCropId] = useState<string | null>(null);
   const [rendering, setRendering] = useState(true);
   const past = useRef<PageItem[][]>([]);
   const future = useRef<PageItem[][]>([]);
@@ -499,6 +500,11 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
             </>
           )}
           {sel?.type === 'image' && (
+            <button type="button" onClick={() => setCropId(sel.id)} className="shrink-0 h-8 px-2.5 rounded-lg text-xs font-semibold text-navy border border-line hover:bg-surface-muted flex items-center gap-1.5">
+              <Crop className="w-4 h-4" /> Crop
+            </button>
+          )}
+          {sel?.type === 'image' && (
             <label className="shrink-0 flex items-center gap-2 text-xs font-semibold text-navy">
               Opacity
               <input type="range" min={10} max={100} value={Math.round(((sel as ImageObj).opacity ?? 1) * 100)} onChange={e => patchObj(sel.id, { opacity: Number(e.target.value) / 100 } as any, false)} className="w-24 accent-[#000080]" />
@@ -545,7 +551,7 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
                   onDown={onObjDown}
                   onMove={onMove}
                   onUp={onUp}
-                  onDouble={() => { if (o.type === 'text') { setSelected(o.id); setEditingId(o.id); } }}
+                  onDouble={() => { if (o.type === 'text') { setSelected(o.id); setEditingId(o.id); } else if (o.type === 'image') { setSelected(o.id); setCropId(o.id); } }}
                   onText={(text, h) => patchObj(o.id, { text, h } as any, false)}
                   onTextDone={() => {
                     setEditingId(null);
@@ -599,6 +605,21 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
       </div>
 
       <input ref={imgInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={e => void onPickImage(e.target.files)} />
+      {cropId && (() => {
+        const target = objs.find(o => o.id === cropId) as ImageObj | undefined;
+        if (!target) return null;
+        return (
+          <ImageCropper
+            src={target.src}
+            onCancel={() => setCropId(null)}
+            onApply={(src, c) => {
+              // keep the kept part exactly where it was on the page
+              patchObj(target.id, { src, x: target.x + c.x * target.w, y: target.y + c.y * target.h, w: c.w * target.w, h: c.h * target.h } as Partial<ImageObj>);
+              setCropId(null);
+            }}
+          />
+        );
+      })()}
       {sigOpen && (
         <SignaturePad
           color={color}
@@ -843,6 +864,141 @@ function SignaturePad({ color, onCancel, onUse }: { color: string; onCancel: () 
           <div className="flex-1" />
           {mode === 'draw' && <button type="button" onClick={clear} className="btn-outline min-h-10 px-4">Clear</button>}
           <button type="button" onClick={use} disabled={mode === 'draw' ? empty : !typed.trim()} className="btn-primary min-h-10 px-5">Use</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- image cropper ---------------- */
+type CropBox = { x: number; y: number; w: number; h: number };
+const RATIOS: [string, number | null][] = [['Free', null], ['Square', 1], ['Passport', 35 / 45], ['3:4', 3 / 4], ['4:3', 4 / 3], ['16:9', 16 / 9]];
+
+function ImageCropper({ src, onCancel, onApply }: { src: string; onCancel: () => void; onApply: (src: string, crop: CropBox) => void }) {
+  const [crop, setCrop] = useState<CropBox>({ x: 0.05, y: 0.05, w: 0.9, h: 0.9 });
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [view, setView] = useState({ w: 300, h: 300 });
+  const areaRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ mode: 'move' | 'tl' | 'tr' | 'bl' | 'br' | 'new'; sx: number; sy: number; orig: CropBox } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { void loadImage(src).then(img => setNat({ w: img.naturalWidth, h: img.naturalHeight })).catch(() => onCancel()); }, [src, onCancel]);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = areaRef.current; if (!el || !nat) return;
+      const aw = el.clientWidth - 32; const ah = el.clientHeight - 32;
+      const k = Math.min(aw / nat.w, ah / nat.h);
+      setView({ w: Math.max(50, nat.w * k), h: Math.max(50, nat.h * k) });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [nat]);
+
+  /** apply an aspect ratio (in image pixels) to a crop box, centred on its old centre */
+  const withRatio = (c: CropBox, r: number | null): CropBox => {
+    if (!r || !nat) return c;
+    const imgR = nat.w / nat.h;
+    const rn = r / imgR; // ratio in normalised units (w/h)
+    let w = c.w; let h = w / rn;
+    if (h > 1) { h = 1; w = h * rn; }
+    if (w > 1) { w = 1; h = w / rn; }
+    const cx = c.x + c.w / 2; const cy = c.y + c.h / 2;
+    return { x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h), w, h };
+  };
+  const pickRatio = (r: number | null) => { setRatio(r); if (r) setCrop(c => withRatio(c.w < 0.05 ? { x: 0, y: 0, w: 1, h: 1 } : { ...c, w: Math.max(c.w, 0.3) }, r)); };
+
+  const pos = (e: React.PointerEvent) => { const r = boxRef.current!.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; };
+  const start = (e: React.PointerEvent, mode: 'move' | 'tl' | 'tr' | 'bl' | 'br' | 'new') => {
+    e.preventDefault(); e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const p = pos(e);
+    drag.current = { mode, sx: p.x, sy: p.y, orig: mode === 'new' ? { x: p.x, y: p.y, w: 0, h: 0 } : crop };
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    const p = pos(e); const dx = p.x - d.sx; const dy = p.y - d.sy; const o = d.orig;
+    let c: CropBox;
+    if (d.mode === 'move') c = { ...o, x: clamp(o.x + dx, 0, 1 - o.w), y: clamp(o.y + dy, 0, 1 - o.h) };
+    else if (d.mode === 'new') c = { x: Math.min(d.sx, p.x), y: Math.min(d.sy, p.y), w: Math.abs(dx), h: Math.abs(dy) };
+    else {
+      let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+      if (d.mode.includes('l')) x1 = clamp(o.x + dx, 0, x2 - 0.03); else x2 = clamp(x2 + dx, x1 + 0.03, 1);
+      if (d.mode.includes('t')) y1 = clamp(o.y + dy, 0, y2 - 0.03); else y2 = clamp(y2 + dy, y1 + 0.03, 1);
+      c = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+      if (ratio && nat) {
+        const rn = ratio / (nat.w / nat.h);
+        const h = c.w / rn;
+        if (d.mode.includes('t')) c = { ...c, y: Math.max(0, y2 - h), h: Math.min(h, y2) };
+        else c = { ...c, h: Math.min(h, 1 - c.y) };
+        c.w = c.h * rn;
+        if (d.mode.includes('l')) c.x = x2 - c.w;
+      }
+    }
+    if (d.mode === 'new' && ratio) c = withRatio({ ...c, w: Math.max(c.w, 0.05) }, ratio);
+    setCrop(c);
+  };
+  const end = () => {
+    const d = drag.current; drag.current = null;
+    if (d?.mode === 'new' && (crop.w < 0.03 || crop.h < 0.03)) setCrop(d.orig.w ? d.orig : { x: 0.05, y: 0.05, w: 0.9, h: 0.9 });
+  };
+
+  const apply = async () => {
+    if (!nat) return;
+    setBusy(true);
+    try {
+      const img = await loadImage(src);
+      const sx = Math.round(crop.x * nat.w); const sy = Math.round(crop.y * nat.h);
+      const sw = Math.max(1, Math.round(crop.w * nat.w)); const sh = Math.max(1, Math.round(crop.h * nat.h));
+      const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+      c.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      const isPng = /^data:image\/png/i.test(src);
+      onApply(c.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.92), { x: sx / nat.w, y: sy / nat.h, w: sw / nat.w, h: sh / nat.h });
+    } finally { setBusy(false); }
+  };
+
+  const handle = (m: 'tl' | 'tr' | 'bl' | 'br') => (
+    <span
+      onPointerDown={e => start(e, m)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+      className="absolute w-6 h-6 -m-3 rounded-full bg-white border-2 border-navy shadow"
+      style={{ touchAction: 'none', left: m.includes('l') ? 0 : '100%', top: m.includes('t') ? 0 : '100%', cursor: m === 'tl' || m === 'br' ? 'nwse-resize' : 'nesw-resize' }}
+    />
+  );
+
+  return (
+    <div className="fixed inset-0 z-[1101] flex flex-col bg-slate-900" role="dialog" aria-modal="true" aria-label="Crop image">
+      <div className="flex items-center gap-2 px-3 h-14 bg-white border-b border-line shrink-0">
+        <button type="button" onClick={onCancel} className="w-10 h-10 rounded-xl flex items-center justify-center text-navy hover:bg-surface-muted" aria-label="Cancel crop"><X className="w-5 h-5" /></button>
+        <p className="flex-1 font-bold text-navy">Crop image</p>
+        <button type="button" onClick={() => { setRatio(null); setCrop({ x: 0, y: 0, w: 1, h: 1 }); }} className="btn-outline min-h-10 px-3">Reset</button>
+        <button type="button" onClick={() => void apply()} disabled={busy || !nat} className="btn-primary min-h-10 px-4"><Check className="w-4 h-4" /> Apply</button>
+      </div>
+      <div ref={areaRef} className="flex-1 flex items-center justify-center overflow-hidden p-4">
+        {nat && (
+          <div ref={boxRef} className="relative select-none" style={{ width: view.w, height: view.h, touchAction: 'none' }}
+            onPointerDown={e => start(e, 'new')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+            <img src={src} alt="" draggable={false} className="w-full h-full block pointer-events-none" />
+            {/* dim outside the crop */}
+            <div className="absolute inset-0 pointer-events-none" style={{ background: 'rgba(15,23,42,.55)', clipPath: `polygon(0 0,100% 0,100% 100%,0 100%,0 0,${crop.x * 100}% ${crop.y * 100}%,${crop.x * 100}% ${(crop.y + crop.h) * 100}%,${(crop.x + crop.w) * 100}% ${(crop.y + crop.h) * 100}%,${(crop.x + crop.w) * 100}% ${crop.y * 100}%,${crop.x * 100}% ${crop.y * 100}%)` }} />
+            <div
+              className="absolute border-2 border-white"
+              style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.w * 100}%`, height: `${crop.h * 100}%`, cursor: 'move', touchAction: 'none', boxShadow: '0 0 0 1px rgba(0,0,128,.6)' }}
+              onPointerDown={e => start(e, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+            >
+              <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: 'linear-gradient(to right, transparent 33.2%, rgba(255,255,255,.5) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,.5) 66.6%, transparent 66.7%), linear-gradient(to bottom, transparent 33.2%, rgba(255,255,255,.5) 33.3%, transparent 33.4%, transparent 66.5%, rgba(255,255,255,.5) 66.6%, transparent 66.7%)' }} />
+              {handle('tl')}{handle('tr')}{handle('bl')}{handle('br')}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="bg-white border-t border-line shrink-0">
+        <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar">
+          {RATIOS.map(([label, r]) => (
+            <button key={label} type="button" onClick={() => pickRatio(r)} className={`shrink-0 h-9 px-3 rounded-lg text-xs font-semibold border ${ratio === r ? 'bg-navy text-white border-navy' : 'border-line text-navy hover:bg-surface-muted'}`}>{label}</button>
+          ))}
+          {nat && <span className="shrink-0 ml-auto text-[11px] text-slate-500 tabular">{Math.round(crop.w * nat.w)} × {Math.round(crop.h * nat.h)} px</span>}
         </div>
       </div>
     </div>
