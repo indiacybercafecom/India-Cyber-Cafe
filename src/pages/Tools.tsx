@@ -148,6 +148,7 @@ export function PdfTools() {
           { id: 'merge-pdf', title: 'Merge PDF', description: 'Join 2 or more PDFs into one PDF.', icon: 'layer-group', to: '/tools/pdf/merge-pdf' },
           { id: 'split-pdf', title: 'Split PDF', description: 'Save pages or page groups as new PDFs.', icon: 'file-text', to: '/tools/pdf/split-pdf' },
           { id: 'compress-pdf', title: 'Compress PDF', description: 'Make a PDF smaller.', icon: 'minimize', to: '/tools/pdf/compress-pdf' },
+          { id: 'pdf-to-office', title: 'PDF to Word, Excel, PPT', description: 'Convert a PDF to Word, Excel, PowerPoint or Text.', icon: 'file-text', to: '/tools/pdf/pdf-to-word-excel-ppt' },
         ]}
       />
     </div>

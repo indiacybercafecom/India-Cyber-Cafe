@@ -27,6 +27,7 @@ export function Sitemap({ services = [], products = [], categories = [], documen
     { name: 'Merge PDF', path: '/tools/pdf/merge-pdf', desc: 'Join 2 or more PDF files into one PDF on your device' },
     { name: 'Split PDF', path: '/tools/pdf/split-pdf', desc: 'Save every page, chosen pages or page groups as new PDFs' },
     { name: 'Compress PDF', path: '/tools/pdf/compress-pdf', desc: 'Reduce PDF file size right in your browser with no uploads' },
+    { name: 'PDF to Word, Excel, PPT', path: '/tools/pdf/pdf-to-word-excel-ppt', desc: 'Convert a PDF to Word, Excel, PowerPoint or Text on your device' },
     { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
     { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
     { name: 'Government Forms & PDF Documents', path: '/forms-documents', desc: 'Free verified PDF application formats, state affidavits, and official document downloads' },
