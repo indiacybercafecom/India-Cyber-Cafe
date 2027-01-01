@@ -450,7 +450,7 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
         </div>
         {/* style row */}
         <div className="flex items-center gap-2 px-3 py-1.5 border-t border-line overflow-x-auto no-scrollbar">
-          {(tool === 'highlight' || sel?.type === 'highlight' ? HL_COLORS : COLORS).map(c => {
+          {sel?.type !== 'image' && (tool === 'highlight' || sel?.type === 'highlight' ? HL_COLORS : COLORS).map(c => {
             const active = (tool === 'highlight' || sel?.type === 'highlight') ? (sel?.type === 'highlight' ? (sel as any).color === c : hlColor === c) : color === c;
             return (
               <button
@@ -463,6 +463,8 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
               />
             );
           })}
+          {sel?.type !== 'image' && (
+            <>
           <label className="shrink-0 w-7 h-7 rounded-full border border-line-strong overflow-hidden relative cursor-pointer" title="Custom colour" style={{ background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' }}>
             <input type="color" value={color} onChange={e => pickColor(e.target.value.toUpperCase())} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom colour" />
           </label>
@@ -472,6 +474,8 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
             <span className="text-xs font-bold text-navy tabular w-12 text-center">{sizeValue}{isTextish ? ' pt' : ' px'}</span>
             <button type="button" className="w-8 h-8 rounded-lg hover:bg-surface-muted flex items-center justify-center text-navy" onClick={() => setSize(Math.min(isTextish ? 200 : 40, sizeValue + (isTextish ? 1 : 0.5)))} aria-label="Bigger"><Plus className="w-4 h-4" /></button>
           </div>
+            </>
+          )}
           {isTextish && (
             <>
               <span className="w-px h-6 bg-line shrink-0" />
