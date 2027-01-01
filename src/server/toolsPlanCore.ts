@@ -14,7 +14,7 @@
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
 import {
-  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, DEFAULT_IMG_ARGS, pagesFromText,
+  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, DEFAULT_IMG_ARGS, pagesFromText,
   type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
 } from './toolsText.js';
 import { defaultArgs, getTool, listTools, type ParamValue, type ToolDefinition } from './toolsRegistry.js';
@@ -72,9 +72,75 @@ export function sanitizePlan(raw: any, files: FileInfo[] = []): ToolPlan | null 
     total = files[args.fileIndex as number]?.pages;
   }
   for (const p of def.params) {
+    if (p.kind === 'sequence') { args[p.name] = cleanSequence(a[p.name], files.filter(isImageFile).length); continue; }
     args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
   }
   return { tool: def.id, args } as unknown as ToolPlan;
+}
+
+/* ---------------- custom photo order (Images to PDF) ---------------- */
+
+/** "3,1,2" -> same when it is a full order of photos 1..n (n unknown = any distinct list); identity -> ''. */
+export function cleanSequence(v: unknown, n: number): string {
+  if (typeof v !== 'string' || !/^\d+(,\d+)*$/.test(v.trim())) return '';
+  const list = v.trim().split(',').map(Number);
+  if (new Set(list).size !== list.length || list.some(k => k < 1)) return '';
+  if (n > 0) {
+    if (list.some(k => k > n)) return '';
+    const full = [...list, ...Array.from({ length: n }, (_, i) => i + 1).filter(k => !list.includes(k))];
+    return full.every((k, i) => k === i + 1) ? '' : full.join(',');
+  }
+  return list.every((k, i) => k === i + 1) ? '' : list.join(',');
+}
+
+const RE_SEQ_FRONT = /\b(pehle|pahle|first|sabse pehle|sabse first|shuru me|shuru mein|starting me|start me|top|aage|front|beginning)\b/;
+const RE_SEQ_END = /\b(last|end|sabse last|sabse end|peeche|piche|bottom|aakhir)\b/;
+const RE_SEQ_SWAP = /\b(swap|exchange|interchange|adla badli|adla-badli|badal do jagah|jagah badlo|jagah badal|jagah badal do|palto|aapas me badlo)\b/;
+const RE_SEQ_WORD = /\b(order|kram|sequence|kramank|line)\b/;
+const RE_PUT = /\b(ko|rakho|rakh do|karo|kar do|lagao|laga do|move|put|bhejo|shift|daalo|dalo|kardo)\b/;
+
+/**
+ * Read a custom photo order. Numbers are the photo numbers as uploaded.
+ * "order 3 1 2", "photo 3 ko pehle", "3 ko last me", "2 aur 3 swap", "3 ko 1 ke baad", "3 ko 1 se pehle".
+ * Returns the new full order ("3,1,2,4") or '' (= back to upload order), or undefined when not about order.
+ */
+export function readSequence(s: string, n: number, current = ''): string | undefined {
+  if (n < 2) return undefined;
+  const ORD: Record<string, number> = { pehli: 1, pahli: 1, pehla: 1, first: 1, dusri: 2, doosri: 2, dusra: 2, second: 2, teesri: 3, tisri: 3, teesra: 3, third: 3, chauthi: 4, fourth: 4, panchvi: 5, fifth: 5, last: n };
+  const t = s.replace(/\b(pehli|pahli|pehla|first|dusri|doosri|dusra|second|teesri|tisri|teesra|third|chauthi|fourth|panchvi|fifth|last)\s+(?:wali\s+|wala\s+)?(photo|image|pic|tasveer)\b/g, (_m, w) => ` ${ORD[w]} photo`)
+    .replace(/\b(\d+)\s*(st|nd|rd|th)\b/g, '$1').replace(/\b(photo|photos|image|images|pic|pics|page|pages|tasveer|number|no)\b\.?/g, ' ').replace(/\s+/g, ' ').trim();
+  const nums = (t.match(/\d+/g) || []).map(Number);
+  if (!nums.length || nums.some(k => k < 1 || k > n)) return undefined;
+  const cur = (cleanSequence(current, n) || Array.from({ length: n }, (_, i) => i + 1).join(',')).split(',').map(Number);
+  const out = (list: number[]) => cleanSequence(list.join(','), n);
+  // swap two photos
+  if (RE_SEQ_SWAP.test(t) && nums.length === 2) {
+    const [a, b] = nums; const i = cur.indexOf(a), j = cur.indexOf(b);
+    const next = [...cur]; [next[i], next[j]] = [next[j], next[i]];
+    return out(next);
+  }
+  // "3 ko 1 ke baad / after 1", "3 ko 1 se pehle / before 1"
+  const rel = t.match(/\b(\d+)\s+(?:ko\s+)?(?:photo\s+)?(\d+)\s+(?:ke|se)?\s*(baad|after|pehle|pahle|before|aage|peeche)\b/)
+    || t.match(/\b(\d+)\s+(?:ko\s+)?(?:.*?\s)?(after|before)\s+(\d+)\b/);
+  if (rel && nums.length === 2) {
+    const [x, ref, where] = rel[3] && /^\d+$/.test(rel[3]) ? [Number(rel[1]), Number(rel[3]), rel[2]] : [Number(rel[1]), Number(rel[2]), rel[3]];
+    if (x !== ref) {
+      const next = cur.filter(k => k !== x);
+      const at = next.indexOf(ref) + (/^(baad|after|peeche)$/.test(where) ? 1 : 0);
+      next.splice(at, 0, x);
+      return out(next);
+    }
+  }
+  // "order 3 1 2", "is order me: 2,1,3"
+  if (RE_SEQ_WORD.test(t) && nums.length >= 2 && new Set(nums).size === nums.length && !RE_SEQ_FRONT.test(t.replace(/\d+/g, '')) ) {
+    return out(nums);
+  }
+  // "3 ko pehle", "photo 3 sabse last me"
+  if (nums.length <= 3 && new Set(nums).size === nums.length && (RE_PUT.test(t) || RE_SEQ_WORD.test(t) || /\b(me|mein|par|pe|rakho|sabse|to)\b/.test(t))) {
+    if (RE_SEQ_END.test(t) && !RE_SEQ_FRONT.test(t)) return out([...cur.filter(k => !nums.includes(k)), ...nums]);
+    if (RE_SEQ_FRONT.test(t) && !RE_SEQ_END.test(t)) return out([...nums, ...cur.filter(k => !nums.includes(k))]);
+  }
+  return undefined;
 }
 
 /* ---------------- vocabulary / understanding ---------------- */
@@ -92,7 +158,7 @@ function understoodShare(s: string): number {
   const words = s.split(/[^a-z0-9]+/).filter(Boolean);
   if (!words.length) return 1;
   const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal)$/.test(w)
+    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab)$/.test(w)
     || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
   return known.length / words.length;
 }
@@ -163,6 +229,17 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
       continue;
     }
     if (p.kind === 'turns') { if (typeof args[p.name] !== 'string') args[p.name] = p.default; continue; }
+    if (p.kind === 'sequence') {
+      const n = files.filter(isImageFile).length;
+      let v = readSequence(s, n, String(args[p.name] || ''));
+      if (v === undefined && ai && typeof ai[p.name] === 'string') { const av = cleanSequence(ai[p.name], n); if (av) v = av; }
+      // a named order (reverse / by name / same order) replaces a custom one
+      if (v === undefined && (changed.includes('order') || def.params.find(x => x.name === 'order')?.read?.(s))) v = '';
+      if (v !== undefined && v !== args[p.name]) changed.push(p.name);
+      if (v !== undefined) args[p.name] = v;
+      if (typeof args[p.name] !== 'string') args[p.name] = p.default;
+      continue;
+    }
     // pages
     let req: PageRequest | null = extractPageRequest(text, total);
     if (!req && ai && typeof ai[p.name] === 'string' && String(ai[p.name]).trim()) {
@@ -227,6 +304,8 @@ function replaceNumbers(text: string, from: string, to: string): string {
 /* ---------------- the local resolver ---------------- */
 
 const RE_PDF_ONLY_WORDS = /\b(pages?|pg|pno|panna|panne|safha)\b/;
+const RE_IMG_SETTING_WORDS = /\b(size|saiz|margin|border|order|kram|sequence)\b/;
+const RE_SIZE_ONLY = /\b(page\s*(?:ka\s+)?size|size|saiz)\b/;
 /** Spot a request whose tool doesn't fit the attached files, e.g. "page 2 as PNG" on a photo. */
 export function fileMismatch(
   s: string, files: FileInfo[], pageReq: unknown, scores: Map<string, number>,
@@ -237,7 +316,10 @@ export function fileMismatch(
   const pdfTool = scores.get('pdf_to_image') || 0;
   const imgTool = scores.get('images_to_pdf') || 0;
   const n = files.length;
-  if (hasImg && !hasPdf) {
+  // "page size same as image", "page order ulta", "pages landscape" = Images to PDF settings, not PDF pages
+  const imgDef = getTool('images_to_pdf');
+  const imgSetting = !!imgDef?.params.some(p => p.kind === 'enum' && p.read?.(s)) || RE_IMG_SETTING_WORDS.test(s);
+  if (hasImg && !hasPdf && !(imgSetting && !/\bpdf\s*(?:2|to|->|→|se)\s*(images?|jpe?g|png|photos?)\b/.test(s))) {
     const many = n > 1;
     const what = many ? 'images, not a PDF' : 'an image, not a PDF';
     if (pageReq || RE_PDF_ONLY_WORDS.test(s)) {
@@ -410,6 +492,19 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note }, 'orientation');
   }
 
+  // custom photo order: "photo 3 ko pehle", "2 aur 3 swap", "order 3 1 2", "3 ko last me"
+  if (imgFiles.length > 1 && !files.some(isPdfFile)) {
+    const prevArgs = previous?.tool === 'images_to_pdf' ? (previous.args as any) : null;
+    const seq = readSequence(s, imgFiles.length, prevArgs?.sequence || '');
+    if (seq !== undefined) {
+      const args: any = { ...DEFAULT_IMG_ARGS, turns: '', ...(prevArgs || {}), order: 'as_uploaded', sequence: seq };
+      const ps = readPageSize(s); if (ps) args.pageSize = ps;
+      const plan = sanitizePlan({ tool: 'images_to_pdf', args }, files)!;
+      const order = (plan.args as any).sequence || Array.from({ length: imgFiles.length }, (_, i) => i + 1).join(',');
+      return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: `New photo order: ${order.replace(/,/g, ', ')}.` }, 'sequence');
+    }
+  }
+
   // rotating is not a tool yet, but a page can be turned landscape / portrait
   if (imgFiles.length && !files.some(isPdfFile) && /\b(rotate|rotation|ghumao|ghuma do|ghuma|ghumana|palto|palat do|ulta karo page|flip)\b/.test(s)) {
     return R('NEEDS_CLARIFICATION', reply('Rotate is coming soon. Try "page 2 landscape" or "page 2 portrait".'), 'rotate_images');
@@ -447,6 +542,15 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   const go = RE_GO.test(s) || !s;
   const unsupported = RE_UNSUPPORTED.test(s);
   const signals = anyToolWord || !!pageReq || anySetting || go;
+
+  // "page size" with no value: ask locally (photos), or explain (PDF to Image keeps page size)
+  const onlyImgs = imgFiles.length > 0 && !files.some(isPdfFile);
+  if (RE_SIZE_ONLY.test(s) && !pageReq) {
+    if (onlyImgs && !readPageSize(s) && !readOrientation(s) && !readOrder(s)) return R('NEEDS_CLARIFICATION', reply('Page size: say "A4" or "same as image".'), 'ask_page_size');
+    if (!imgFiles.length && files.some(isPdfFile) && !getTool('pdf_to_image')?.params.some(p => p.kind === 'enum' && p.read?.(s))) {
+      return R('RESOLVED', reply('PDF to Image keeps each page\'s own size. You can pick JPG or PNG and the quality.'), 'pdf_page_size');
+    }
+  }
 
   const relevant = files.length ? tools.filter(t => files.some(t.accepts)) : tools;
   const relevantScore = Math.max(0, ...relevant.map(t => scores.get(t.id) || 0));

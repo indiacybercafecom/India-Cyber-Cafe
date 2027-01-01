@@ -10,7 +10,7 @@ import {
 export {
   checkPlan, guessIntent, sanitizePlan, isPdfFile, isImageFile, normaliseText, pagesFromText, describePlan,
   extractPageRequest, applyPages, normalisePages, parsePages, formatPages, resolveLocal, createChatState, commitTurn, setPlan,
-  listTools, getTool, registerTool, readCommand,
+  listTools, getTool, registerTool, readCommand, defaultArgs,
 } from '../server/toolsPlanCore';
 export type { ChatCommand, ToolId, PdfToImageArgs, ImagesToPdfArgs, ToolPlan, IntentResult, FileInfo, ChatState, LocalStatus, ToolDefinition } from '../server/toolsPlanCore';
 

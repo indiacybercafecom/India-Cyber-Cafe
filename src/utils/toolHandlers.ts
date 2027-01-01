@@ -43,8 +43,10 @@ registerToolHandler('pdf_to_image', async (plan, ctx) => {
 registerToolHandler('images_to_pdf', async (plan, ctx) => {
   if (plan.tool !== 'images_to_pdf') throw new Error('Wrong tool');
   let imgs = ctx.files.filter(f => isImageFile(f));
-  if (plan.args.order === 'reverse') imgs = [...imgs].reverse();
-  if (plan.args.order === 'by_name') imgs = [...imgs].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const seq = (plan.args.sequence || '').split(',').filter(Boolean).map(Number);
+  if (seq.length === imgs.length && seq.every(k => imgs[k - 1])) imgs = seq.map(k => imgs[k - 1]);
+  else if (plan.args.order === 'reverse') imgs = [...imgs].reverse();
+  else if (plan.args.order === 'by_name') imgs = [...imgs].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   ctx.onProgress('Creating PDF', 0, imgs.length);
   const base = plan.args.orientation || 'auto';
   const turns = new Map((plan.args.turns || '').split(',').filter(Boolean).map(t => [Number(t.split(':')[0]), t.endsWith('L') ? 'landscape' as const : 'portrait' as const]));

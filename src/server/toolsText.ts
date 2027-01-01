@@ -14,7 +14,7 @@
 
 export type ToolId = 'pdf_to_image' | 'images_to_pdf';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
-export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name' }
+export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs };
@@ -52,6 +52,7 @@ export const VOCAB = new Set<string>([
   'image', 'make', 'create', 'together', 'clear', 'select', 'pehle', 'wali', 'wala', 'rakho', 'wapas', 'chhod', 'alag', 'mein', 'change',
   'pehli', 'pahli', 'pehla', 'pahla', 'dusri', 'doosri', 'dusra', 'doosra', 'teesri', 'teesra', 'tisri', 'chauthi', 'chautha', 'aakhri', 'akhri', 'balki', 'bulki',
   'landscape', 'portrait', 'horizontal', 'vertical', 'khada', 'khadi', 'khade', 'aadi', 'aada', 'aade', 'orientation', 'rotate',
+  'margin', 'border', 'paper',
   'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -317,7 +318,7 @@ export const readQuality = (s: string) => pickLast<'normal' | 'high'>(s, [
   [/\b(high|hd|best|clear|sharp|achha|acha|badhiya|bdhiya|full quality|print)\b/, 'high'],
 ]);
 export const readPageSize = (s: string) => pickLast<'a4' | 'fit'>(s, [
-  [/\b(fit|same size|same as image|original|asli|image size|photo size|no margin|without margin|full page|full size)\b/, 'fit'],
+  [/\b(fit|same size|size same|same as (?:the )?(?:images?|photos?|pics?|pictures?)|original|asli|(?:images?|photos?|pics?|tasveer)\s*(?:(?:ke|ki|ka)\s+)?(?:jaisa|jaisi|jaise|jitna|jitni|jitne|barabar|size|saiz|naap)|no margin|without margin|bina margin|no border|bina border|(?:white\s+|safed\s+)?(?:margin|border|kinara|space)\s+(?:mat|nahi|nhi|na|nai|no|hatao|hata do|hata|remove|nikalo|nikal do|khatam)|full page|full size)\b/, 'fit'],
   [/\ba4\b/, 'a4'],
 ]);
 export const readOrientation = (s: string) => pickLast<'auto' | 'portrait' | 'landscape'>(s, [
@@ -327,7 +328,7 @@ export const readOrientation = (s: string) => pickLast<'auto' | 'portrait' | 'la
 ]);
 export const readOrder = (s: string) => pickLast<'as_uploaded' | 'reverse' | 'by_name'>(s, [
   [/\b(reverse|reversed|ulta|ulte|ulti|opposite|backwards?|last to first|piche se|peeche se)\b/, 'reverse'],
-  [/\b(by name|name wise|naam se|naam ke|alphabetical|a to z|a-z|sort)\b/, 'by_name'],
+  [/\b(by name|name wise|naam se|naam ke|name ke|naam ke hisa+b se|according to name|alphabetical|a to z|a-z|sort)\b/, 'by_name'],
   [/\b(same order|as uploaded|jaise|wahi order|original order|seedha|sidha)\b/, 'as_uploaded'],
 ]);
 

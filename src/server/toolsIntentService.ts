@@ -43,6 +43,9 @@ Rules:
 - Pages: list EVERY page this message mentions. "page 2 and page 3" -> "2,3"; "page 2 aur 5" -> "2,5"; "2 se 5" / "2 to 5" -> "2-5". Never invent pages.
 - pages_mode: "only/sirf/bas/just page 7 and 8" -> replace; "page 5 bhi / also 5 / add 5" -> add; "page 3 hatao / remove 3 / except 3 / 3 chhod ke" -> remove.
 - Keep the same tool as the current settings unless the user clearly asks for the other one.
+- images_to_pdf settings: pageSize ("same as image", "image jitna", "no margin" -> fit; "A4" -> a4), orientation, order, sequence.
+- sequence = custom photo order as uploaded photo numbers, e.g. "photo 3 ko pehle" with 4 photos -> "3,1,2,4"; "2 aur 3 swap" -> "1,3,2,4". Only when the message changes the order.
+- Words like "page size", "page order" with photos attached are images_to_pdf settings, NOT PDF pages.
 - Reply text: ALWAYS simple, short English (max 2 short sentences, easy words, no Hindi, no Hinglish, no Devanagari), even when the user writes in Hindi or Hinglish. You understand the user; the user reads simple English.`;
 
 /* ---------------- validation (code double-checks the AI) ---------------- */

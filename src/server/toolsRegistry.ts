@@ -17,7 +17,7 @@ export type ParamValue = string | number;
 export interface ToolParam {
   name: string;
   /** enum: one of `values`; pages: a page selection merged with replace/add/remove. */
-  kind: 'enum' | 'pages' | 'turns';
+  kind: 'enum' | 'pages' | 'turns' | 'sequence';
   values?: readonly string[];
   default: string;
   description: string;
@@ -93,6 +93,7 @@ export const IMAGES_TO_PDF: ToolDefinition = {
     { name: 'orientation', kind: 'enum', values: ['auto', 'portrait', 'landscape'], default: 'auto', description: 'A4 page direction. auto = each page follows its photo (wide photo -> landscape), portrait = all pages standing, landscape = all pages sideways.', read: readOrientation, label: v => (v === 'portrait' ? 'Portrait' : v === 'landscape' ? 'Landscape' : 'Auto orientation') },
     { name: 'turns', kind: 'turns', default: '', description: 'Per-page orientation that overrides "orientation", e.g. "1:L,3:P" (L = landscape, P = portrait). Empty = none.', label: v => (v ? v.split(',').map(t => `Page ${t.split(':')[0]} ${t.endsWith('L') ? 'landscape' : 'portrait'}`).join(', ') : '') },
     { name: 'order', kind: 'enum', values: ['as_uploaded', 'reverse', 'by_name'], default: 'as_uploaded', description: 'Page order.', read: readOrder, label: v => (v === 'reverse' ? 'Reverse order' : v === 'by_name' ? 'By name' : 'Same order') },
+    { name: 'sequence', kind: 'sequence', default: '', description: 'Custom photo order: the uploaded photo numbers in the new order, e.g. "3,1,2" puts photo 3 first. Empty = follow "order".', label: v => (v ? `Order ${v.replace(/,/g, ' ')}` : '') },
   ],
   intentPatterns: [
     /\b(to|into|in|as|me|mein|main|ko|ek|one|single)\s+(an?\s+|ek\s+|one\s+|single\s+)?pdf\b/,
@@ -140,6 +141,8 @@ export function geminiToolDeclarations() {
       properties: Object.fromEntries([
         ...def.params.filter(p => p.kind !== 'turns').map(p => [p.name, p.kind === 'enum'
           ? { type: 'string', enum: p.values, description: `${p.description} Only if the user asks for it in THIS message.` }
+          : p.kind === 'sequence'
+          ? { type: 'string', description: `${p.description} Only if the user asks to change the photo order in THIS message.` }
           : { type: 'string', description: `${p.description} Only the pages mentioned in THIS message. Omit if not mentioned.` }]),
         ...(def.params.some(p => p.kind === 'pages') ? [['pages_mode', { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages; add = keep previous and add; remove = previous minus these.' }]] : []),
         ...(def.input.single ? [['fileIndex', { type: 'integer', description: 'Index (0-based) of the file to use.' }]] : []),

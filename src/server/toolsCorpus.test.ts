@@ -186,3 +186,59 @@ test('PDF: "photo 2" means page 2; mixed Hindi + Hinglish message', () => {
   assert.equal(args(img).turns, '1:L');
   assert.match((img.result as any).note, /tap ×/);
 });
+
+/* ---------- Images to PDF: page size / order words are settings, not PDF pages (screenshot bug 2027-01-01) ---------- */
+const IMG5: FileInfo[] = [1, 2, 3, 4, 5].map(i => ({ name: `p${i}.png`, type: 'image/png', size: 10 }));
+const IMG_SETTINGS: [string, Record<string, string>][] = [
+  ['page size same as image rahe', { pageSize: 'fit' }], ['page size same as image', { pageSize: 'fit' }], ['same as image', { pageSize: 'fit' }],
+  ['image jitna page', { pageSize: 'fit' }], ['photo jitna bada page', { pageSize: 'fit' }], ['page size fit', { pageSize: 'fit' }],
+  ['page ka size image jaisa', { pageSize: 'fit' }], ['page size original rakho', { pageSize: 'fit' }], ['image ke size ka page', { pageSize: 'fit' }],
+  ['bina margin ke', { pageSize: 'fit' }], ['margin mat do', { pageSize: 'fit' }], ['margin hatao', { pageSize: 'fit' }], ['white border nahi chahiye', { pageSize: 'fit' }],
+  ['same size as photo', { pageSize: 'fit' }], ['photo ke size me', { pageSize: 'fit' }], ['page size image ke barabar', { pageSize: 'fit' }], ['size same rakho', { pageSize: 'fit' }],
+  ['a4 nahi image size', { pageSize: 'fit' }], ['fit nahi a4', { pageSize: 'a4' }], ['page size a4', { pageSize: 'a4' }], ['a4 size page', { pageSize: 'a4' }],
+  ['page a4 rakho', { pageSize: 'a4' }], ['a4 paper par', { pageSize: 'a4' }], ['pdf bana do page size same as image', { pageSize: 'fit' }],
+  ['page order ulta', { order: 'reverse' }], ['pages reverse order me', { order: 'reverse' }], ['page ka order naam se', { order: 'by_name' }], ['naam ke hisab se order', { order: 'by_name' }],
+  ['page portrait rakho', { orientation: 'portrait' }], ['sab page landscape me', { orientation: 'landscape' }],
+];
+test('Images to PDF: page size / order phrases never turn into "upload a PDF"', () => {
+  for (const [msg, want] of IMG_SETTINGS) {
+    const o = one(msg, IMG5);
+    assert.equal(o.status, 'RESOLVED', `${msg} -> ${o.reason}`);
+    assert.equal((o.result as any).plan?.tool, 'images_to_pdf', msg);
+    for (const [k, v] of Object.entries(want)) assert.equal(args(o)?.[k], v, `${msg}: ${k}`);
+  }
+});
+test('screenshot bug: after making a PDF, "page size same as image rahe" stays Images to PDF', () => {
+  let st = createChatState();
+  for (const m of ['pdf bana do', 'ok', 'page size same as image rahe']) {
+    const o = resolveLocal(m, IMG5, st);
+    st = commitTurn(st, m, o.result, o.status, 'local');
+    if (m.startsWith('page')) { assert.equal((o.result as any).plan?.tool, 'images_to_pdf'); assert.equal(args(o).pageSize, 'fit'); }
+  }
+});
+test('"page size" alone asks locally; PDF explains page size', () => {
+  const a = one('page size', IMG5);
+  assert.equal(a.reason, 'ask_page_size');
+  const b = one('page size same rakho', [{ name: 'a.pdf', type: 'application/pdf', size: 1, pages: 3 }]);
+  assert.equal(b.reason, 'pdf_page_size');
+});
+
+/* ---------- Images to PDF: custom photo order (same as Move left / right on the page) ---------- */
+const SEQ: [string[], string][] = [
+  [['photo 3 ko pehle rakho'], '3,1,2,4,5'], [['3 ko pehle'], '3,1,2,4,5'], [['3rd photo sabse pehle'], '3,1,2,4,5'], [['1 ko last me'], '2,3,4,5,1'],
+  [['pehli photo ko last me'], '2,3,4,5,1'], [['2 aur 3 swap karo'], '1,3,2,4,5'], [['photo 1 aur 5 ki jagah badlo'], '5,2,3,4,1'],
+  [['order 5 4 3 2 1'], '5,4,3,2,1'], [['order 3,1,2'], '3,1,2,4,5'], [['3 ko 1 ke baad'], '1,3,2,4,5'], [['5 ko 2 se pehle'], '1,5,2,3,4'],
+  [['move 4 to first'], '4,1,2,3,5'], [['put photo 2 at the end'], '1,3,4,5,2'], [['photo 4 after 1'], '1,4,2,3,5'],
+  [['3 ko pehle', '1 ko last me'], '3,2,4,5,1'], [['3 ko pehle', 'ulta karo'], ''], [['order 2 1', 'same order'], ''], [['3 ko pehle', 'a4 landscape'], '3,1,2,4,5'],
+];
+test('Images to PDF: custom photo order from chat', () => {
+  for (const [turns, want] of SEQ) {
+    let st = createChatState(); let o: any;
+    for (const m of turns) { o = resolveLocal(m, IMG5, st); st = commitTurn(st, m, o.result, o.status, 'local'); }
+    assert.equal(o.result.plan?.args?.sequence, want, turns.join(' | '));
+  }
+  for (const m of ['1 ko landscape', 'page 2 landscape', 'pehli photo landscape', 'pdf bana do', 'a4 me', 'last page landscape', 'first image landscape']) {
+    const o: any = one(m, IMG5);
+    assert.ok(!o.result.plan?.args?.sequence, `${m} must not reorder`);
+  }
+});

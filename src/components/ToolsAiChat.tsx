@@ -7,7 +7,7 @@ import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
   checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatStats, isPdfFile, isToolsDebug,
-  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand,
+  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand, getTool, defaultArgs,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
@@ -26,6 +26,7 @@ type Msg =
 
 // "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
 const RE_USE_RESULT = /\b(result|output|jo\s+(?:\w+\s+){0,3}(bani|bana|bane|banaya|banayi|banaye|banai|mili|mila|diya|di|diye|aaya|aayi|aya|ayi|nikla|nikli)|(?:abhi|just|recently)\s+(?:wal[aei]|made|bani|banaya|banayi|banaye|created)|made\s+(?:pdf|file|images?)|tumne\s+(?:jo\s+)?bana\w*|banaye\s+ho|banaya\s+(?:hai|tha|ho)|isi|wahi|same\s+(file|pdf))\b/i;
+const RE_WRONG_FILE_REASON = /^(image_has_no_pages|image_for_pdf_tool|pdf_for_image_tool)$/;
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function fmtSize(bytes: number) {
@@ -60,7 +61,7 @@ function Toggle<T extends string>({ value, options, onChange }: { value: T; opti
   );
 }
 
-function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan) => void }) {
+function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: (p: ToolPlan) => void; names?: string[] }) {
   if (plan.tool === 'pdf_to_image') {
     const a = plan.args;
     return (
@@ -77,7 +78,35 @@ function PlanEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
       <Toggle value={a.pageSize} options={[['a4', 'A4'], ['fit', 'Same as image']]} onChange={v => onChange({ ...plan, args: { ...a, pageSize: v } })} />
       {a.pageSize === 'a4' && <Toggle value={a.orientation || 'auto'} options={[['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]} onChange={v => onChange({ ...plan, args: { ...a, orientation: v } })} />}
-      <Toggle value={a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v } })} />
+      <Toggle value={a.sequence ? ('custom' as any) : a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v, sequence: '' } })} />
+      {names.length > 1 && <PhotoOrder names={names} sequence={a.sequence || ''} onChange={seq => onChange({ ...plan, args: { ...a, order: 'as_uploaded', sequence: seq } })} />}
+    </div>
+  );
+}
+
+/** Same as the Images to PDF page: move photos left / right to set the page order (chat keeps it as "sequence"). */
+function PhotoOrder({ names, sequence, onChange }: { names: string[]; sequence: string; onChange: (seq: string) => void }) {
+  const n = names.length;
+  const cur = (sequence && sequence.split(',').length === n ? sequence.split(',').map(Number) : Array.from({ length: n }, (_, i) => i + 1));
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= n) return;
+    const next = [...cur]; [next[i], next[j]] = [next[j], next[i]];
+    onChange(next.every((k, x) => k === x + 1) ? '' : next.join(','));
+  };
+  return (
+    <div className="sm:col-span-2 space-y-1.5">
+      <p className="text-xs font-bold text-slate-500">Page order</p>
+      <ol className="no-scrollbar flex gap-1.5 overflow-x-auto list-none p-0 m-0">
+        {cur.map((k, i) => (
+          <li key={k} className="shrink-0 flex items-center gap-1 rounded-xl border border-line bg-white px-1.5 py-1 text-xs text-navy">
+            <button type="button" aria-label={`Move photo ${k} left`} disabled={i === 0} onClick={() => move(i, -1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronLeft className="w-4 h-4 mx-auto" /></button>
+            <span className="font-semibold">{i + 1}.</span>
+            <span className="max-w-[7rem] truncate" title={names[k - 1]}>{names[k - 1]}</span>
+            <button type="button" aria-label={`Move photo ${k} right`} disabled={i === n - 1} onClick={() => move(i, 1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronRight className="w-4 h-4 mx-auto" /></button>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -261,7 +290,8 @@ export function ToolsAiChat() {
     try {
       let u = await understand(said, infos(current), chat.current);
       // attached files can't do it, but the file we just made can -> use that (no need to say "result")
-      if (!chained && u.result.kind === 'reply' && lastOut.current.length && files.length) {
+      // only when the engine said the files are the wrong kind (not for a question or a setting it asks about)
+      if (!chained && u.result.kind === 'reply' && lastOut.current.length && files.length && RE_WRONG_FILE_REASON.test(u.reason)) {
         const viaOut = lastOut.current.map(a => ({ ...a, id: uid() }));
         const u2 = resolveLocal(said, infos(viaOut), chat.current); // local only, never a second AI call
         if (u2.result.kind === 'plan') { u = { result: u2.result, status: u2.status, handledBy: 'LOCAL ENGINE', reason: u2.reason }; current = viaOut; chained = true; setFiles(viaOut); }
@@ -282,9 +312,8 @@ export function ToolsAiChat() {
 
   const pickTool = (tool: ToolPlan['tool']) => {
     const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
-    const plan: ToolPlan = prev ? prev : tool === 'pdf_to_image'
-      ? { tool, args: { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 } }
-      : { tool, args: { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' } };
+    const def = getTool(tool);
+    const plan: ToolPlan = prev ? prev : ({ tool, args: def ? defaultArgs(def) : {} } as unknown as ToolPlan);
     const r = checkPlan(plan, infos());
     if (r.kind === 'plan') chat.current = setPlan(chat.current, r.plan);
     handle(r);
@@ -384,7 +413,7 @@ export function ToolsAiChat() {
                   ))}
                 </div>
                 {m.state === 'ready' && editing === m.id && (
-                  <PlanEditor plan={m.plan} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
+                  <PlanEditor plan={m.plan} names={files.filter(f => f.file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.file.name)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
