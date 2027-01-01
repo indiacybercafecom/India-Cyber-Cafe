@@ -261,19 +261,30 @@ export function validateIloveCommand(
   const knownIds = new Set(availableFiles.map(f => f.id));
   const chosenIds = (cmd.f || []).filter(id => knownIds.has(id));
   const fallbackIds = activeIds.filter(id => knownIds.has(id));
-  const fileIds = chosenIds.length
-    ? [...new Set(chosenIds)]
-    : (spec.allowUrl && typeof params.url === 'string' && params.url.trim())
-      ? []
+  const rawUrl = typeof params.url === 'string' ? params.url.trim() : '';
+  const fileIds = (spec.allowUrl && rawUrl)
+    ? []
+    : chosenIds.length
+      ? [...new Set(chosenIds)]
       : fallbackIds.length
         ? fallbackIds
         : availableFiles.slice(-1).map(f => f.id);
 
-  if (cmd.e && !params.url) {
+  if (cmd.e && !rawUrl) {
     return { group: spec.group, tool: cmd.t, label: spec.label, params, fileIds, error: cmd.e };
   }
-  if (spec.allowUrl && typeof params.url === 'string' && params.url.trim()) {
-    if (!isSafePublicHttpUrl(params.url)) {
+  if (spec.allowUrl) {
+    if (!rawUrl) {
+      return {
+        group: spec.group,
+        tool: cmd.t,
+        label: spec.label,
+        params,
+        fileIds,
+        error: `iLoveAPI's ${spec.label} only works with a live website URL, not an uploaded HTML file. Try: /ilovepdf ${cmd.t === 'htmlimage' ? 'html to image' : 'html to pdf'} https://example.com`,
+      };
+    }
+    if (!isSafePublicHttpUrl(rawUrl)) {
       return {
         group: spec.group,
         tool: cmd.t,
@@ -284,11 +295,9 @@ export function validateIloveCommand(
       };
     }
   } else if (fileIds.length < spec.minFiles) {
-    const needMsg = spec.allowUrl
-      ? `Attach an HTML file or include a website URL for ${spec.label}.`
-      : spec.minFiles >= 2
-        ? `${spec.label} needs at least ${spec.minFiles} files. Attach more files and try again.`
-        : `Attach a file (or have one saved in chat) to run ${spec.label}.`;
+    const needMsg = spec.minFiles >= 2
+      ? `${spec.label} needs at least ${spec.minFiles} files. Attach more files and try again.`
+      : `Attach a file (or have one saved in chat) to run ${spec.label}.`;
     return { group: spec.group, tool: cmd.t, label: spec.label, params, fileIds, error: needMsg };
   }
   if (spec.needsPassword && (!params.password || !String(params.password).trim())) {
@@ -597,10 +606,16 @@ async function readIloveError(res: Response, fallback: string): Promise<string> 
   const txt = await res.text().catch(() => '');
   try {
     const j = JSON.parse(txt);
-    const paramMsg = j?.error?.param ? Object.values(j.error.param).flat().join(' ') : '';
-    return String(j?.error?.message || paramMsg || j?.message || fallback).slice(0, 260);
+    const paramMsg = j?.error?.param
+      ? Object.entries(j.error.param)
+          .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : String(v)}`)
+          .join('; ')
+      : '';
+    const baseMsg = String(j?.error?.message || j?.message || fallback).trim();
+    if (paramMsg && !baseMsg.includes(paramMsg)) return `${baseMsg} (${paramMsg})`.slice(0, 320);
+    return (baseMsg || paramMsg || fallback).slice(0, 320);
   } catch {
-    return txt.slice(0, 260) || fallback;
+    return txt.slice(0, 320) || fallback;
   }
 }
 
@@ -650,7 +665,13 @@ async function runIloveTask(
   // Step 2: Upload files (or cloud_file URL for htmlpdf / htmlimage)
   const uploaded: Array<{ server_filename: string; filename: string }> = [];
   const rawUrl = typeof params.url === 'string' ? params.url.trim() : '';
-  if (spec.allowUrl && rawUrl && files.length === 0) {
+  if (spec.allowUrl && !rawUrl) {
+    throw Object.assign(
+      new Error(`iLoveAPI's ${spec.label} only supports a live website URL, not an uploaded HTML file. Try: /ilovepdf ${tool === 'htmlimage' ? 'html to image' : 'html to pdf'} https://example.com`),
+      { code: 'URL_REQUIRED', status: 400 },
+    );
+  }
+  if (spec.allowUrl && rawUrl) {
     if (!isSafePublicHttpUrl(rawUrl)) {
       throw Object.assign(new Error('Please provide a valid public http:// or https:// URL.'), { code: 'INVALID_URL', status: 400 });
     }
