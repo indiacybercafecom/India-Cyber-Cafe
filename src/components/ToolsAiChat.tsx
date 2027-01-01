@@ -14,6 +14,7 @@ import { getToolHandler, type ToolOutput } from '../utils/toolHandlers';
 import { useNavigate } from 'react-router-dom';
 import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
 import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps, type StoredFileRecord } from '../utils/toolsChatStore';
+import { parseIloveSlashCommand, planIloveCommand, runIloveCommand } from '../utils/iloveApi';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
@@ -653,6 +654,134 @@ export function ToolsAiChat() {
       push({ id: uid(), role: 'bot', text: formatStats(await fetchServerStats()) });
       return;
     }
+    // Independent /ilovepdf command powered by iLoveAPI (completely separate from local browser tools).
+    const ilove = parseIloveSlashCommand(message);
+    if (ilove.isIlove) {
+      const draftSnapshot = draftFiles;
+      const userMsgId = uid();
+      if (draftSnapshot.length) {
+        setDraftFiles([]);
+        registerUploadBatch(draftSnapshot, userMsgId);
+      }
+      const activeIdsNow = draftSnapshot.length ? draftSnapshot.map(f => f.id) : currentActiveIds();
+      push({
+        id: userMsgId,
+        role: 'user',
+        text: message,
+        files: draftSnapshot.length ? draftSnapshot.map(f => f.file.name) : [],
+        fileIds: draftSnapshot.length ? draftSnapshot.map(f => f.id) : undefined,
+      });
+      setText('');
+      if (!ilove.prompt) {
+        push({
+          id: uid(),
+          role: 'bot',
+          text: 'Add a command after /ilovepdf — e.g. "/ilovepdf compress this pdf", "/ilovepdf word to pdf", "/ilovepdf ocr hindi", "/ilovepdf remove background", or "/ilovepdf resize 800x600".',
+        });
+        return;
+      }
+      const abortCtrl = new AbortController();
+      runAbortRef.current = abortCtrl;
+      const progId = uid();
+      setBusy(true);
+      sending.current = true;
+      push({ id: progId, role: 'progress', text: 'Reading command', done: 0, total: 0 });
+      try {
+        const catalog = toCatalogEntries().map(c => ({
+          id: c.id,
+          name: c.name,
+          type: c.type,
+          size: c.size,
+          origin: c.origin,
+        }));
+        const planned = await planIloveCommand(ilove.prompt, catalog, activeIdsNow, abortCtrl.signal);
+        if (planned.ok === false) {
+          setMsgs(prev => prev.filter(m => m.id !== progId));
+          push({ id: uid(), role: 'bot', text: planned.error });
+          return;
+        }
+        const plan = planned.plan;
+        const selectedIds = plan.fileIds.filter(id => fileRecordsRef.current.has(id));
+        if (!draftSnapshot.length && selectedIds.length) {
+          const names = fileNamesForIds(selectedIds);
+          patch(userMsgId, m => (m.role === 'user' ? { ...m, fileIds: selectedIds, files: names } : m));
+        }
+        const selectedFiles = hydrateFiles(selectedIds).map(f => f.file);
+        patch(progId, m => (m.role === 'progress' ? { ...m, text: `Running ${plan.label}`, done: 0, total: 0 } : m));
+        const executed = await runIloveCommand(plan, selectedFiles, abortCtrl.signal);
+        setMsgs(prev => prev.filter(m => m.id !== progId));
+        if (executed.ok === false) {
+          push({ id: uid(), role: 'bot', text: executed.error });
+          return;
+        }
+        const out = executed.result;
+        const outMsgId = uid();
+        const opLabel = `${out.label} (iLoveAPI)`;
+        const pdfItems = out.outputs.filter(f => f.mime === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+        const imgItems = out.outputs.filter(f => f.mime.startsWith('image/'));
+        const otherItems = out.outputs.filter(f => !pdfItems.includes(f) && !imgItems.includes(f));
+        const producedForVault: Attached[] = [];
+
+        if (pdfItems.length) {
+          for (const item of pdfItems) {
+            const pdfFile = new File([item.blob], item.name, { type: 'application/pdf' });
+            const pages = await countPdfPages(pdfFile).catch(() => 1);
+            producedForVault.push({ id: uid(), file: pdfFile, pages });
+            push({ id: uid(), role: 'pdf', blob: item.blob, name: item.name, pages });
+          }
+        }
+        if (imgItems.length) {
+          const pages: RenderedPage[] = imgItems.map((item, idx) => {
+            const url = URL.createObjectURL(item.blob);
+            urls.current.push(url);
+            producedForVault.push({ id: uid(), file: new File([item.blob], item.name, { type: item.mime }) });
+            return { index: idx + 1, url, blob: item.blob };
+          });
+          const firstName = imgItems[0].name;
+          const ext = (firstName.split('.').pop() || 'png').toLowerCase();
+          const base = imgItems.length === 1 ? baseName(firstName) : baseName(out.downloadName);
+          push({ id: outMsgId, role: 'images', pages, ext, base });
+        }
+        if (otherItems.length) {
+          for (const item of otherItems) {
+            producedForVault.push({ id: uid(), file: new File([item.blob], item.name, { type: item.mime }) });
+            push({ id: uid(), role: 'file', blob: item.blob, name: item.name, meta: fmtSize(item.size || item.blob.size) });
+          }
+        }
+        if (out.isZip && out.zipBlob) {
+          push({
+            id: uid(),
+            role: 'file',
+            blob: out.zipBlob,
+            name: out.downloadName,
+            meta: out.outputs.length
+              ? `ZIP archive · ${out.outputs.length} files · ${fmtSize(out.zipBlob.size)}`
+              : `ZIP archive · ${fmtSize(out.zipBlob.size)}`,
+          });
+          if (!producedForVault.length) {
+            producedForVault.push({ id: uid(), file: new File([out.zipBlob], out.downloadName, { type: 'application/zip' }) });
+          }
+        } else if (!out.outputs.length) {
+          push({ id: uid(), role: 'bot', text: `${out.label} finished, but no output file was returned.` });
+        }
+        if (producedForVault.length) {
+          registerOutputBatch(producedForVault, selectedIds, opLabel, outMsgId);
+        }
+        showToast(`${out.label} done`);
+      } catch (e: any) {
+        setMsgs(prev => prev.filter(m => m.id !== progId));
+        push({
+          id: uid(),
+          role: 'bot',
+          text: e?.name === 'AbortError' ? 'Cancelled.' : (e?.message || 'Could not complete /ilovepdf request.'),
+        });
+      } finally {
+        runAbortRef.current = null;
+        sending.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     // "start" / "ha karo start" / "cancel" / "change karo" act on the card that is waiting
     const cmd = readCommand(message);
     const pending = [...msgs].reverse().find(m => m.role === 'plan' && m.state === 'ready') as Extract<Msg, { role: 'plan' }> | undefined;
@@ -1263,7 +1392,7 @@ export function ToolsAiChat() {
           className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
           <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
         </button>
-        <input ref={inputRef} type="file" multiple accept={acceptAttr || undefined} className="hidden"
+        <input ref={inputRef} type="file" multiple accept={parseIloveSlashCommand(text).isIlove ? undefined : (acceptAttr || undefined)} className="hidden"
           onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
       </form>
 

@@ -10,6 +10,7 @@ import { syncAllPublicJson, syncDataType, initializePublicDataOnStartup } from "
 import { getMetadataForUrl, injectOpenGraphMetadata, isSocialCrawler } from "./src/server/shareMetadata.js";
 import { driveRouter } from "./src/server/driveRoutes.js";
 import { createToolsIntentRouter } from "./src/server/toolsIntentService.js";
+import { createIloveApiRouter } from "./src/server/iloveApiService.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
 import { handleOgImageRequest, OG_IMAGE_PATH } from "./src/server/ogImageService.js";
 import { handleAdminImageUpload, handleAdminImageDelete } from "./src/server/adminImageService.js";
@@ -273,6 +274,8 @@ async function startServer() {
   app.use(createMobileAuthRouter());
   // AI helper for /tools: picks a tool + settings only (files never uploaded).
   app.use(createToolsIntentRouter());
+  // Independent /ilovepdf command proxy powered by iLoveAPI (iLovePDF + iLoveIMG).
+  app.use(createIloveApiRouter());
 
   const customImageUpload = multer({
     storage: multer.memoryStorage(),
