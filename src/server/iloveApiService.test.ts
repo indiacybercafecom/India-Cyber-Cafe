@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import {
+  apiHostFor,
+  clearIloveTokenCache,
   extractZipSafely,
   ILOVE_TOOLS,
   isAllowedIloveServer,
@@ -9,6 +11,7 @@ import {
   normalizeIloveServerOrigin,
   parseCompactCommandJson,
   resolveIloveLocal,
+  runIloveTask,
   sanitizeFilename,
   validateIloveCommand,
   type IloveFileMeta,
@@ -129,4 +132,126 @@ test('extractZipSafely unpacks valid files and skips macOS metadata', () => {
   assert.deepEqual(extracted.map(f => f.name).sort(), ['notes.txt', 'page-1.jpg', 'page-2.pdf']);
   assert.equal(extracted.find(f => f.name === 'page-1.jpg')?.mime, 'image/jpeg');
   assert.equal(extracted.find(f => f.name === 'page-2.pdf')?.mime, 'application/pdf');
+});
+
+test('iLoveIMG auth & start use api.ilovepdf.com and full upscaleimage workflow routes to dynamic iloveimg server', async () => {
+  assert.equal(apiHostFor('pdf'), 'https://api.ilovepdf.com');
+  assert.equal(apiHostFor('img'), 'https://api.ilovepdf.com');
+
+  const prevKey = process.env.ILOVEPDF_PUBLIC_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.ILOVEPDF_PUBLIC_KEY = 'test_public_key_placeholder';
+  clearIloveTokenCache();
+
+  const calls: Array<{ url: string; method: string; auth?: string; body?: string }> = [];
+  const fakeJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method || 'GET';
+    const headers = new Headers(init?.headers || {});
+    const bodyStr = typeof init?.body === 'string' ? init.body : undefined;
+    calls.push({ url, method, auth: headers.get('authorization') || undefined, body: bodyStr });
+
+    if (url === 'https://api.ilovepdf.com/v1/auth' && method === 'POST') {
+      assert.equal(headers.get('accept'), 'application/json');
+      assert.deepEqual(JSON.parse(bodyStr || '{}'), { public_key: 'test_public_key_placeholder' });
+      return new Response(JSON.stringify({ token: 'jwt_test_123' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'https://api.ilovepdf.com/v1/start/upscaleimage' && method === 'GET') {
+      assert.equal(headers.get('authorization'), 'Bearer jwt_test_123');
+      return new Response(JSON.stringify({ task: 'task_up_1', server: 'api30g.iloveimg.com', remaining_credits: 2465 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'https://api30g.iloveimg.com/v1/upload' && method === 'POST') {
+      assert.equal(headers.get('authorization'), 'Bearer jwt_test_123');
+      return new Response(JSON.stringify({ server_filename: 'srv_img_999.jpg' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'https://api30g.iloveimg.com/v1/process' && method === 'POST') {
+      const parsed = JSON.parse(bodyStr || '{}');
+      assert.equal(parsed.task, 'task_up_1');
+      assert.equal(parsed.tool, 'upscaleimage');
+      assert.equal(parsed.multiplier, 4);
+      assert.deepEqual(parsed.files, [{ server_filename: 'srv_img_999.jpg', filename: 'income.jpg' }]);
+      return new Response(JSON.stringify({ download_filename: 'income-upscaled.jpg' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'https://api30g.iloveimg.com/v1/download/task_up_1' && method === 'GET') {
+      return new Response(fakeJpg, {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg', 'content-disposition': 'attachment; filename="income-upscaled.jpg"' },
+      });
+    }
+    throw new Error(`Unexpected fetch: ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const file = {
+      originalname: 'income.jpg',
+      mimetype: 'image/jpeg',
+      buffer: Buffer.from(fakeJpg),
+    } as Express.Multer.File;
+    const out = await runIloveTask(ILOVE_TOOLS.upscaleimage, 'upscaleimage', [file], { multiplier: 4 });
+    assert.deepEqual(calls.map(c => `${c.method} ${c.url}`), [
+      'POST https://api.ilovepdf.com/v1/auth',
+      'GET https://api.ilovepdf.com/v1/start/upscaleimage',
+      'POST https://api30g.iloveimg.com/v1/upload',
+      'POST https://api30g.iloveimg.com/v1/process',
+      'GET https://api30g.iloveimg.com/v1/download/task_up_1',
+    ]);
+    assert.equal(out.downloadName, 'income-upscaled.jpg');
+    assert.equal(out.downloadMime, 'image/jpeg');
+    assert.equal(out.outputs.length, 1);
+    assert.equal(out.remainingCredits, 2465);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.ILOVEPDF_PUBLIC_KEY;
+    else process.env.ILOVEPDF_PUBLIC_KEY = prevKey;
+    clearIloveTokenCache();
+  }
+});
+
+test('Cloudflare HTML challenge on auth is rejected cleanly without leaking HTML', async () => {
+  const prevKey = process.env.ILOVEPDF_PUBLIC_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.ILOVEPDF_PUBLIC_KEY = 'test_public_key_placeholder';
+  clearIloveTokenCache();
+
+  globalThis.fetch = (async () =>
+    new Response('<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title></head><body>challenge</body></html>', {
+      status: 401,
+      headers: { 'content-type': 'text/html; charset=UTF-8' },
+    })) as typeof fetch;
+
+  try {
+    const file = {
+      originalname: 'income.jpg',
+      mimetype: 'image/jpeg',
+      buffer: Buffer.from([1, 2, 3]),
+    } as Express.Multer.File;
+    await assert.rejects(
+      () => runIloveTask(ILOVE_TOOLS.upscaleimage, 'upscaleimage', [file], { multiplier: 2 }),
+      (err: any) => {
+        assert.equal(err?.code, 'ILOVEAPI_CHALLENGE');
+        assert.match(String(err?.message || ''), /Cloudflare\/HTML challenge/i);
+        assert.doesNotMatch(String(err?.message || ''), /<!DOCTYPE/i);
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.ILOVEPDF_PUBLIC_KEY;
+    else process.env.ILOVEPDF_PUBLIC_KEY = prevKey;
+    clearIloveTokenCache();
+  }
 });

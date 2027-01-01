@@ -84,7 +84,18 @@ const COMPACT_SCHEMA = {
     },
     required: ['g', 't'],
 };
-const apiHostFor = (group) => group === 'img' ? 'https://api.iloveimg.com' : 'https://api.ilovepdf.com';
+// Official iLoveAPI Playground routes auth AND /v1/start/{tool} for PDF, Image, and Signature
+// through api.ilovepdf.com; upload/process/download then use the dynamic server returned by start
+// (e.g. api30g.iloveimg.com for iLoveIMG tools).
+const ILOVE_CONTROL_HOST = 'https://api.ilovepdf.com';
+export const apiHostFor = (_group) => ILOVE_CONTROL_HOST;
+function isHtmlPayload(contentType, body) {
+    const ct = String(contentType || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/xhtml'))
+        return true;
+    const lead = String(body || '').trimStart().slice(0, 120).toLowerCase();
+    return lead.startsWith('<!doctype html') || lead.startsWith('<html');
+}
 /* ---------------- helpers: security & validation ---------------- */
 export function sanitizeFilename(raw, fallback = 'output') {
     const base = path.basename(String(raw || fallback).replace(/\\/g, '/'));
@@ -681,6 +692,9 @@ async function parseIloveCommandWithGemini(prompt, files, activeIds) {
 }
 /* ---------------- iLoveAPI JWT token cache & 4-step runner ---------------- */
 const tokenCache = new Map();
+export function clearIloveTokenCache() {
+    tokenCache.clear();
+}
 function getIloveCredentials() {
     const publicKey = (process.env.ILOVEPDF_PUBLIC_KEY || '').trim();
     const secretKey = (process.env.ILOVEPDF_SECRET_KEY || '').trim();
@@ -688,33 +702,38 @@ function getIloveCredentials() {
     return { publicKey, secretKey, region };
 }
 async function fetchIloveToken(group, forceRefresh = false) {
-    const cached = tokenCache.get(group);
+    const authHost = apiHostFor(group);
+    const cached = tokenCache.get(authHost);
     if (!forceRefresh && cached && Date.now() < cached.expiresAt)
         return cached.token;
     const { publicKey } = getIloveCredentials();
     if (!publicKey) {
         throw Object.assign(new Error('iLoveAPI is not configured yet. Add ILOVEPDF_PUBLIC_KEY and ILOVEPDF_SECRET_KEY in Settings → Secrets.'), { code: 'ILOVEAPI_NOT_CONFIGURED', status: 503 });
     }
-    const res = await fetch(`${apiHostFor(group)}/v1/auth`, {
+    const res = await fetch(`${authHost}/v1/auth`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ public_key: publicKey }),
         signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text().catch(() => '');
+    const contentType = res.headers.get('content-type');
+    if (isHtmlPayload(contentType, text)) {
+        throw Object.assign(new Error(`iLoveAPI auth was blocked by a Cloudflare/HTML challenge (HTTP ${res.status}) on ${authHost}.`), { code: 'ILOVEAPI_CHALLENGE', status: 502 });
+    }
     let data = null;
     try {
         data = JSON.parse(text);
     }
     catch { /* ignore */ }
     if (!res.ok || !data?.token) {
-        const detail = data?.error?.message || data?.message || text.slice(0, 240) || `HTTP ${res.status}`;
+        const detail = data?.error?.message || data?.message || (text ? text.slice(0, 240) : `HTTP ${res.status}`);
         throw Object.assign(new Error(`iLoveAPI auth failed: ${detail}`), {
             code: 'ILOVEAPI_AUTH_FAILED',
             status: res.status === 401 || res.status === 403 ? 401 : 502,
         });
     }
-    tokenCache.set(group, { token: String(data.token), expiresAt: Date.now() + TOKEN_TTL_MS });
+    tokenCache.set(authHost, { token: String(data.token), expiresAt: Date.now() + TOKEN_TTL_MS });
     return String(data.token);
 }
 function buildProcessBody(tool, task, uploaded, rawParams) {
@@ -874,6 +893,9 @@ function parseDownloadFilename(contentDisposition, fallbackName) {
 }
 async function readIloveError(res, fallback) {
     const txt = await res.text().catch(() => '');
+    if (isHtmlPayload(res.headers.get('content-type'), txt)) {
+        return `${fallback} (Upstream returned a Cloudflare/HTML page instead of JSON, HTTP ${res.status}.)`;
+    }
     try {
         const j = JSON.parse(txt);
         const paramMsg = j?.error?.param
@@ -890,21 +912,21 @@ async function readIloveError(res, fallback) {
         return txt.slice(0, 320) || fallback;
     }
 }
-async function runIloveTask(spec, tool, files, params) {
+export async function runIloveTask(spec, tool, files, params) {
     const { region } = getIloveCredentials();
     let effectiveTool = tool;
     const startUrlFor = (t) => `${apiHostFor(spec.group)}/v1/start/${encodeURIComponent(t)}${region ? `/${encodeURIComponent(region)}` : ''}`;
     let token = await fetchIloveToken(spec.group);
     let startRes = await fetch(startUrlFor(effectiveTool), {
         method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         signal: AbortSignal.timeout(20_000),
     });
     if (startRes.status === 401) {
         token = await fetchIloveToken(spec.group, true);
         startRes = await fetch(startUrlFor(effectiveTool), {
             method: 'GET',
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
             signal: AbortSignal.timeout(20_000),
         });
     }
@@ -912,7 +934,7 @@ async function runIloveTask(spec, tool, files, params) {
         effectiveTool = 'repair';
         startRes = await fetch(startUrlFor(effectiveTool), {
             method: 'GET',
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
             signal: AbortSignal.timeout(20_000),
         });
     }
@@ -1039,7 +1061,7 @@ async function runIloveTask(spec, tool, files, params) {
     const processBody = buildProcessBody(effectiveTool, task, uploaded, params);
     const procRes = await fetch(`${serverOrigin}/v1/process`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(processBody),
         signal: AbortSignal.timeout(ILOVE_TIMEOUT_MS),
     });
@@ -1113,14 +1135,22 @@ async function probeIloveGroup(group, tool, region) {
         const startUrl = `${apiHostFor(group)}/v1/start/${encodeURIComponent(tool)}${region ? `/${encodeURIComponent(region)}` : ''}`;
         const res = await fetch(startUrl, {
             method: 'GET',
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
             signal: AbortSignal.timeout(15_000),
         });
         const ms = Date.now() - started;
         if (!res.ok) {
             return { ok: false, ms, status: res.status, error: await readIloveError(res, `HTTP ${res.status}`) };
         }
-        const data = await res.json().catch(() => ({}));
+        const rawText = await res.text().catch(() => '');
+        if (isHtmlPayload(res.headers.get('content-type'), rawText)) {
+            return { ok: false, ms, status: res.status, code: 'ILOVEAPI_CHALLENGE', error: 'Upstream returned a Cloudflare/HTML page instead of JSON.' };
+        }
+        let data = {};
+        try {
+            data = JSON.parse(rawText);
+        }
+        catch { /* ignore */ }
         return {
             ok: true,
             ms,
