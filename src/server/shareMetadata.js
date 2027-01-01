@@ -353,7 +353,7 @@ export function getMetadataForUrl(pathname, baseUrl, appRoot = process.cwd()) {
     '/tools/pdf': {
       title: 'Free PDF Tools - Convert & Manage PDFs | India Cyber Cafe',
       description:
-        'Free online PDF tools by India Cyber Cafe. Convert PDF pages to crisp JPG or PNG images right in your browser with no file upload or watermark.',
+        'Free online PDF tools by India Cyber Cafe. Convert PDF pages to crisp JPG or PNG images and compress PDFs privately in your browser with no uploads.',
     },
     '/tools/image': {
       title: 'Free Image Tools - Photo to PDF & More | India Cyber Cafe',
@@ -364,6 +364,11 @@ export function getMetadataForUrl(pathname, baseUrl, appRoot = process.cwd()) {
       title: 'PDF to Image Converter - PDF to JPG / PNG | India Cyber Cafe',
       description:
         'Convert PDF pages to high-quality JPG or PNG images free in your browser. Fast, private client-side conversion with no uploads or watermarks.',
+    },
+    '/tools/pdf/compress-pdf': {
+      title: 'Compress PDF Online Free - Reduce PDF Size | India Cyber Cafe',
+      description:
+        'Compress PDF files free in your browser to reduce file size for online forms and uploads. Choose quality level with zero uploads or watermarks.',
     },
     '/tools/image/image-to-pdf': {
       title: 'Images to PDF Converter - JPG / PNG to PDF | India Cyber Cafe',

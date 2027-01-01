@@ -429,6 +429,31 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
       { label: 'Forms & Documents', href: '/forms-documents', description: 'Download free official PDF forms and certificates.' },
     ],
   },
+  '/tools/pdf/compress-pdf': {
+    path: '/tools/pdf/compress-pdf',
+    title: 'Compress PDF Online Free - Reduce PDF Size',
+    heading: 'Compress PDF',
+    subtitle: 'Reduce PDF file size right in your browser with no uploads',
+    description:
+      'Compress PDF files free in your browser to reduce file size for online forms and uploads. Choose quality level with zero uploads or watermarks.',
+    keywords:
+      'compress PDF, reduce PDF size, PDF compressor online free, shrink PDF, make PDF smaller, compress PDF under 200kb, compress PDF no upload, India Cyber Cafe',
+    priority: '0.8',
+    changefreq: 'weekly',
+    appType: 'WebApplication',
+    appName: 'Compress PDF',
+    summary:
+      'Make large PDF files smaller right in your browser for government forms, job portals, and email attachments. Your PDF never leaves your device.',
+    breadcrumbs: [
+      { label: 'Home', href: '/' },
+      { label: 'Tools', href: '/tools' },
+      { label: 'PDF Tools', href: '/tools/pdf' },
+      { label: 'Compress PDF' },
+    ],
+    highlights: [],
+    faqs: [],
+    relatedLinks: [],
+  },
   '/tools/image/image-to-pdf': {
     path: '/tools/image/image-to-pdf',
     title: 'Images to PDF Converter - JPG / PNG to PDF',

@@ -6,8 +6,8 @@ import { IconRenderer } from './Icons';
 import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
-  checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatStats, isPdfFile, isToolsDebug,
-  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand, getTool, defaultArgs, listTools,
+  checkPlan, commitTurn, createChatState, defaultArgs, describePlan, fetchServerStats, formatStats, getTool, isPdfFile, isToolsDebug,
+  listTools, readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
@@ -22,8 +22,8 @@ type Msg =
   | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled' }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
-  | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number }
-  | { id: string; role: 'file'; blob: Blob; name: string; pages: number };
+  | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number }
+  | { id: string; role: 'file'; blob: Blob; name: string; meta: string; url?: string };
 
 // "is pdf ko…", "use the result", "jo bani"… -> the user means the file we just made
 const RE_USE_RESULT = /\b(result|output|jo\s+(?:\w+\s+){0,3}(bani|bana|bane|banaya|banayi|banaye|banai|mili|mila|diya|di|diye|aaya|aayi|aya|ayi|nikla|nikli)|(?:abhi|just|recently)\s+(?:wal[aei]|made|bani|banaya|banayi|banaye|created)|made\s+(?:pdf|file|images?)|tumne\s+(?:jo\s+)?bana\w*|banaye\s+ho|banaya\s+(?:hai|tha|ho)|isi|wahi|same\s+(file|pdf))\b/i;
@@ -46,8 +46,8 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
-const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
-const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Merge these PDFs', 'Split this PDF into pages'];
+const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
+const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Merge these PDFs', 'Split this PDF into pages', 'Make a PDF from these photos'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -58,6 +58,43 @@ function Toggle<T extends string>({ value, options, onChange }: { value: T; opti
           {l}
         </button>
       ))}
+    </div>
+  );
+}
+
+function GenericEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: ToolPlan) => void }) {
+  const def = getTool(plan.tool);
+  if (!def) return null;
+  const args = plan.args as unknown as Record<string, string | number>;
+  return (
+    <div className="grid grid-cols-1 gap-2 pt-2">
+      {def.params.map(p => {
+        if (p.kind === 'turns' || p.kind === 'sequence' || p.kind === 'groups') return null;
+        if (p.kind === 'enum' && p.values?.length) {
+          const opts = p.values.map(v => [v, p.labels?.[v] ?? p.label(v)] as [string, string]);
+          return (
+            <Toggle
+              key={p.name}
+              value={String(args[p.name] ?? p.default)}
+              options={opts}
+              onChange={v => onChange({ ...plan, args: { ...args, [p.name]: v } } as unknown as ToolPlan)}
+            />
+          );
+        }
+        if (p.kind === 'pages') {
+          return (
+            <input
+              key={p.name}
+              value={String(args[p.name] ?? p.default)}
+              onChange={e => onChange({ ...plan, args: { ...args, [p.name]: e.target.value.replace(/[^0-9,\-alAL]/g, '') || 'all' } } as unknown as ToolPlan)}
+              className="min-h-9 rounded-xl border border-line px-3 text-sm text-navy"
+              placeholder="all / 2 / 1-3"
+              aria-label="Pages"
+            />
+          );
+        }
+        return null;
+      })}
     </div>
   );
 }
@@ -109,16 +146,18 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
       </div>
     );
   }
-  if (plan.tool !== 'images_to_pdf') return null;
-  const a = plan.args;
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-      <Toggle value={a.pageSize} options={[['a4', 'A4'], ['fit', 'Same as image']]} onChange={v => onChange({ ...plan, args: { ...a, pageSize: v } })} />
-      {a.pageSize === 'a4' && <Toggle value={a.orientation || 'auto'} options={[['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]} onChange={v => onChange({ ...plan, args: { ...a, orientation: v } })} />}
-      <Toggle value={a.sequence ? ('custom' as any) : a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v, sequence: '' } })} />
-      {names.length > 1 && <PhotoOrder names={names} sequence={a.sequence || ''} onChange={seq => onChange({ ...plan, args: { ...a, order: 'as_uploaded', sequence: seq } })} />}
-    </div>
-  );
+  if (plan.tool === 'images_to_pdf') {
+    const a = plan.args;
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+        <Toggle value={a.pageSize} options={[['a4', 'A4'], ['fit', 'Same as image']]} onChange={v => onChange({ ...plan, args: { ...a, pageSize: v } })} />
+        {a.pageSize === 'a4' && <Toggle value={a.orientation || 'auto'} options={[['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]} onChange={v => onChange({ ...plan, args: { ...a, orientation: v } })} />}
+        <Toggle value={a.sequence ? ('custom' as any) : a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v, sequence: '' } })} />
+        {names.length > 1 && <PhotoOrder names={names} sequence={a.sequence || ''} onChange={seq => onChange({ ...plan, args: { ...a, order: 'as_uploaded', sequence: seq } })} />}
+      </div>
+    );
+  }
+  return <GenericEditor plan={plan} onChange={onChange} />;
 }
 
 /** Same as the Images to PDF page: move photos left / right to set the page order (chat keeps it as "sequence"). */
@@ -348,12 +387,18 @@ export function ToolsAiChat() {
   };
 
   const pickTool = (tool: ToolPlan['tool']) => {
-    const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
     const def = getTool(tool);
-    const plan: ToolPlan = prev ? prev : ({ tool, args: def ? defaultArgs(def) : {} } as unknown as ToolPlan);
+    if (!def) return;
+    const prev = chat.current.plan?.tool === tool ? chat.current.plan : null; // keep earlier choices
+    const plan: ToolPlan = prev ?? ({ tool, args: defaultArgs(def) } as unknown as ToolPlan);
     const r = checkPlan(plan, infos());
     if (r.kind === 'plan') chat.current = setPlan(chat.current, r.plan);
     handle(r);
+  };
+
+  const runAbortRef = useRef<AbortController | null>(null);
+  const cancelRun = () => {
+    runAbortRef.current?.abort();
   };
 
   const run = async (msgId: string, plan: ToolPlan) => {
@@ -363,6 +408,8 @@ export function ToolsAiChat() {
     chat.current = setPlan(chat.current, plan);
     setEditing(null);
     setBusy(true);
+    const abortCtrl = new AbortController();
+    runAbortRef.current = abortCtrl;
     patch(msgId, m => (m.role === 'plan' ? { ...m, plan, state: 'running' } : m));
     const progId = uid();
     try {
@@ -371,6 +418,7 @@ export function ToolsAiChat() {
       let shown = false;
       const out = await handler(plan, {
         files: files.map(f => f.file),
+        signal: abortCtrl.signal,
         onProgress: (label, done, total) => {
           if (!shown) { shown = true; push({ id: progId, role: 'progress', text: label, done, total }); }
           else patch(progId, m => (m.role === 'progress' ? { ...m, done, total } : m));
@@ -379,23 +427,31 @@ export function ToolsAiChat() {
       setMsgs(prev => prev.filter(m => m.id !== progId));
       if (out.kind === 'file') {
         lastOut.current = [];
-        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, pages: out.pages });
+        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: `${out.pages} page${out.pages > 1 ? 's' : ''} · ${fmtSize(out.blob.size)}` });
       } else if (out.kind === 'pdfs') {
         lastOut.current = out.parts.map(p => ({ id: uid(), file: new File([p.blob], p.name, { type: 'application/pdf' }), pages: p.pages }));
         out.parts.forEach(p => push({ id: uid(), role: 'pdf', blob: p.blob, name: p.name, pages: p.pages }));
       } else if (out.kind === 'images') {
         const mime = out.ext === 'png' ? 'image/png' : 'image/jpeg';
         lastOut.current = out.pages.map(p => ({ id: uid(), file: new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }) }));
-      } else {
-        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
-      }
-      if (out.kind === 'pdfs' || out.kind === 'file') {
-        // cards already pushed above
-      } else if (out.kind === 'images') {
         out.pages.forEach(p => urls.current.push(p.url));
         push({ id: uid(), role: 'images', pages: out.pages, ext: out.ext, base: out.base });
+      } else if (out.kind === 'pdf') {
+        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
+        push({ id: uid(), role: 'pdf', blob: out.blob, name: out.name, pages: out.pages, sizeBefore: out.sizeBefore, sizeAfter: out.sizeAfter });
+      } else if (out.kind === 'zip') {
+        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: `${out.count} files · ${fmtSize(out.blob.size)}` });
+      } else if (out.kind === 'text') {
+        const blob = new Blob([out.text], { type: 'text/plain;charset=utf-8' });
+        push({ id: uid(), role: 'file', blob, name: out.name, meta: fmtSize(blob.size) });
+      } else if (out.kind === 'image') {
+        urls.current.push(out.url);
+        lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: out.blob.type || 'image/png' }) }];
+        push({ id: uid(), role: 'file', blob: out.blob, name: out.name, meta: fmtSize(out.blob.size), url: out.url });
       } else {
-        push({ id: uid(), role: 'pdf', blob: out.blob, name: out.name, pages: out.pages });
+        push({ id: uid(), role: 'bot', text: 'Could not display the result.' });
+        patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'ready' } : m));
+        return;
       }
       if (out.warning) push({ id: uid(), role: 'bot', text: out.warning });
       showToast(out.toast);
@@ -403,9 +459,14 @@ export function ToolsAiChat() {
     } catch (e: any) {
       setMsgs(prev => prev.filter(m => m.id !== progId));
       patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'ready' } : m));
-      const msg = e?.name === 'PasswordException' ? 'This PDF is password protected.' : (e?.message || 'Something went wrong. Please try again.');
+      const msg = e?.name === 'AbortError'
+        ? 'Cancelled.'
+        : e?.name === 'PasswordException'
+          ? 'This PDF is password protected.'
+          : (e?.message || 'Something went wrong. Please try again.');
       push({ id: uid(), role: 'bot', text: msg });
     } finally {
+      runAbortRef.current = null;
       setBusy(false);
     }
   };
@@ -416,6 +477,14 @@ export function ToolsAiChat() {
       await new Promise(r => setTimeout(r, 350));
     }
   };
+
+  const liveTools = listTools().filter(t => t.status !== 'coming_soon');
+  const acceptAttr = Array.from(new Set(liveTools.map(t => t.accept).filter(Boolean) as string[])).join(',');
+  const matchingQuickTools =
+    liveTools.length > 5 && files.length
+      ? liveTools.filter(t => files.some(f => t.accepts({ name: f.file.name, type: f.file.type, size: f.file.size, pages: f.pages })))
+      : liveTools;
+  const quickTools = matchingQuickTools.length ? matchingQuickTools : liveTools;
 
   const boxClass = drag ? 'border-primary bg-primary/5' : 'border-line bg-white';
 
@@ -444,8 +513,10 @@ export function ToolsAiChat() {
                 <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap break-words">{m.text.trim()}</div>
                 {m.offerButtons && (
                   <div className="flex flex-wrap gap-2">
-                    {listTools().map(t => (
-                      <button key={t.id} type="button" className="btn-outline" onClick={() => pickTool(t.id)}><IconRenderer name={t.ui.icon} className="w-4 h-4" /> {t.ui.button}</button>
+                    {quickTools.map(t => (
+                      <button key={t.id} type="button" className="btn-outline" onClick={() => pickTool(t.id)}>
+                        <IconRenderer name={t.ui.icon} className="w-4 h-4" /> {t.ui.button}
+                      </button>
                     ))}
                   </div>
                 )}
@@ -471,7 +542,12 @@ export function ToolsAiChat() {
                     </button>
                   </div>
                 )}
-                {m.state === 'running' && <p className="text-xs text-slate-500 pt-2">Working…</p>}
+                {m.state === 'running' && (
+                  <div className="flex items-center justify-between gap-2 pt-2">
+                    <p className="text-xs text-slate-500">Working…</p>
+                    <button type="button" className="text-xs font-semibold text-status-danger hover:underline" onClick={cancelRun}>Cancel</button>
+                  </div>
+                )}
                 {m.state === 'done' && <p className="text-xs text-green-700 font-semibold pt-2">✓ Done</p>}
                 {m.state === 'cancelled' && <p className="text-xs text-slate-400 pt-2">Replaced / cancelled</p>}
               </div>
@@ -480,17 +556,6 @@ export function ToolsAiChat() {
               <div key={m.id} className="flex items-center gap-2 text-sm text-navy">
                 <IconRenderer name="refresh" className="w-4 h-4 animate-spin" />
                 {m.text}{m.total > 0 ? ` ${m.done}/${m.total}` : '…'}
-              </div>
-            );
-            if (m.role === 'file') return (
-              <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
-                <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0 text-[10px] font-bold uppercase">{m.name.split('.').pop()}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block font-semibold text-navy truncate">{m.name}</span>
-                  <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.pages} page{m.pages > 1 ? 's' : ''} · {fmtSize(m.blob.size)}</span>
-                </span>
-                <button type="button" onClick={() => downloadBlob(m.blob, m.name)} title="Download" aria-label={`Download ${m.name}`}
-                  className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0"><Download className="w-4 h-4" /></button>
               </div>
             );
             if (m.role === 'images') return (
@@ -527,13 +592,33 @@ export function ToolsAiChat() {
                 </div>
               </div>
             );
+            if (m.role === 'file') return (
+              <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0"><IconRenderer name="file-text" className="w-5 h-5" /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-semibold text-navy truncate">{m.name}</span>
+                  <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.meta}</span>
+                </span>
+                <button type="button" onClick={() => downloadBlob(m.blob, m.name)}
+                  className="w-10 h-10 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Download" aria-label="Download">
+                  <IconRenderer name="download" className="w-4 h-4" />
+                </button>
+              </div>
+            );
+            const hasDiff = typeof m.sizeBefore === 'number' && typeof m.sizeAfter === 'number' && m.sizeBefore > 0;
+            const savedPct = hasDiff ? Math.max(0, Math.round((1 - m.sizeAfter! / m.sizeBefore!) * 100)) : 0;
             return (
               <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
                 <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0"><IconRenderer name="file-text" className="w-5 h-5" /></span>
                 <span role="button" tabIndex={0} title="View PDF" onClick={() => openPdf(m.blob, m.name)} onKeyDown={e => { if (e.key === 'Enter') openPdf(m.blob, m.name); }}
                   className="flex-1 min-w-0 cursor-pointer">
                   <span className="block font-semibold text-navy truncate">{m.name}</span>
-                  <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.pages} page{m.pages > 1 ? 's' : ''} · {fmtSize(m.blob.size)}</span>
+                  <span className="block text-xs text-slate-500 tabular mt-0.5">
+                    <span className="text-green-600 font-bold">✓</span> {m.pages} page{m.pages > 1 ? 's' : ''} ·{' '}
+                    {hasDiff
+                      ? `${fmtSize(m.sizeBefore!)} → ${fmtSize(m.sizeAfter!)}${savedPct > 0 ? ` (${savedPct}% smaller)` : ''}`
+                      : fmtSize(m.blob.size)}
+                  </span>
                 </span>
                 <button type="button" onClick={() => downloadBlob(m.blob, m.name)}
                   className="w-10 h-10 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0" title="Download" aria-label="Download">
@@ -586,7 +671,7 @@ export function ToolsAiChat() {
           className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
           <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden"
+        <input ref={inputRef} type="file" multiple accept={acceptAttr || undefined} className="hidden"
           onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
       </form>
 

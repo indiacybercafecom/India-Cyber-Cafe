@@ -63,7 +63,8 @@ import {
   Folder,
   Wrench,
   Image,
-  Save
+  Save,
+  Minimize2
 } from 'lucide-react';
 
 export const Icons = {
@@ -128,7 +129,8 @@ export const Icons = {
   PackageX,
   RefreshCw,
   Image,
-  Save
+  Save,
+  Minimize2
 };
 
 export function IconRenderer({ name, className }: { name: string; className?: string }) {
@@ -205,6 +207,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName.includes('upload')) return <Icons.Upload className={className} />;
   if (lowerName.includes('image') || lowerName.includes('photo')) return <Icons.Image className={className} />;
   if (lowerName.includes('save')) return <Icons.Save className={className} />;
+  if (lowerName.includes('minimize') || lowerName.includes('compress') || lowerName.includes('shrink')) return <Icons.Minimize2 className={className} />;
   
   return <Icons.Info className={className} />;
 }

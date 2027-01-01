@@ -17,7 +17,7 @@ interface ToolCard {
   to?: string;
 }
 
-function ToolBreadcrumbs({ page }: { page: ToolSeoPage }) {
+export function ToolBreadcrumbs({ page }: { page: ToolSeoPage }) {
   return (
     <nav aria-label="Breadcrumbs" className="breadcrumb mb-2 px-1">
       <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-600 list-none p-0 m-0">
@@ -45,7 +45,7 @@ function ToolBreadcrumbs({ page }: { page: ToolSeoPage }) {
   );
 }
 
-function ToolSeoMeta({ page }: { page: ToolSeoPage }) {
+export function ToolSeoMeta({ page }: { page: ToolSeoPage }) {
   return (
     <SEO
       title={page.title}
@@ -58,7 +58,7 @@ function ToolSeoMeta({ page }: { page: ToolSeoPage }) {
   );
 }
 
-function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
+export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="text-center space-y-1 sm:space-y-2 md:space-y-3 px-2 sm:px-4">
       <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-navy line-clamp-2">{title}</h1>
@@ -125,7 +125,7 @@ export function Tools() {
       <ToolsAiChat />
       <CardGrid
         cards={[
-          { id: 'pdf', title: 'PDF Tools', description: 'PDF to image, merge and split PDFs.', icon: 'file-text', to: '/tools/pdf' },
+          { id: 'pdf', title: 'PDF Tools', description: 'PDF to image, merge, split and compress PDFs.', icon: 'file-text', to: '/tools/pdf' },
           { id: 'image', title: 'Image Tools', description: 'Combine JPG, PNG, and WebP photos into one PDF.', icon: 'image', to: '/tools/image' },
           comingSoon('soon-1'),
         ]}
@@ -147,6 +147,7 @@ export function PdfTools() {
           { id: 'pdf-to-image', title: 'PDF to Image', description: 'Turn every PDF page into a JPG or PNG image.', icon: 'image', to: '/tools/pdf/pdf-to-image' },
           { id: 'merge-pdf', title: 'Merge PDF', description: 'Join 2 or more PDFs into one PDF.', icon: 'layer-group', to: '/tools/pdf/merge-pdf' },
           { id: 'split-pdf', title: 'Split PDF', description: 'Save pages or page groups as new PDFs.', icon: 'file-text', to: '/tools/pdf/split-pdf' },
+          { id: 'compress-pdf', title: 'Compress PDF', description: 'Make a PDF smaller.', icon: 'minimize', to: '/tools/pdf/compress-pdf' },
         ]}
       />
     </div>
@@ -172,7 +173,7 @@ export function ImageTools() {
 }
 
 /* ---------------- shared bits ---------------- */
-function downloadBlob(blob: Blob, name: string) {
+export function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -189,7 +190,7 @@ export function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function baseName(name: string) {
+export function baseName(name: string) {
   return name.replace(/\.[^.]+$/, '') || 'file';
 }
 
@@ -197,7 +198,7 @@ const CHECK_SVG = (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><polyline points="20 6 9 17 4 12" /></svg>
 );
 
-function DropZone({ accept, multiple, label, hint, selectedText, selectedSub, changeText, onFiles }: {
+export function DropZone({ accept, multiple, label, hint, selectedText, selectedSub, changeText, onFiles }: {
   accept: string; multiple?: boolean; label: string; hint: string;
   /** When set, the box turns green like the Apply form's upload field. */
   selectedText?: string; selectedSub?: string; changeText?: string;
@@ -249,7 +250,7 @@ function DropZone({ accept, multiple, label, hint, selectedText, selectedSub, ch
   );
 }
 
-function PrivacyNote() {
+export function PrivacyNote() {
   return (
     <p className="flex items-center justify-center gap-2 text-xs text-slate-500">
       <IconRenderer name="shield-check" className="w-4 h-4 text-status-success" />

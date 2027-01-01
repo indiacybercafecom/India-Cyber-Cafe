@@ -374,6 +374,18 @@ export function fileMismatch(
       message: `This is a PDF, not photos. Please upload photos (JPG, PNG). Or say "convert to images".`,
     };
   }
+  // Generic mismatch check for newly registered tools (leaves legacy 2-tool behavior unchanged).
+  const ranked = listTools()
+    .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.status !== 'coming_soon')
+    .map(t => ({ t, n: scores.get(t.id) || 0 }))
+    .filter(x => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+  if (ranked.length && ranked[0].n >= Math.max(pdfTool, imgTool) && !files.some(ranked[0].t.accepts)) {
+    return {
+      reason: `wrong_file_for_${ranked[0].t.id}`,
+      message: ranked[0].t.messages.wrongInput,
+    };
+  }
   return null;
 }
 
@@ -440,7 +452,7 @@ export function readPageOrientations(text: string, n: number): { global?: Orient
 
 const reply = (message: string, offerButtons?: boolean): IntentResult => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
-  const names = joinNames(listTools().map(t => t.name));
+  const names = joinNames(listTools().filter(t => t.status !== 'coming_soon').map(t => t.name));
   return `Hi! I can do ${names}. Attach a file with + and tell me what you need.`;
 };
 
@@ -580,6 +592,8 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   }
 
   const scores = new Map(tools.map(t => [t.id, toolScore(t, s)] as const));
+  // If user asks to compress "video" / "audio" / "image", don't route to compress_pdf.
+  if (/\b(video|mp4|mp3|audio|word|docx?|excel|xlsx?|zip)\b/.test(s)) scores.set('compress_pdf', 0);
   const anyToolWord = tools.some(t => t.synonyms.test(s)) || [...scores.values()].some(v => v > 0);
   const pageReq = extractPageRequest(text, files.find(isPdfFile)?.pages);
   const anySetting = tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s)));
@@ -589,17 +603,25 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
 
   // "page size" with no value: ask locally (photos), or explain (PDF to Image keeps page size)
   const onlyImgs = imgFiles.length > 0 && !files.some(isPdfFile);
-  if (RE_SIZE_ONLY.test(s) && !pageReq) {
+  if (RE_SIZE_ONLY.test(s) && !pageReq && !(scores.get('compress_pdf') || 0)) {
     if (onlyImgs && !readPageSize(s) && !readOrientation(s) && !readOrder(s)) return R('NEEDS_CLARIFICATION', reply('Page size: say "A4" or "same as image".'), 'ask_page_size');
     if (!imgFiles.length && files.some(isPdfFile) && !getTool('pdf_to_image')?.params.some(p => p.kind === 'enum' && p.read?.(s))) {
       return R('RESOLVED', reply('PDF to Image keeps each page\'s own size. You can pick JPG or PNG and the quality.'), 'pdf_page_size');
     }
   }
 
+  // Word / Excel / PPT -> PDF (the other direction) is not a tool yet
+  if (/\b(word|docx?|excel|exel|xlsx?|ppt|pptx|powerpoint)\s*(?:file\s*)?(?:2|to|->|→|se|ko)\s*(?:an?\s+)?pdf\b/.test(s)) {
+    return R('RESOLVED', reply('Word, Excel or PPT to PDF is coming soon. I can convert a PDF to Word, Excel or PowerPoint.', true), 'office_to_pdf');
+  }
   const relevant = files.length ? tools.filter(t => files.some(t.accepts)) : tools;
   const relevantScore = Math.max(0, ...relevant.map(t => scores.get(t.id) || 0));
   if (unsupported && relevantScore === 0 && !pageReq && !anySetting) {
-    return R('RESOLVED', reply(`That tool is coming soon. Right now I can do ${joinNames(tools.map(t => t.name))}.`, true), 'unsupported_tool');
+    const names = joinNames(tools.filter(t => t.status !== 'coming_soon').map(t => t.name));
+    if (files.length && files.every(isImageFile) && !files.some(isPdfFile) && /\b(compress|shrink|size kam|reduce size)\b/.test(s) && !/\b(video|mp4|mp3|audio|word|excel|zip)\b/.test(s)) {
+      return R('RESOLVED', reply(getTool('compress_pdf')?.messages.wrongInput || `That tool is coming soon. Right now I can do ${names}.`, true), 'unsupported_tool');
+    }
+    return R('RESOLVED', reply(`That tool is coming soon. Right now I can do ${names}.`, true), 'unsupported_tool');
   }
   // too little of the message was understood -> not safe to act
   if (!signals || (s.split(' ').length >= 3 && understoodShare(s) < 0.67)) {
@@ -624,10 +646,19 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     def = candidates[0];
   } else {
     const ranked = candidates.map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n);
-    if (ranked[0].n > ranked[1].n) def = ranked[0].t;
-    else if (previous && candidates.some(t => t.id === previous.tool)) def = getTool(previous.tool);
-    else if (pageReq || tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s) && t.id === 'pdf_to_image'))) def = getTool('pdf_to_image');
-    else {
+    const hasQualityWord = /\b(quality|qulity|qualty|hd)\b/.test(s);
+    const hasPdfImgSetting = !!(getTool('pdf_to_image')?.params.some(p => p.kind === 'enum' && p.read?.(s)));
+    const hasCompressSetting = !!(getTool('compress_pdf')?.params.some(p => p.kind === 'enum' && p.read?.(s)));
+    if (ranked[0].n > ranked[1].n) {
+      def = ranked[0].t;
+    } else if (previous && candidates.some(t => t.id === previous.tool)) {
+      if (previous.tool === 'compress_pdf' && hasQualityWord && !hasCompressSetting) def = getTool('pdf_to_image');
+      else if (previous.tool === 'compress_pdf' && pageReq && ranked[0].n === 0) {
+        return R('NEEDS_CLARIFICATION', reply('Compress PDF works on the whole PDF. To extract one page as an image, say "page 2 as JPG".', true), 'compress_no_pages');
+      } else def = getTool(previous.tool);
+    } else if (pageReq || (hasQualityWord && !/\bsize\b/.test(s)) || hasPdfImgSetting) {
+      def = getTool('pdf_to_image');
+    } else {
       // still tied: the tool whose words appear ("3 images" -> PDF to Image), else PDF to Image for a PDF as before
       const tied = ranked.filter(r => r.n === ranked[0].n).map(r => r.t);
       def = tied.find(t => t.synonyms.test(s)) || (ranked[0].n === 0 && tied.some(t => t.id === 'pdf_to_image') && !tied.some(t => t.id === 'images_to_pdf') ? getTool('pdf_to_image') : undefined);
