@@ -401,5 +401,5 @@ export function readGroups(s, total) {
 }
 /** "1-3;4-6" -> [[1,2,3],[4,5,6]] */
 export function groupsToPages(groups, total) {
-    return String(groups || '').split(';').map(g => parsePages(g, total).pages).filter(g => g.length);
+    return String(groups || '').split(';').map(g => g.trim()).filter(g => /\d/.test(g)).map(g => parsePages(g, total).pages).filter(g => g.length);
 }

@@ -382,5 +382,5 @@ export function readGroups(s: string, total?: number): string | undefined {
 
 /** "1-3;4-6" -> [[1,2,3],[4,5,6]] */
 export function groupsToPages(groups: string, total?: number): number[][] {
-  return String(groups || '').split(';').map(g => parsePages(g, total).pages).filter(g => g.length);
+  return String(groups || '').split(';').map(g => g.trim()).filter(g => /\d/.test(g)).map(g => parsePages(g, total).pages).filter(g => g.length);
 }
