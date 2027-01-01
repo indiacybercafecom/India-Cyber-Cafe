@@ -125,7 +125,7 @@ export function Tools() {
       <ToolsAiChat />
       <CardGrid
         cards={[
-          { id: 'pdf', title: 'PDF Tools', description: 'Convert PDF pages into JPG or PNG images.', icon: 'file-text', to: '/tools/pdf' },
+          { id: 'pdf', title: 'PDF Tools', description: 'PDF to image, merge and split PDFs.', icon: 'file-text', to: '/tools/pdf' },
           { id: 'image', title: 'Image Tools', description: 'Combine JPG, PNG, and WebP photos into one PDF.', icon: 'image', to: '/tools/image' },
           comingSoon('soon-1'),
         ]}
@@ -145,7 +145,8 @@ export function PdfTools() {
       <CardGrid
         cards={[
           { id: 'pdf-to-image', title: 'PDF to Image', description: 'Turn every PDF page into a JPG or PNG image.', icon: 'image', to: '/tools/pdf/pdf-to-image' },
-          comingSoon('pdf-soon'),
+          { id: 'merge-pdf', title: 'Merge PDF', description: 'Join 2 or more PDFs into one PDF.', icon: 'layer-group', to: '/tools/pdf/merge-pdf' },
+          { id: 'split-pdf', title: 'Split PDF', description: 'Save pages or page groups as new PDFs.', icon: 'file-text', to: '/tools/pdf/split-pdf' },
         ]}
       />
     </div>
@@ -415,6 +416,235 @@ export function PdfToImage() {
         </div>
       )}
 
+      <PrivacyNote />
+    </div>
+  );
+}
+
+/* ---------------- shared: option buttons + PDF result card ---------------- */
+function OptionButtons<T extends string>({ value, options, onChange, disabled }: { value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div className="flex gap-2">
+      {options.map(([v, l]) => (
+        <button key={v} type="button" disabled={disabled} onClick={() => onChange(v)}
+          className={`flex-1 min-h-11 px-2 rounded-xl border text-sm font-semibold transition-colors ${value === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PdfResult({ part }: { part: { blob: Blob; name: string; pages: number } }) {
+  return (
+    <div className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
+      <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0"><IconRenderer name="file-text" className="w-5 h-5" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold text-navy truncate">{part.name}</span>
+        <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {part.pages} page{part.pages > 1 ? 's' : ''} · {formatSize(part.blob.size)}</span>
+      </span>
+      <button type="button" onClick={() => downloadBlob(part.blob, part.name)} title="Download" aria-label={`Download ${part.name}`}
+        className="w-9 h-9 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition shrink-0">
+        <IconRenderer name="download" className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+/* ---------------- /tools/pdf/merge-pdf ---------------- */
+interface PickedPdf { id: string; file: File }
+
+export function MergePdf() {
+  const [pdfs, setPdfs] = useState<PickedPdf[]>([]);
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = useState<{ blob: Blob; name: string; pages: number } | null>(null);
+  const [error, setError] = useState('');
+
+  const add = (files: File[]) => {
+    const list = files.filter(isPdf);
+    if (!list.length) { showToast('Please choose PDF files', 'error'); return; }
+    setPdfs(prev => [...prev, ...list.map(file => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file }))]);
+    setResult(null); setError('');
+  };
+  const move = (i: number, d: -1 | 1) => setPdfs(prev => {
+    const j = i + d;
+    if (j < 0 || j >= prev.length) return prev;
+    const c = [...prev]; [c[i], c[j]] = [c[j], c[i]]; return c;
+  });
+  const remove = (id: string) => { setPdfs(prev => prev.filter(p => p.id !== id)); setResult(null); };
+
+  const merge = async () => {
+    if (pdfs.length < 2) return;
+    setError(''); setResult(null); setBusy({ done: 0, total: pdfs.length });
+    try {
+      const { mergePdfs } = await import('../utils/pdfMergeSplit');
+      const out = await mergePdfs(pdfs.map(p => p.file), (done, total) => setBusy({ done, total }));
+      setResult(out);
+      showToast(`${pdfs.length} PDFs merged`);
+    } catch (e: any) {
+      setError(e?.message || 'Could not merge these PDFs.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const seoPage = getToolSeoPage('/tools/pdf/merge-pdf')!;
+  return (
+    <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
+
+      <DropZone
+        accept="application/pdf,.pdf"
+        multiple
+        label="Click to upload PDFs / PDF अपलोड करें"
+        hint="Select 2 or more PDF files"
+        selectedText={pdfs.length ? `${pdfs.length} PDF${pdfs.length > 1 ? 's' : ''} selected` : undefined}
+        selectedSub={pdfs.length === 1 ? 'Add one more PDF to merge' : undefined}
+        changeText="Tap to add more PDFs"
+        onFiles={add}
+      />
+
+      {pdfs.length > 0 && (
+        <div className="rounded-2xl border border-line bg-white p-4 sm:p-6 shadow-sm space-y-4">
+          <p className="text-xs font-bold text-slate-500">PDF order</p>
+          <ol className="space-y-2 list-none p-0 m-0">
+            {pdfs.map((p, i) => (
+              <li key={p.id} className="flex items-center gap-2 rounded-xl border border-line bg-surface-page px-3 py-2 min-w-0">
+                <span className="w-6 h-6 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                <span className="flex-1 min-w-0 text-sm text-navy truncate" title={p.file.name}>{p.file.name} <span className="text-xs text-slate-500 tabular">({formatSize(p.file.size)})</span></span>
+                <button type="button" disabled={!!busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move ${p.file.name} up`} className="w-8 h-8 rounded-lg hover:bg-primary/10 disabled:opacity-30">↑</button>
+                <button type="button" disabled={!!busy || i === pdfs.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${p.file.name} down`} className="w-8 h-8 rounded-lg hover:bg-primary/10 disabled:opacity-30">↓</button>
+                <button type="button" disabled={!!busy} onClick={() => remove(p.id)} aria-label={`Remove ${p.file.name}`} className="w-8 h-8 rounded-lg hover:bg-red-50 text-status-danger">×</button>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="btn-primary w-full" disabled={!!busy || pdfs.length < 2} onClick={merge}>
+            <IconRenderer name={busy ? 'refresh' : 'layer-group'} className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
+            {busy ? `Merging ${busy.done}/${busy.total}...` : pdfs.length < 2 ? 'Add 2 or more PDFs' : `Merge ${pdfs.length} PDFs`}
+          </button>
+          {error && <p className="text-sm text-status-danger text-center">{error}</p>}
+        </div>
+      )}
+
+      {result && <PdfResult part={result} />}
+      <PrivacyNote />
+    </div>
+  );
+}
+
+/* ---------------- /tools/pdf/split-pdf ---------------- */
+export function SplitPdf() {
+  const [file, setFile] = useState<File | null>(null);
+  const [total, setTotal] = useState(0);
+  const [mode, setMode] = useState<'each' | 'extract' | 'groups'>('each');
+  const [pages, setPages] = useState('');
+  const [groups, setGroups] = useState('');
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [parts, setParts] = useState<{ blob: Blob; name: string; pages: number }[]>([]);
+  const [error, setError] = useState('');
+
+  const pick = async (files: File[]) => {
+    const f = files.find(isPdf);
+    if (!f) { showToast('Please choose a PDF file', 'error'); return; }
+    setFile(f); setParts([]); setError(''); setTotal(0);
+    try {
+      const { pdfPageTotal } = await import('../utils/pdfMergeSplit');
+      setTotal(await pdfPageTotal(f));
+    } catch (e: any) {
+      setError(e?.message || 'Could not read this PDF.');
+    }
+  };
+
+  const split = async () => {
+    if (!file) return;
+    setError(''); setParts([]);
+    const { parsePages, groupsToPages } = await import('../utils/toolsIntent');
+    let list: number[][];
+    if (mode === 'extract') list = [parsePages(pages || 'all', total).pages];
+    else if (mode === 'groups') list = groupsToPages(groups, total);
+    else list = Array.from({ length: total }, (_, i) => [i + 1]);
+    if (!list.length || !list.some(g => g.length)) {
+      setError(mode === 'groups' ? 'Type page groups like 1-3;4-6' : `Choose pages from 1 to ${total}.`);
+      return;
+    }
+    setBusy({ done: 0, total: list.length });
+    try {
+      const { splitPdf } = await import('../utils/pdfMergeSplit');
+      const out = await splitPdf(file, list, (done, t) => setBusy({ done, total: t }));
+      setParts(out);
+      showToast(out.length > 1 ? `${out.length} PDFs made` : 'PDF ready');
+    } catch (e: any) {
+      setError(e?.message || 'Could not split this PDF.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const downloadAll = async () => {
+    for (const p of parts) { downloadBlob(p.blob, p.name); await new Promise(r => setTimeout(r, 350)); }
+  };
+
+  const seoPage = getToolSeoPage('/tools/pdf/split-pdf')!;
+  return (
+    <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
+      <ToolSeoMeta page={seoPage} />
+      <ToolBreadcrumbs page={seoPage} />
+      <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
+
+      <DropZone
+        accept="application/pdf,.pdf"
+        label="Click to upload PDF / PDF अपलोड करें"
+        hint="Tap to select or drag and drop"
+        selectedText={file ? 'PDF Selected / PDF चुनी गई' : undefined}
+        selectedSub={file ? `${file.name} (${formatSize(file.size)})${total ? ` · ${total} pages` : ''}` : undefined}
+        changeText="Tap to change PDF"
+        onFiles={pick}
+      />
+
+      {file && (
+        <div className="rounded-2xl border border-line bg-white p-4 sm:p-6 shadow-sm space-y-4">
+          <div>
+            <p className="text-xs font-bold text-slate-500 mb-2">Split type</p>
+            <OptionButtons value={mode} disabled={!!busy} onChange={v => { setMode(v); setParts([]); }}
+              options={[['each', 'Every page'], ['extract', 'Selected pages'], ['groups', 'Groups']]} />
+          </div>
+          {mode === 'extract' && (
+            <div>
+              <p className="text-xs font-bold text-slate-500 mb-2">Pages (one new PDF)</p>
+              <input value={pages} onChange={e => setPages(e.target.value.replace(/[^0-9,\-]/g, ''))} disabled={!!busy}
+                className="w-full min-h-11 rounded-xl border border-line px-3 text-sm text-navy" placeholder={total ? `e.g. 2-5 or 1,3 (1 to ${total})` : 'e.g. 2-5 or 1,3'} aria-label="Pages" inputMode="numeric" />
+            </div>
+          )}
+          {mode === 'groups' && (
+            <div>
+              <p className="text-xs font-bold text-slate-500 mb-2">Page groups (one PDF each)</p>
+              <input value={groups} onChange={e => setGroups(e.target.value.replace(/[^0-9,;\-]/g, ''))} disabled={!!busy}
+                className="w-full min-h-11 rounded-xl border border-line px-3 text-sm text-navy" placeholder="e.g. 1-3;4-6" aria-label="Page groups" />
+            </div>
+          )}
+          <button type="button" className="btn-primary w-full" disabled={!!busy || !total} onClick={split}>
+            <IconRenderer name={busy ? 'refresh' : 'file-text'} className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
+            {busy ? `Splitting ${busy.done}/${busy.total}...` : 'Split PDF'}
+          </button>
+          {error && <p className="text-sm text-status-danger text-center">{error}</p>}
+        </div>
+      )}
+
+      {parts.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-bold text-navy text-sm sm:text-base">{parts.length} PDF{parts.length > 1 ? 's' : ''}</p>
+            {parts.length > 1 && !busy && (
+              <button type="button" className="btn-outline" onClick={downloadAll}><IconRenderer name="download" className="w-4 h-4" /> Download All</button>
+            )}
+          </div>
+          {parts.map(p => <PdfResult key={p.name} part={p} />)}
+        </div>
+      )}
       <PrivacyNote />
     </div>
   );

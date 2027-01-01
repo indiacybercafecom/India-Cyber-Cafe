@@ -24,6 +24,8 @@ export function Sitemap({ services = [], products = [], categories = [], documen
     { name: 'Free PDF & Image Tools', path: '/tools', desc: 'Convert PDF to image and images to PDF privately right in your browser' },
     { name: 'Free PDF Tools', path: '/tools/pdf', desc: 'Browser-based PDF utilities with no file upload or watermark' },
     { name: 'PDF to Image Converter', path: '/tools/pdf/pdf-to-image', desc: 'Convert PDF pages to high-quality JPG or PNG images on your device' },
+    { name: 'Merge PDF', path: '/tools/pdf/merge-pdf', desc: 'Join 2 or more PDF files into one PDF on your device' },
+    { name: 'Split PDF', path: '/tools/pdf/split-pdf', desc: 'Save every page, chosen pages or page groups as new PDFs' },
     { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
     { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
     { name: 'Government Forms & PDF Documents', path: '/forms-documents', desc: 'Free verified PDF application formats, state affidavits, and official document downloads' },
