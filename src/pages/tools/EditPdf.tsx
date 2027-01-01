@@ -275,12 +275,14 @@ export default function EditPdf() {
                 {pages.length} page{pages.length === 1 ? '' : 's'}{editCount ? ` · ${editCount} edit${editCount === 1 ? '' : 's'}` : ''}{extrasOn.length ? ` · ${extrasOn.join(', ')}` : ''}
               </p>
             </div>
-            <button type="button" onClick={() => setEditorAt(0)} className="btn-primary min-h-10 px-4">
-              <Maximize2 className="w-4 h-4" /> Open editor
-            </button>
-            <button type="button" onClick={reset} className="btn-outline min-h-10 px-4">
-              <X className="w-4 h-4" /> Close
-            </button>
+            <div className="flex gap-2 w-full sm:w-auto">
+              <button type="button" onClick={() => setEditorAt(0)} className="btn-primary min-h-10 px-4 flex-1 sm:flex-none">
+                <Maximize2 className="w-4 h-4" /> Open editor
+              </button>
+              <button type="button" onClick={reset} className="btn-outline min-h-10 px-4">
+                <X className="w-4 h-4" /> Close
+              </button>
+            </div>
           </div>
 
           {/* page toolbar */}

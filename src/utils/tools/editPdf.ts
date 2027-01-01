@@ -27,8 +27,9 @@ let pdfjsPromise: Promise<any> | null = null;
 export function loadPdfjs(): Promise<any> {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
-      const pdfjsLib: any = await import('pdfjs-dist');
-      const workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+      // legacy build: includes polyfills (e.g. Uint8Array.toHex) so older Android Chrome works
+      const pdfjsLib: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
       pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
       return pdfjsLib;
     })();
@@ -208,6 +209,7 @@ export async function loadPdfLib(bytes: ArrayBuffer): Promise<PDFDocumentT> {
   try {
     return await PDFDocument.load(bytes, { updateMetadata: false });
   } catch (err) {
+    console.warn('[edit-pdf] pdf-lib load failed', err);
     throw mapLoadError(err);
   }
 }
@@ -402,6 +404,7 @@ export async function readPdfPages(bytes: ArrayBuffer, name: string): Promise<{ 
   try {
     pdf = await task.promise;
   } catch (err: any) {
+    console.warn('[edit-pdf] pdf.js load failed', err?.name, err?.message);
     if ((task as any).__passwordCancelled || err?.name === 'PasswordException') throw new Error('This PDF is password protected. Unlock it first.');
     throw new Error('This PDF could not be opened. Please check the file.');
   }

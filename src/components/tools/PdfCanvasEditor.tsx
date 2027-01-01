@@ -5,6 +5,7 @@
  * Objects are kept in normalised display coordinates (see editPdfModel).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight, Bold, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Copy, Eraser, Highlighter, Image as ImageIcon,
   Italic, Minus, MousePointer2, PenLine, Plus, Redo2, Signature, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
@@ -410,7 +411,7 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
     </button>
   );
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[1100] flex flex-col bg-surface-muted" role="dialog" aria-modal="true" aria-label="PDF page editor">
       {/* top bar */}
       <div className="flex items-center gap-2 px-3 h-14 bg-white border-b border-line shrink-0">
@@ -605,7 +606,8 @@ export default function PdfCanvasEditor({ pages: initial, docs, startIndex, onCl
           onUse={(src, w, h) => { setSigOpen(false); void addImageSrc(src, w, h, 0.3); }}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
