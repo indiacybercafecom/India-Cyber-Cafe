@@ -775,6 +775,99 @@ async function runIloveTask(
   };
 }
 
+/* ---------------- ilovepdf-test: raw health check of iLoveAPI + Gemini parser ---------------- */
+async function probeIloveGroup(group: IloveGroup, tool: string, region: string) {
+  const started = Date.now();
+  try {
+    const token = await fetchIloveToken(group, true);
+    const startUrl = `${apiHostFor(group)}/v1/start/${encodeURIComponent(tool)}${region ? `/${encodeURIComponent(region)}` : ''}`;
+    const res = await fetch(startUrl, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const ms = Date.now() - started;
+    if (!res.ok) {
+      return { ok: false, ms, status: res.status, error: await readIloveError(res, `HTTP ${res.status}`) };
+    }
+    const data: any = await res.json().catch(() => ({}));
+    return {
+      ok: true,
+      ms,
+      status: res.status,
+      server: typeof data?.server === 'string' ? data.server : undefined,
+      remainingCredits: typeof data?.remaining_credits === 'number' ? data.remaining_credits : undefined,
+    };
+  } catch (e: any) {
+    return {
+      ok: false,
+      ms: Date.now() - started,
+      status: typeof e?.status === 'number' ? e.status : undefined,
+      code: typeof e?.code === 'string' ? e.code : 'ERROR',
+      error: String(e?.message || e).slice(0, 260),
+    };
+  }
+}
+
+async function iloveHealthCheck() {
+  const { publicKey, secretKey, region } = getIloveCredentials();
+  const geminiKeySet = Boolean((process.env.GEMINI_API_KEY || '').trim());
+  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+  const started = Date.now();
+
+  const geminiPromise = (async () => {
+    const gStart = Date.now();
+    if (!geminiKeySet) return { ok: false, ms: 0, model, error: 'GEMINI_API_KEY is not set.' };
+    try {
+      const parsed = await parseIloveCommandWithGemini(
+        'compress this pdf',
+        [{ id: 't1', name: 'sample.pdf', type: 'application/pdf', size: 102400, origin: 'upload' }],
+        ['t1'],
+      );
+      return {
+        ok: Boolean(parsed?.t),
+        ms: Date.now() - gStart,
+        model,
+        parsed: parsed || null,
+        error: parsed?.t ? undefined : 'Gemini returned empty command JSON.',
+      };
+    } catch (e: any) {
+      return {
+        ok: false,
+        ms: Date.now() - gStart,
+        model,
+        code: typeof e?.code === 'string' ? e.code : 'AI_ERROR',
+        error: String(e?.message || e).slice(0, 260),
+      };
+    }
+  })();
+
+  const [pdf, img, gemini] = await Promise.all([
+    publicKey
+      ? probeIloveGroup('pdf', 'compress', region)
+      : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
+    publicKey
+      ? probeIloveGroup('img', 'compressimage', region)
+      : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
+    geminiPromise,
+  ]);
+
+  return {
+    success: Boolean(pdf.ok && img.ok && gemini.ok),
+    ms: Date.now() - started,
+    config: {
+      publicKeySet: Boolean(publicKey),
+      secretKeySet: Boolean(secretKey),
+      geminiKeySet,
+      region: region || 'default',
+      toolsCount: Object.keys(ILOVE_TOOLS).length,
+    },
+    pdf,
+    img,
+    gemini,
+  };
+}
+
 /* ---------------- Express router ---------------- */
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -783,6 +876,15 @@ const upload = multer({
 
 export function createIloveApiRouter() {
   const router = express.Router();
+
+  router.post('/api/ilovepdf/test', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    if (!allow(ip, 10, 'ilove_test')) {
+      return res.status(429).json({ success: false, code: 'RATE_LIMIT', error: 'Too many requests. Wait a minute.' });
+    }
+    return res.json(await iloveHealthCheck());
+  });
 
   router.post('/api/ilovepdf/plan', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

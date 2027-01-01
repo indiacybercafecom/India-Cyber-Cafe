@@ -14,7 +14,7 @@ import { getToolHandler, type ToolOutput } from '../utils/toolHandlers';
 import { useNavigate } from 'react-router-dom';
 import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
 import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps, type StoredFileRecord } from '../utils/toolsChatStore';
-import { parseIloveSlashCommand, planIloveCommand, runIloveCommand } from '../utils/iloveApi';
+import { formatIloveTest, parseIloveSlashCommand, planIloveCommand, runIloveCommand, runIloveTest } from '../utils/iloveApi';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
@@ -652,6 +652,13 @@ export function ToolsAiChat() {
       setText('');
       setThinking(true);
       try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
+      return;
+    }
+    if (message.toLowerCase().replace(/\s+/g, '') === 'ilovepdf-test') {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      setThinking(true);
+      try { push({ id: uid(), role: 'bot', text: formatIloveTest(await runIloveTest()) }); } finally { setThinking(false); }
       return;
     }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-stats') {
@@ -1399,9 +1406,9 @@ export function ToolsAiChat() {
           requestAnimationFrame(() => textRef.current?.focus());
         };
         return (
-          <form className={`relative flex items-end rounded-2xl border bg-white transition-all ${hasSlashCmd ? 'border-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.28)]' : 'border-line focus-within:border-primary'}`} onSubmit={e => { e.preventDefault(); send(); }}>
+          <form className={`relative flex items-end rounded-2xl border bg-white transition-colors ${hasSlashCmd ? 'border-emerald-500' : 'border-line focus-within:border-primary'}`} onSubmit={e => { e.preventDefault(); send(); }}>
             {slashMatches.length > 0 && (
-              <div role="listbox" aria-label="Slash commands" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-1 shadow-[0_8px_24px_rgba(16,185,129,0.16)]">
+              <div role="listbox" aria-label="Slash commands" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 overflow-hidden rounded-2xl border border-line bg-white p-1 shadow-md">
                 {slashMatches.map((item, idx) => (
                   <button
                     key={item.cmd}
@@ -1467,7 +1474,7 @@ export function ToolsAiChat() {
                 <span key={hint} className="tools-hint absolute inset-x-0 top-2.5 truncate">{HINTS[hint]}</span>
               </span>
             )}
-            <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}.slash-glow{color:#059669;text-shadow:0 0 10px rgba(16,185,129,0.55),0 0 3px rgba(16,185,129,0.35)}.slash-glow-input{color:#059669;text-shadow:0 0 12px rgba(16,185,129,0.68),0 0 4px rgba(16,185,129,0.45),0.45px 0 0 #059669,-0.45px 0 0 #059669}.slash-glow-dark{color:#6ee7b7;font-weight:700;text-shadow:0 0 10px rgba(52,211,153,0.75),0 0 3px rgba(110,231,183,0.5)}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
+            <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}.slash-glow{color:#059669;font-weight:700}.slash-glow-input{color:#059669;text-shadow:0.4px 0 0 #059669,-0.4px 0 0 #059669}.slash-glow-dark{color:#6ee7b7;font-weight:700}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
             <button type="submit" disabled={thinking || (busy && readCommand(text.trim()) !== 'cancel')}
               className="relative z-10 mr-1.5 mb-1.5 w-8 h-8 shrink-0 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
               <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />

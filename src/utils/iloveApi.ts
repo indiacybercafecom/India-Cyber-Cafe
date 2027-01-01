@@ -120,3 +120,89 @@ export async function runIloveCommand(
     },
   };
 }
+
+export interface IloveGroupProbe {
+  ok: boolean;
+  ms?: number;
+  status?: number;
+  server?: string;
+  remainingCredits?: number;
+  code?: string;
+  error?: string;
+}
+
+export interface IloveTestResult {
+  success: boolean;
+  ms?: number;
+  code?: string;
+  error?: string;
+  config?: {
+    publicKeySet: boolean;
+    secretKeySet: boolean;
+    geminiKeySet: boolean;
+    region: string;
+    toolsCount: number;
+  };
+  pdf?: IloveGroupProbe;
+  img?: IloveGroupProbe;
+  gemini?: {
+    ok: boolean;
+    ms?: number;
+    model?: string;
+    parsed?: { g: string; t: string; p?: Record<string, unknown>; f?: string[]; e?: string } | null;
+    code?: string;
+    error?: string;
+  };
+}
+
+export async function runIloveTest(): Promise<IloveTestResult> {
+  try {
+    const res = await fetch('/api/ilovepdf/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const data = await res.json().catch(() => null);
+    if (!data) {
+      return { success: false, code: 'BAD_RESPONSE', error: `Server answered ${res.status} without JSON.` };
+    }
+    return data as IloveTestResult;
+  } catch (e: any) {
+    return { success: false, code: 'NETWORK', error: String(e?.message || e) };
+  }
+}
+
+export function formatIloveTest(r: IloveTestResult): string {
+  const head = r.success ? '✅ iLovePDF test passed' : '❌ iLovePDF test failed';
+  const lines = [head];
+  if (r.ms !== undefined) lines.push(`Total time: ${r.ms} ms`);
+  if (r.config) {
+    lines.push(
+      `Keys: public=${r.config.publicKeySet ? 'set' : 'MISSING'}, secret=${r.config.secretKeySet ? 'set' : 'missing'}, gemini=${r.config.geminiKeySet ? 'set' : 'MISSING'}`,
+      `Region: ${r.config.region} · Tools: ${r.config.toolsCount}`,
+    );
+  }
+  const fmtProbe = (label: string, p?: IloveGroupProbe) => {
+    if (!p) return;
+    if (p.ok) {
+      const credits = p.remainingCredits !== undefined ? ` · credits: ${p.remainingCredits}` : '';
+      const srv = p.server ? ` · ${p.server}` : '';
+      lines.push(`✅ ${label}: ok (${p.ms ?? 0} ms, HTTP ${p.status ?? 200}${srv}${credits})`);
+    } else {
+      lines.push(`❌ ${label}: ${p.error || p.code || 'failed'}${p.status ? ` (HTTP ${p.status})` : ''}`);
+    }
+  };
+  fmtProbe('iLovePDF', r.pdf);
+  fmtProbe('iLoveIMG', r.img);
+  if (r.gemini) {
+    if (r.gemini.ok) {
+      lines.push(`✅ Gemini (${r.gemini.model || 'unknown'}): ok (${r.gemini.ms ?? 0} ms) → ${JSON.stringify(r.gemini.parsed)}`);
+    } else {
+      lines.push(`❌ Gemini (${r.gemini.model || 'unknown'}): ${r.gemini.error || r.gemini.code || 'failed'}`);
+    }
+  }
+  if (!r.config && !r.pdf && !r.img && !r.gemini) {
+    lines.push(`Error: ${r.code || 'unknown'}`, `Detail: ${r.error || '-'}`);
+  }
+  return lines.join('\n');
+}
