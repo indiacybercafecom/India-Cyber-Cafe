@@ -543,7 +543,7 @@ export function ExtentionPage() {
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
-          name: 'India Cyber Cafe iLovePDF Tools',
+          name: 'India Cyber Cafe Extention Tools',
           url: seoUrl,
           applicationCategory: 'UtilitiesApplication',
           operatingSystem: 'All',

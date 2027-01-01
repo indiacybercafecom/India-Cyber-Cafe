@@ -2094,7 +2094,7 @@ export function renderUniversalPage(
       structuredData: {
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
-        name: 'India Cyber Cafe iLovePDF Tools',
+        name: 'India Cyber Cafe Extention Tools',
         url: extUrl,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'All',
