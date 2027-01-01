@@ -315,28 +315,8 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
       { label: 'Tools', href: '/tools' },
       { label: 'PDF Tools' },
     ],
-    highlights: [
-      'Export PDF pages as JPG or PNG with Normal or High clarity.',
-      'Private client-side rendering powered by your browser.',
-      'Works fast for certificates, receipts, forms, and scanned PDFs.',
-    ],
-    faqs: [
-      {
-        question: 'Can I convert a PDF to JPG or PNG on my phone?',
-        answer:
-          'Yes. Open PDF to Image in your mobile browser, choose a PDF from your phone storage, select JPG or PNG, and download each page image.',
-      },
-      {
-        question: 'Does PDF conversion keep good text clarity?',
-        answer:
-          'Yes. Selecting High quality renders pages at higher resolution so small text on forms, receipts, and certificates remains sharp.',
-      },
-      {
-        question: 'Can I convert password-protected PDFs?',
-        answer:
-          'No. Password-protected PDFs cannot be read directly until unlocked. Please remove the password first and try again.',
-      },
-    ],
+    highlights: [],
+    faqs: [],
     relatedLinks: [
       { label: 'PDF to Image Converter', href: '/tools/pdf/pdf-to-image', description: 'Convert PDF pages to JPG or PNG images instantly.' },
       { label: 'Images to PDF Converter', href: '/tools/image/image-to-pdf', description: 'Combine photos back into a single PDF document.' },
@@ -364,28 +344,8 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
       { label: 'Tools', href: '/tools' },
       { label: 'Image Tools' },
     ],
-    highlights: [
-      'Supports JPG, PNG, WebP, and other common browser image formats.',
-      'Reorder or remove photos before creating the final PDF.',
-      'Choose A4 page size (Auto, Portrait, Landscape) or exact image dimensions.',
-    ],
-    faqs: [
-      {
-        question: 'Which image formats can I combine into a PDF?',
-        answer:
-          'You can add JPG, JPEG, PNG, WebP, and other image types supported by your browser, even mixed together in the same PDF.',
-      },
-      {
-        question: 'Can I change the page order before saving the PDF?',
-        answer:
-          'Yes. Use the arrow buttons under each photo to move pages left or right, or the trash button to remove a photo.',
-      },
-      {
-        question: 'Are my photos uploaded anywhere?',
-        answer:
-          'No. The PDF is built entirely inside your browser on your own device, keeping ID proofs and personal photos private.',
-      },
-    ],
+    highlights: [],
+    faqs: [],
     relatedLinks: [
       { label: 'Images to PDF Converter', href: '/tools/image/image-to-pdf', description: 'Combine multiple photos into one ordered PDF file.' },
       { label: 'PDF to Image Converter', href: '/tools/pdf/pdf-to-image', description: 'Extract pages from any PDF as JPG or PNG images.' },

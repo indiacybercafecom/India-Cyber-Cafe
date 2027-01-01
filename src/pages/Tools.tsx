@@ -223,7 +223,6 @@ export function PdfTools() {
           comingSoon('pdf-soon'),
         ]}
       />
-      <ToolSeoSections page={seoPage} />
     </div>
   );
 }
@@ -242,7 +241,6 @@ export function ImageTools() {
           comingSoon('image-soon'),
         ]}
       />
-      <ToolSeoSections page={seoPage} />
     </div>
   );
 }

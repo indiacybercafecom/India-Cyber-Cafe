@@ -1723,7 +1723,7 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
           <span class="block text-xs sm:text-sm text-slate-600 mt-1">${escapeHtml(link.description)}</span>
         </a>`)
             .join('');
-        const showExtendedSections = toolPage.path !== '/tools';
+        const showExtendedSections = toolPage.appType === 'WebApplication';
         const aboutSectionHtml = showExtendedSections && toolPage.highlights.length > 0
             ? `
         <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
@@ -1749,17 +1749,29 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
           </div>
         </section>`
             : '';
-        const hubCardsHtml = !showExtendedSections
+        const hubCardDefs = {
+            '/tools': [
+                { href: '/tools/pdf', title: 'PDF Tools', desc: 'Convert PDF pages into JPG or PNG images.' },
+                { href: '/tools/image', title: 'Image Tools', desc: 'Combine JPG, PNG, and WebP photos into one PDF.' },
+            ],
+            '/tools/pdf': [
+                { href: '/tools/pdf/pdf-to-image', title: 'PDF to Image', desc: 'Turn every PDF page into a JPG or PNG image.' },
+            ],
+            '/tools/image': [
+                { href: '/tools/image/image-to-pdf', title: 'Images to PDF', desc: 'Combine photos into one PDF file.' },
+            ],
+        };
+        const hubCardsList = hubCardDefs[toolPage.path] || [];
+        const hubCardsHtml = !showExtendedSections && hubCardsList.length > 0
             ? `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-          <a href="/tools/pdf" class="block rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm hover:border-navy/40 transition-colors">
-            <h2 class="text-base sm:text-lg font-bold text-navy mb-1">PDF Tools</h2>
-            <p class="text-slate-500 text-xs sm:text-sm">Convert PDF pages into JPG or PNG images.</p>
-          </a>
-          <a href="/tools/image" class="block rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm hover:border-navy/40 transition-colors">
-            <h2 class="text-base sm:text-lg font-bold text-navy mb-1">Image Tools</h2>
-            <p class="text-slate-500 text-xs sm:text-sm">Combine JPG, PNG, and WebP photos into one PDF.</p>
-          </a>
+          ${hubCardsList
+                .map(card => `
+          <a href="${escapeHtml(card.href)}" class="block rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm hover:border-navy/40 transition-colors">
+            <h2 class="text-base sm:text-lg font-bold text-navy mb-1">${escapeHtml(card.title)}</h2>
+            <p class="text-slate-500 text-xs sm:text-sm">${escapeHtml(card.desc)}</p>
+          </a>`)
+                .join('')}
         </div>`
             : '';
         const bodyHtml = `
