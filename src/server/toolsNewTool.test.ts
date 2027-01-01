@@ -120,8 +120,8 @@ test('C1: registry has compress_pdf in 3rd slot with expected defaults and metad
   assert.ok(compress, 'compress_pdf should be registered');
 
   const all = listTools();
-  assert.equal(all.length, 8);
-  assert.deepEqual(all.map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf', 'pdf_to_office', 'protect_pdf', 'unlock_pdf']);
+  assert.equal(all.length, 9);
+  assert.deepEqual(all.map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf', 'pdf_to_office', 'protect_pdf', 'unlock_pdf', 'edit_pdf']);
 
   assert.deepEqual(defaultArgs(getTool('compress_pdf')!), { level: 'medium', fileIndex: 0 });
   assert.deepEqual(defaultArgs(getTool('pdf_to_image')!), { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 });
@@ -328,7 +328,7 @@ test('C2(f): unsupported tools, greetings, empty/emoji/long/XSS inputs are safe'
   for (const g of ['hello', 'hi', 'kya kar sakte ho']) {
     const out = resolveLocal(g, NONE, null);
     assert.equal(out.result.kind, 'reply', g);
-    assert.match((out.result as any).message, /PDF to Image, Images to PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word\/Excel\/PPT, Protect PDF and Unlock PDF/);
+    assert.match((out.result as any).message, /PDF to Image, Images to PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word\/Excel\/PPT, Protect PDF, Unlock PDF and Edit PDF/);
   }
 
   for (const edge of ['', '.....', '😀🔥', 'a'.repeat(1200), '<script>alert(1)</script>']) {

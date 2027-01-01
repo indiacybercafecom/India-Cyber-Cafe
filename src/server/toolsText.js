@@ -40,6 +40,8 @@ export const VOCAB = new Set([
     'light', 'medium', 'balanced', 'beech', 'zyada', 'jyada', 'bahut', 'sabse', 'strong', 'thoda', 'sa', 'low', 'max', 'smallest', 'under', 'badi', 'bada', 'upload', 'form', 'bharna',
     'kb', 'mb', 'kharab', 'karna', 'karni', 'hain', 'nahi', 'nahin', 'nhi', 'mat', 'aur', 'minimum',
     'protect', 'lock', 'encrypt', 'secure', 'password', 'unlock', 'decrypt', 'unprotect', 'lagao', 'daalo', 'kholo',
+    'edit', 'editor', 'rotate', 'ghumao', 'ghuma', 'left', 'right', 'clockwise', 'anticlockwise', 'delete', 'number', 'numbers', 'numbering',
+    'text', 'likho', 'sign', 'signature', 'watermark', 'highlight', 'whiteout', 'karo', 'kar',
     'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -51,7 +53,7 @@ const TYPO_MAP = {
     hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
     compres: 'compress', compresss: 'compress', kompress: 'compress', kompres: 'compress', comprs: 'compress', saiz: 'size', sise: 'size', saze: 'size',
     chota: 'chhota', choti: 'chhoti', ghatao: 'ghatao', hlka: 'halka', hlki: 'halki', jyada: 'zyada', jada: 'zyada', mediam: 'medium',
-    unlok: 'unlock', unloc: 'unlock', protct: 'protect', protekt: 'protect', lok: 'lock', passwrd: 'password', pasword: 'password', passwrod: 'password', pswrd: 'password', pwd: 'password', encryp: 'encrypt',
+    unlok: 'unlock', unloc: 'unlock', rotat: 'rotate', roatate: 'rotate', rotete: 'rotate', edt: 'edit', eidt: 'edit', delet: 'delete', dlete: 'delete', signatur: 'signature', watermak: 'watermark', protct: 'protect', protekt: 'protect', lok: 'lock', passwrd: 'password', pasword: 'password', passwrod: 'password', pswrd: 'password', pwd: 'password', encryp: 'encrypt',
 };
 function editDistance(a, b) {
     if (Math.abs(a.length - b.length) > 2)
@@ -94,6 +96,7 @@ export function normaliseText(t) {
         [/पेज|पृष्ठ|पन्ना|पन्ने/g, ' page '], [/फोटो|फ़ोटो|तस्वीर|चित्र|इमेज|छवि/g, ' photo '], [/पीडीएफ/g, ' pdf '],
         [/फाइल|फ़ाइल/g, ' file '],
         [/कंप्रेस|कम्प्रेस|कॉम्प्रेस/g, ' compress '], [/साइज|साइज़|साइज़|आकार/g, ' size '],
+        [/एडिट/g, ' edit '], [/घुमाओ|घुमा दो|घुमाना|रोटेट/g, ' ghumao '], [/डिलीट/g, ' delete '], [/नंबर|नम्बर/g, ' number '], [/पृष्ठ संख्या/g, ' page number '], [/सिग्नेचर|हस्ताक्षर/g, ' signature '],
         [/अनलॉक|अनलोक/g, ' unlock '], [/लॉक|लोक/g, ' lock '], [/पासवर्ड/g, ' password '],
         [/लगाओ|लगा दो|डालो|डाल दो|रखो/g, ' lagao '], [/खोलो|खोल दो/g, ' kholo '],
         [/छोटी|छोटा|छोटे/g, ' chhota '], [/घटाओ|घटा दो|घटाना/g, ' ghatao '], [/कम/g, ' kam '],
@@ -420,6 +423,26 @@ export function groupsToPages(groups, total) {
     return String(groups || '').split(';').map(g => g.trim()).filter(g => /\d/.test(g)).map(g => parsePages(g, total).pages).filter(g => g.length);
 }
 /** Read compression level from normalised text, including KB/MB target size hints. */
+export function readEditAction(s) {
+    if (/\bpage\s*(numbers?|no\.?|numbering)\b(?![\s.:-]*\d)|\bnumbering\b|\bnumbers?\s+(lagao|laga do|daalo|dalo|add|likho|do|chahiye)\b|\bpagination\b/.test(s))
+        return 'numbers';
+    if (/\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palat do|palto|clockwise|anticlockwise|anti clockwise|seedha karo|sidha karo)\b/.test(s))
+        return 'rotate';
+    if (/\b(delete|del|hatao|hata do|hatado|remove|nikal do|nikalo)\b/.test(s))
+        return 'delete';
+    if (/\b(edit|editor|text|likho|likhna|sign|signature|watermark|highlight|whiteout|draw|stamp|open)\b/.test(s))
+        return 'editor';
+    return undefined;
+}
+export function readAngle(s) {
+    if (/\b(180|upside down|ulta kar|ulta karo|ulti)\b/.test(s))
+        return '180';
+    if (/\b(left|baaye|bayen|baen|anti\s*clock\s*wise|anticlockwise|counter\s*clockwise|ulti disha)\b/.test(s))
+        return 'left';
+    if (/\b(right|daaye|dayen|daen|clockwise|90)\b/.test(s))
+        return 'right';
+    return undefined;
+}
 export function readLevel(s) {
     const target = s.match(/\b(\d+(?:\.\d+)?)\s*(kb|mb)\b/);
     if (target) {

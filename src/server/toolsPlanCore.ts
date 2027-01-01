@@ -297,6 +297,22 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
     }
     if (args.mode === 'each' && changed.includes('mode')) args.pages = 'all';
   }
+  if (def.id === 'edit_pdf') {
+    // a new action starts from all pages ("page 2 ghumao" then "page 3 delete karo")
+    if (changed.includes('action') && prev) {
+      const req = extractPageRequest(text, total);
+      args.pages = req ? applyPages('all', req, total) : 'all';
+    }
+    // "sirf page 2 rakho baaki delete" = keep page 2
+    if (args.action === 'delete' && /\b(rakho|rakh do|rakhna|keep|bachao|bacha do)\b/.test(s)) {
+      const req = extractPageRequest(text.replace(/\b(delete|hatao|hata do|remove|baaki|baki|sab|bakí)\b/gi, ' '), total);
+      if (req && req.pages !== 'all' && req.pages.length) args.pages = applyPages('all', { ...req, mode: 'replace' }, total);
+    }
+    if (args.action === 'numbers' || args.action === 'editor') args.pages = 'all';
+    if (args.action === 'delete' && normalisePages(args.pages, total) === 'all' && (changed.includes('action') || changed.includes('pages'))) {
+      return { changed, result: { kind: 'reply', source: 'rules', message: 'Which page to delete? Say "delete page 3".' } };
+    }
+  }
   return { changed, result: { kind: 'plan', source: 'rules', note, plan: { tool: def.id, args } as unknown as ToolPlan } };
 }
 
@@ -799,6 +815,15 @@ export function describePlan(plan: ToolPlan): string[] {
   const def = getTool(plan.tool);
   if (!def) return [String(plan.tool)];
   const a = plan.args as unknown as Record<string, ParamValue>;
+  if (plan.tool === 'edit_pdf') {
+    // only the badges that matter for the chosen action
+    const act = String(a.action);
+    const pages = String(a.pages ?? 'all');
+    const parts = [def.name, def.params[0].label(act)];
+    if (act === 'rotate') parts.push(def.params[1].label(String(a.angle)), pages === 'all' ? 'All pages' : `Pages ${pages}`);
+    if (act === 'delete') parts.push(`Keep ${pages}`);
+    return parts;
+  }
   return [def.name, ...def.params.map(p => p.label(String(a[p.name] ?? p.default))).filter(Boolean)];
 }
 

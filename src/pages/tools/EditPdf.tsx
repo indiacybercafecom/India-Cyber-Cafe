@@ -7,6 +7,7 @@ import { IconRenderer } from '../../components/Icons';
 import { showToast } from '../../components/Toast';
 import { PdfViewerModal } from '../../components/PdfViewerModal';
 import { getToolSeoPage } from '../../utils/seoContent';
+import { takePendingEditFile } from '../../utils/tools/editPdfHandoff';
 import {
   A4, DEFAULT_OPTIONS, displaySize, normRot, reorderPages, uid,
   type EditOptions, type NumberFormat, type NumberPosition, type PageItem,
@@ -131,6 +132,13 @@ export default function EditPdf() {
       setLoading('');
     }
   };
+
+  /* ---------- PDF handed over from the /tools chat ---------- */
+  useEffect(() => {
+    const f = takePendingEditFile();
+    if (f) void startWith([f]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ---------- thumbnails (sequential, base rotation only) ---------- */
   useEffect(() => {

@@ -8,7 +8,7 @@
  * Dependency-free: used by the browser and the server.
  */
 import {
-  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget,
+  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, readEditAction, readAngle,
   type FileInfo, type ToolId,
 } from './toolsText.js';
 
@@ -363,6 +363,46 @@ export const UNLOCK_PDF: ToolDefinition = {
   examples: ['unlock pdf', 'pdf unlock karo', 'password hatao', 'remove password'],
 };
 
+export const EDIT_PDF: ToolDefinition = {
+  id: 'edit_pdf',
+  name: 'Edit PDF',
+  aliases: ['edit pdf', 'pdf edit', 'pdf editor', 'rotate pdf', 'delete pages', 'page numbers', 'add page numbers', 'sign pdf', 'pdf ghumao'],
+  description: 'Edit ONE PDF: rotate pages (action rotate, angle right/left/180, pages), delete pages (action delete, pages = pages to KEEP), add page numbers (action numbers), or open the full editor for text, signature, watermark, highlight, whiteout (action editor).',
+  accepts: isPdfFile,
+  inputLabel: 'a PDF',
+  input: { min: 1, single: true },
+  outputs: ['pdf'],
+  operations: ['rotate', 'delete_pages', 'page_numbers', 'edit', 'sign', 'watermark'],
+  params: [
+    { name: 'action', kind: 'enum', values: ['rotate', 'delete', 'numbers', 'editor'], default: 'editor', description: 'rotate, delete, numbers (page numbers) or editor (open full editor).', read: readEditAction, label: v => (v === 'rotate' ? 'Rotate' : v === 'delete' ? 'Delete pages' : v === 'numbers' ? 'Add page numbers' : 'Open editor'), labels: { rotate: 'Rotate', delete: 'Delete', numbers: 'Numbers', editor: 'Editor' } },
+    { name: 'angle', kind: 'enum', values: ['right', 'left', '180'], default: 'right', description: 'Rotation: right (90° clockwise), left (90° anticlockwise) or 180.', read: readAngle, label: v => (v === 'left' ? 'Left 90°' : v === '180' ? '180°' : 'Right 90°'), labels: { right: 'Right', left: 'Left', '180': '180°' } },
+    { name: 'pages', kind: 'pages', default: 'all', description: 'Pages to rotate, or for delete the pages to keep, e.g. "2-5" or "1,3".', label: v => (v === 'all' ? 'All pages' : `Pages ${v}`) },
+  ],
+  intentPatterns: [
+    /\b(edit|editor|edt)\b/,
+    /\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palat do|palto|clockwise|anticlockwise)\b/,
+    /\bpage\s*(numbers?|no\.?|numbering)\b(?![\s.:-]*\d)|\bnumbering\b|\bpagination\b/,
+    /\b(delete|del)\b/,
+    /\b(watermark|signature|sign|whiteout|highlight)\b/,
+    /\b(text|kuch|naam|name)\s+(likho|likhna|likhni|add|daalo|dalo|lagao)\b|\b(add text|likhna hai|likhni hai)\b/,
+  ],
+  synonyms: /\b(edit|editor|rotate|ghumao|ghuma|delete|numbering|signature|watermark|whiteout|highlight)\b/,
+  messages: {
+    needInput: 'Edit PDF needs a PDF file. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. To edit, make a PDF first with "make PDF".',
+  },
+  ui: { button: 'Edit PDF', icon: 'file-pen' },
+  accept: 'application/pdf,.pdf',
+  category: 'pdf',
+  slug: 'edit-pdf',
+  route: '/tools/pdf/edit-pdf',
+  outputKind: 'pdf',
+  limits: { maxFiles: 1, maxSizeMB: 100 },
+  status: 'live',
+  hideSeoSections: true,
+  examples: ['edit pdf', 'pdf rotate karo', 'page 2 ghumao', 'page 3 delete karo', 'page number lagao', 'pdf par sign karna hai'],
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -380,6 +420,7 @@ registerTool(COMPRESS_PDF);
 registerTool(PDF_TO_OFFICE);
 registerTool(PROTECT_PDF);
 registerTool(UNLOCK_PDF);
+registerTool(EDIT_PDF);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {

@@ -12,7 +12,7 @@ export {
   extractPageRequest, applyPages, normalisePages, parsePages, formatPages, resolveLocal, createChatState, commitTurn, setPlan,
   listTools, getTool, registerTool, readCommand, defaultArgs, groupsToPages,
 } from '../server/toolsPlanCore';
-export type { ChatCommand, ToolId, PdfToImageArgs, ImagesToPdfArgs, CompressPdfArgs, ProtectPdfArgs, UnlockPdfArgs, AnyToolPlan, ToolPlan, IntentResult, FileInfo, ChatState, LocalStatus, ToolDefinition } from '../server/toolsPlanCore';
+export type { ChatCommand, ToolId, PdfToImageArgs, ImagesToPdfArgs, CompressPdfArgs, ProtectPdfArgs, UnlockPdfArgs, EditPdfArgs, AnyToolPlan, ToolPlan, IntentResult, FileInfo, ChatState, LocalStatus, ToolDefinition } from '../server/toolsPlanCore';
 
 /* ---------------- client-side stats (debug view) ---------------- */
 export const clientStats = { total: 0, local: 0, clarification: 0, gemini: 0, geminiFailures: 0, reused: 0, toolUsage: {} as Record<string, number> };

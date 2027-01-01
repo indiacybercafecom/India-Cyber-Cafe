@@ -11,6 +11,8 @@ import {
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
+import { useNavigate } from 'react-router-dom';
+import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
@@ -46,7 +48,7 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
-const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
+const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Edit PDF', 'Page 2 ghumao', 'Page number lagao', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
 const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Protect this PDF with password', 'Unlock this PDF', 'Merge these PDFs', 'Split this PDF into pages'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -230,6 +232,7 @@ function ImageViewer({ pages, start, base, ext, onClose, title, fileName }: { pa
 type Viewer = { kind: 'img'; pages: RenderedPage[]; start: number; base: string; ext: string; title?: string; fileName?: string; tempUrl?: string } | { kind: 'pdf'; url: string; blob: Blob; name: string };
 
 export function ToolsAiChat() {
+  const navigate = useNavigate();
   const [files, setFiles] = useState<Attached[]>([]);
   const [text, setText] = useState('');
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -415,6 +418,12 @@ export function ToolsAiChat() {
     if (checked.kind === 'reply') { push({ id: uid(), role: 'bot', text: checked.message }); return; }
     plan = checked.plan;
     chat.current = setPlan(chat.current, plan);
+    if (plan.tool === 'edit_pdf' && plan.args.action === 'editor') {
+      // full editor (text, sign, watermark...) lives on the Edit PDF page; hand the PDF over in memory
+      const f = files[plan.args.fileIndex]?.file;
+      if (f) { setPendingEditFile(f); navigate('/tools/pdf/edit-pdf'); }
+      return;
+    }
     setEditing(null);
     setBusy(true);
     const abortCtrl = new AbortController();
@@ -572,7 +581,7 @@ export function ToolsAiChat() {
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
                     <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf') && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan)}>
-                      <IconRenderer name={m.plan.tool === 'protect_pdf' ? 'lock' : m.plan.tool === 'unlock_pdf' ? 'unlock' : 'bolt'} className="w-4 h-4" /> {m.plan.tool === 'protect_pdf' ? 'Protect' : m.plan.tool === 'unlock_pdf' ? 'Unlock' : 'Start'}
+                      <IconRenderer name={m.plan.tool === 'protect_pdf' ? 'lock' : m.plan.tool === 'unlock_pdf' ? 'unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'file-pen' : 'bolt'} className="w-4 h-4" /> {m.plan.tool === 'protect_pdf' ? 'Protect' : m.plan.tool === 'unlock_pdf' ? 'Unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'Open editor' : 'Start'}
                     </button>
                     {m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
                       <button type="button" className="btn-outline" disabled={busy} onClick={() => setEditing(editing === m.id ? null : m.id)}>

@@ -127,3 +127,6 @@ registerToolHandler('protect_pdf', async (plan, ctx) =>
 
 registerToolHandler('unlock_pdf', async (plan, ctx) =>
   (await import('./tools/unlockPdf')).run(plan, ctx));
+
+registerToolHandler('edit_pdf', async (plan, ctx) =>
+  (await import('./tools/editPdfChat')).run(plan, ctx));

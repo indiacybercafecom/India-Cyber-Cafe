@@ -168,3 +168,77 @@ test('export: empty page list and locked PDF give clear errors', async () => {
     /could not be opened/,
   );
 });
+
+/* ---------------- chat engine (edit_pdf) ---------------- */
+import { resolveLocal, createChatState, commitTurn, getTool, defaultArgs, describePlan } from './toolsPlanCore';
+import { buildSystemInstruction } from './toolsIntentService';
+
+const PDF10 = [{ name: 'a.pdf', type: 'application/pdf', size: 2_400_000, pages: 10 }];
+const IMG3 = [1, 2, 3].map(i => ({ name: `p${i}.jpg`, type: 'image/jpeg', size: 100_000 }));
+const plan = (t: string, files: any = PDF10) => { const r = (resolveLocal(t, files, null) as any).result; return r.kind === 'plan' ? r.plan : r; };
+
+test('chat: edit_pdf registered with defaults and in the AI prompt', () => {
+  const def = getTool('edit_pdf');
+  assert.ok(def);
+  assert.equal(def!.route, '/tools/pdf/edit-pdf');
+  assert.deepEqual(defaultArgs(def!), { action: 'editor', angle: 'right', pages: 'all', fileIndex: 0 });
+  const prompt = buildSystemInstruction();
+  assert.match(prompt, /edit_pdf/);
+  assert.doesNotMatch(prompt, /coming soon\)?[^\n]*\bedit\b/i);
+});
+
+test('chat: edit phrases (English, Hinglish, Hindi, typos)', () => {
+  const cases: [string, string, string?, string?][] = [
+    ['edit pdf', 'editor'], ['pdf edit karna hai', 'editor'], ['पीडीएफ एडिट करो', 'editor'], ['eidt pdf', 'editor'],
+    ['pdf par sign karna hai', 'editor'], ['watermark lagao', 'editor'], ['text likhna hai pdf me', 'editor'],
+    ['pdf rotate karo', 'rotate', 'right', 'all'], ['rotat pdf', 'rotate', 'right', 'all'], ['page 2 ghumao', 'rotate', 'right', '2'],
+    ['page 2 left rotate', 'rotate', 'left', '2'], ['rotate 180', 'rotate', '180', 'all'], ['page 1 anticlockwise ghumao', 'rotate', 'left', '1'],
+    ['page 3 delete karo', 'delete', undefined, '1-2,4-10'], ['delete page 3 and 5', 'delete', undefined, '1-2,4,6-10'],
+    ['sirf page 2 rakho baaki delete', 'delete', undefined, '2'],
+    ['page number lagao', 'numbers'], ['page numbers add karo', 'numbers'], ['पेज नंबर लगाओ', 'numbers'],
+  ];
+  for (const [t, action, angle, pages] of cases) {
+    const p = plan(t);
+    assert.equal(p.tool, 'edit_pdf', t);
+    assert.equal(p.args.action, action, t);
+    if (angle) assert.equal(p.args.angle, angle, t);
+    if (pages) assert.equal(p.args.pages, pages, t);
+  }
+});
+
+test('chat: old tools are not affected by edit words', () => {
+  assert.equal(plan('page 5 hata do').tool, 'pdf_to_image');
+  assert.equal(plan('page no. 7').tool, 'pdf_to_image');
+  assert.equal(plan('pdf ko jpg me convert karo').tool, 'pdf_to_image');
+  assert.equal(plan('quality kam karo').tool, 'pdf_to_image');
+  assert.equal(plan('compress pdf').tool, 'compress_pdf');
+  assert.equal(plan('split pdf').tool, 'split_pdf');
+  assert.equal(plan('photos ki pdf bana do', IMG3).tool, 'images_to_pdf');
+  const r = plan('rotate karo', IMG3);
+  assert.equal(r.kind, 'reply');
+});
+
+test('chat: follow-ups keep and switch edit settings', () => {
+  let st = createChatState();
+  const steps: [string, any][] = [
+    ['page 2 ghumao', { action: 'rotate', angle: 'right', pages: '2' }],
+    ['left', { action: 'rotate', angle: 'left', pages: '2' }],
+    ['page 4 bhi', { action: 'rotate', angle: 'left', pages: '2,4' }],
+    ['page 3 delete karo', { action: 'delete', pages: '1-2,4-10' }],
+    ['page number lagao', { action: 'numbers', pages: 'all' }],
+  ];
+  for (const [t, want] of steps) {
+    const o = resolveLocal(t, PDF10, st) as any;
+    st = commitTurn(st, t, o.result, o.status, 'local');
+    assert.equal(o.result.kind, 'plan', t);
+    for (const k of Object.keys(want)) assert.equal(o.result.plan.args[k], want[k], `${t}: ${k}`);
+  }
+});
+
+test('chat: delete without pages asks which page; badges per action', () => {
+  const r = plan('delete karo');
+  assert.equal(r.kind, 'reply');
+  assert.match(r.message, /Which page to delete/);
+  assert.deepEqual(describePlan({ tool: 'edit_pdf', args: { action: 'rotate', angle: 'left', pages: '2', fileIndex: 0 } } as any), ['Edit PDF', 'Rotate', 'Left 90°', 'Pages 2']);
+  assert.deepEqual(describePlan({ tool: 'edit_pdf', args: { action: 'numbers', angle: 'right', pages: 'all', fileIndex: 0 } } as any), ['Edit PDF', 'Add page numbers']);
+});

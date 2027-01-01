@@ -188,5 +188,5 @@ test('real encryption: protectPdfBytes locks PDF with RC4 128-bit and pdfjs-dist
 });
 
 test('total live tool count check', () => {
-  assert.equal(listTools().length, 8);
+  assert.equal(listTools().length, 9);
 });
