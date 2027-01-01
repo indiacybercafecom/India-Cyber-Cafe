@@ -71,7 +71,7 @@ export default function EditPdf() {
       await loadPdfLib(bytes.slice(0)); // validates + encryption check
     } catch (err: any) {
       if (!/password/i.test(err?.message || '')) throw err;
-      bytes = await unlockForEdit(file);
+      bytes = await unlockForEdit(file, bytes);
     }
     const { pdf, pages: info } = await readPdfPages(bytes, file.name);
     const items: PageItem[] = info.map((p, i) => ({
@@ -532,19 +532,19 @@ export default function EditPdf() {
 }
 
 /** Password-protected PDF: ask the password (on device), then open an unlocked copy for editing. */
-async function unlockForEdit(file: File): Promise<ArrayBuffer> {
+async function unlockForEdit(file: File, bytes: ArrayBuffer): Promise<ArrayBuffer> {
   const { askPassword } = await import('../../utils/pdfPassword');
-  const { unlockPdfFile } = await import('../../utils/tools/unlockPdf');
+  const { unlockForEditing } = await engine();
   let wrong = false;
   for (;;) {
     const pw = await askPassword(file.name, wrong);
     if (pw === null) throw new Error('This PDF is password protected. Enter the password to edit it.');
     try {
-      const res = await unlockPdfFile(file, pw);
+      const out = await unlockForEditing(bytes, pw);
       showToast('PDF unlocked for editing');
-      return await res.blob.arrayBuffer();
+      return out;
     } catch (e: any) {
-      if (/wrong password|enter the pdf password/i.test(e?.message || '')) { wrong = true; continue; }
+      if (e?.name === 'PasswordException') { wrong = true; continue; }
       throw e;
     }
   }

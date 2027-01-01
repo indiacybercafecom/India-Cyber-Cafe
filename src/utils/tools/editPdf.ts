@@ -439,3 +439,46 @@ export async function renderPdfPage(pdf: any, pageIndex: number, rotation: numbe
   await task.promise;
   return { canvas: c, task };
 }
+
+/**
+ * Unlock a password-protected PDF for editing (pdf.js legacy build, works on
+ * older phones). Pages are redrawn at ~200 dpi into a clean PDF.
+ * Throws an Error whose name is 'PasswordException' on a wrong password.
+ */
+export async function unlockForEditing(bytes: ArrayBuffer, password: string, onProgress?: BuildProgress): Promise<ArrayBuffer> {
+  const pdfjsLib = await loadPdfjs();
+  const task = pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)), password });
+  let pdf: any;
+  try {
+    pdf = await task.promise;
+  } catch (err: any) {
+    try { await task.destroy(); } catch { /* ignore */ }
+    if (err?.name === 'PasswordException') { const e = new Error('Wrong password. Please try again.'); e.name = 'PasswordException'; throw e; }
+    throw new Error('This PDF could not be opened. Please check the file.');
+  }
+  try {
+    const { PDFDocument } = await import('pdf-lib');
+    const out = await PDFDocument.create();
+    const total = pdf.numPages;
+    for (let i = 1; i <= total; i++) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const k = Math.min(200 / 72, 2600 / Math.max(base.width, base.height));
+      const vp = page.getViewport({ scale: k });
+      const c = makeCanvas(vp.width, vp.height);
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise;
+      const blob: Blob = await new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('Could not unlock this PDF.'))), 'image/jpeg', 0.92));
+      const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      const pg = out.addPage([base.width, base.height]);
+      pg.drawImage(img, { x: 0, y: 0, width: base.width, height: base.height });
+      page.cleanup();
+      onProgress?.(i, total);
+    }
+    const saved = await out.save();
+    return saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer;
+  } finally {
+    try { await pdf.destroy(); } catch { /* ignore */ }
+  }
+}
