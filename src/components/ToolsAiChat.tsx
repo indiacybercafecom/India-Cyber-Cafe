@@ -434,8 +434,14 @@ export function ToolsAiChat() {
       const handler = getToolHandler(plan.tool);
       if (!handler) throw new Error('This tool is coming soon.');
       let shown = false;
+      // password-protected PDFs: ask the password on device and work on an unlocked copy
+      // (Protect / Unlock PDF keep their own password box)
+      let runFiles = files.map(f => f.file);
+      if (plan.tool !== 'protect_pdf' && plan.tool !== 'unlock_pdf') {
+        runFiles = await unlockProtectedPdfs(runFiles, abortCtrl.signal);
+      }
       const out = await handler(plan, {
-        files: files.map(f => f.file),
+        files: runFiles,
         signal: abortCtrl.signal,
         password: passwords[msgId],
         onProgress: (label, done, total) => {
@@ -740,4 +746,33 @@ export function ToolsAiChat() {
       </>, document.body)}
     </div>
   );
+}
+
+/** Replace password-protected PDFs with unlocked copies (password asked in a popup, never leaves the device). */
+async function unlockProtectedPdfs(list: File[], signal?: AbortSignal): Promise<File[]> {
+  const out: File[] = [];
+  for (const f of list) {
+    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    if (!isPdf) { out.push(f); continue; }
+    const head = new TextDecoder('latin1').decode(await f.arrayBuffer());
+    if (!/\/Encrypt\s*\d+\s+\d+\s+R|\/Encrypt\s*<</.test(head)) { out.push(f); continue; }
+    const { askPassword } = await import('../utils/pdfPassword');
+    const { unlockForEditing } = await import('../utils/tools/editPdf');
+    const bytes = await f.arrayBuffer();
+    let wrong = false;
+    for (;;) {
+      if (signal?.aborted) { const e = new Error('Cancelled.'); e.name = 'AbortError'; throw e; }
+      const pw = await askPassword(f.name, wrong);
+      if (pw === null) throw new Error(`"${f.name}" is password protected. Enter the password to continue.`);
+      try {
+        const unlocked = await unlockForEditing(bytes, pw);
+        out.push(new File([unlocked], f.name, { type: 'application/pdf' }));
+        break;
+      } catch (e: any) {
+        if (e?.name === 'PasswordException') { wrong = true; continue; }
+        throw e;
+      }
+    }
+  }
+  return out;
 }
