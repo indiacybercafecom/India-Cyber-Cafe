@@ -432,10 +432,16 @@ export function ToolsAiChat() {
       const parts = message ? splitSteps(message) : [];
       if (parts.length > 1) {
         const steps: ToolPlan[] = [];
+        let stepInfos = infos(current);
         for (const part of parts) {
-          const r = resolveLocal(part, infos(current), chat.current).result;
+          const r = resolveLocal(part, stepInfos, chat.current).result;
           if (r.kind !== 'plan') { steps.length = 0; break; }
           steps.push(r.plan);
+          // next step works on what this step makes: images after PDF to Image, else one PDF
+          const base = (stepInfos[0]?.name || 'file').replace(/\.[^.]+$/, '');
+          stepInfos = r.plan.tool === 'pdf_to_image'
+            ? [{ name: `${base}-page-1.jpg`, type: 'image/jpeg', size: 1 } as any]
+            : [{ name: `${base}.pdf`, type: 'application/pdf', size: 1, pages: stepInfos[0]?.pages } as any];
         }
         const key = (pl: ToolPlan) => `${pl.tool}:${(pl.args as any)?.action ?? ''}`;
         if (steps.length > 1 && new Set(steps.map(key)).size === steps.length) {
