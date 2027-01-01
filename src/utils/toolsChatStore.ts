@@ -10,8 +10,11 @@ export const TOOLS_CHAT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface ToolsChatSnapshot {
   msgs: any[];        // Blobs/Files are stored natively by IndexedDB (object URLs are rebuilt on load)
-  files: any[];
+  files?: any[];      // legacy field (migrated into lastUploaded on load)
+  draftFiles?: any[];
+  lastUploaded?: any[];
   lastOut: any[];
+  preferSource?: 'upload' | 'out';
   chat: any;
   savedAt: number;
 }
