@@ -413,7 +413,7 @@ export async function readPdfPages(bytes: ArrayBuffer, name: string): Promise<{ 
   for (let i = 1; i <= pdf.numPages; i++) {
     const pg = await pdf.getPage(i);
     const vp = pg.getViewport({ scale: 1, rotation: 0 });
-    // getViewport(rotation:0) still applies page.rotate; use view box for unrotated size
+    // rotation:0 overrides page.rotate (pdf.js replaces it); view box gives the unrotated size
     const [x0, y0, x1, y1] = pg.view;
     pages.push({ w: Math.abs(x1 - x0) || vp.width, h: Math.abs(y1 - y0) || vp.height, rotation: pg.rotate || 0 });
   }

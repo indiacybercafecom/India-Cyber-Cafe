@@ -175,7 +175,8 @@ export function MyDocumentsPdfViewerModal({
         const page = await pdf.getPage(pageNumber);
         if (cancelled) return;
 
-        const viewport = page.getViewport({ scale: zoom, rotation });
+        // pdf.js: passing rotation REPLACES the page's own /Rotate, so add it (else rotated PDFs show unrotated)
+        const viewport = page.getViewport({ scale: zoom, rotation: (((page.rotate || 0) + rotation) % 360 + 360) % 360 });
         const devicePixelRatio = window.devicePixelRatio || 1;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Canvas is not supported by this browser.');
