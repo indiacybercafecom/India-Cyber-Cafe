@@ -1,3 +1,4 @@
+import { attachPdfPasswordPrompt } from '../utils/pdfPassword';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Download,
@@ -27,7 +28,7 @@ export interface MyDocumentsPdfViewerModalProps {
 function getPdfErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
-  if (message.includes('password')) return 'This PDF is password protected and cannot be previewed here.';
+  if (message.includes('password')) return 'This PDF is password protected. Tap "Try Preview Again" and enter the password.';
   if (message.includes('auth') || message.includes('sign in') || message.includes('token') || message.includes('401')) {
     return 'Authentication required. Please sign in with your Google account to preview this document.';
   }
@@ -120,6 +121,7 @@ export function MyDocumentsPdfViewerModal({
           cMapPacked: true,
           standardFontDataUrl: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
         });
+        attachPdfPasswordPrompt(loadingTask, fileName);
 
         const pdf = await loadingTask.promise;
         if (cancelled) return;
@@ -133,7 +135,7 @@ export function MyDocumentsPdfViewerModal({
           console.warn('[MyDocumentsPdfViewer] Load error:', err);
           setFetching(false);
           setLoading(false);
-          setError(getPdfErrorMessage(err));
+          setError(getPdfErrorMessage((loadingTask as any)?.__passwordCancelled || err));
         }
       }
     };

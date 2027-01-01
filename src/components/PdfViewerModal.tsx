@@ -1,3 +1,4 @@
+import { attachPdfPasswordPrompt } from '../utils/pdfPassword';
 import { useEffect, useRef, useState } from 'react';
 import {
   Download,
@@ -49,7 +50,7 @@ function isDirectFetchUrl(url: string): boolean {
 function getPdfErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
-  if (message.includes('password')) return 'This PDF is password protected and cannot be previewed here.';
+  if (message.includes('password')) return 'This PDF is password protected. Tap "Try Preview Again" and enter the password.';
   if (message.includes('cors') || message.includes('network') || message.includes('failed to fetch')) {
     return 'The PDF could not be reached. Check that the file is publicly viewable and try again.';
   }
@@ -357,6 +358,7 @@ export function PdfViewerModal({
           cMapPacked: true,
           standardFontDataUrl: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
         });
+        attachPdfPasswordPrompt(loadingTask, title);
 
         const pdf = await loadingTask.promise;
         if (cancelled) return;
@@ -370,7 +372,7 @@ export function PdfViewerModal({
           console.warn('[PdfViewerModal] PDF load failed:', loadError);
           setFetching(false);
           setLoading(false);
-          setError(getPdfErrorMessage(loadError));
+          setError(getPdfErrorMessage((loadingTask as any)?.__passwordCancelled || loadError));
         }
       }
     };
