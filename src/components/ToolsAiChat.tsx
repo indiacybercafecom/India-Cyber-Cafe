@@ -50,6 +50,9 @@ function downloadBlob(blob: Blob, name: string) {
 
 const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Edit PDF', 'Page 2 ghumao', 'Page number lagao', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
 const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Protect this PDF with password', 'Unlock this PDF', 'Merge these PDFs', 'Split this PDF into pages'];
+const SLASH_COMMANDS = [
+  { cmd: '/ilovepdf', desc: 'All iLovePDF & iLoveIMG tools' },
+];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -235,6 +238,9 @@ export function ToolsAiChat() {
   const navigate = useNavigate();
   const [draftFiles, setDraftFiles] = useState<Attached[]>([]); // transient composer chips (cleared on Send)
   const [text, setText] = useState('');
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const slashMirrorRef = useRef<HTMLDivElement>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [thinking, setThinking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1195,14 +1201,24 @@ export function ToolsAiChat() {
       {(msgs.length > 0 || thinking) && (
         <div ref={listRef} className="no-scrollbar max-h-[28rem] overflow-y-auto space-y-2.5">
           {msgs.map(m => {
-            if (m.role === 'user') return (
-              <div key={m.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy text-white px-3 py-2 text-sm">
-                  {m.files.length > 0 && <p className="text-[11px] opacity-80 break-all mb-0.5">📎 {m.files.join(', ')}</p>}
-                  <p className="whitespace-pre-wrap break-words">{m.text}</p>
+            if (m.role === 'user') {
+              const uSlash = /^(\s*\/[^\s]+)([\s\S]*)$/.exec(m.text);
+              return (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy text-white px-3 py-2 text-sm">
+                    {m.files.length > 0 && <p className="text-[11px] opacity-80 break-all mb-0.5">📎 {m.files.join(', ')}</p>}
+                    <p className="whitespace-pre-wrap break-words">
+                      {uSlash ? (
+                        <>
+                          <span className="slash-glow-dark">{uSlash[1]}</span>
+                          {uSlash[2]}
+                        </>
+                      ) : m.text}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
+              );
+            }
             if (m.role === 'bot') return (
               <div key={m.id} className="w-fit max-w-[90%] space-y-2">
                 <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap break-words">{m.text.trim()}</div>
@@ -1367,34 +1383,100 @@ export function ToolsAiChat() {
         </div>
       )}
 
-      <form className="relative flex items-end rounded-2xl border border-line bg-white focus-within:border-primary" onSubmit={e => { e.preventDefault(); send(); }}>
-        <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
-          className="absolute left-1.5 bottom-1.5 w-8 h-8 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition" title="Attach file" aria-label="Attach file">
-          <IconRenderer name="plus" className="w-4 h-4" />
-        </button>
-        <textarea
-          ref={textRef}
-          value={text}
-          rows={1}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder=""
-          className="no-scrollbar flex-1 min-h-11 max-h-40 overflow-y-auto resize-none rounded-2xl bg-transparent pl-11 pr-11 py-2.5 text-sm leading-6 text-navy focus:outline-none"
-          aria-label="Command"
-        />
-        {!text && (
-          <span aria-hidden="true" className="pointer-events-none absolute left-11 right-11 top-0 h-11 overflow-hidden text-sm leading-6 text-slate-400">
-            <span key={hint} className="tools-hint absolute inset-x-0 top-2.5 truncate">{HINTS[hint]}</span>
-          </span>
-        )}
-        <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
-        <button type="submit" disabled={thinking || (busy && readCommand(text.trim()) !== 'cancel')}
-          className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
-          <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
-        </button>
-        <input ref={inputRef} type="file" multiple accept={parseIloveSlashCommand(text).isIlove ? undefined : (acceptAttr || undefined)} className="hidden"
-          onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
-      </form>
+      {(() => {
+        const slashMatch = /^\s*(\/[^\s]*)$/.exec(text);
+        const slashQuery = slashMatch ? slashMatch[1].toLowerCase() : '';
+        const slashMatches = slashMatch && !slashDismissed
+          ? SLASH_COMMANDS.filter(c => c.cmd.toLowerCase().startsWith(slashQuery))
+          : [];
+        const slashLead = /^(\s*\/[^\s]+)([\s\S]*)$/.exec(text);
+        const activeSlashIdx = slashMatches.length ? Math.min(slashIndex, slashMatches.length - 1) : 0;
+        const hasSlashCmd = Boolean(slashLead && SLASH_COMMANDS.some(c => c.cmd.toLowerCase() === slashLead[1].trim().toLowerCase()));
+        const applySlash = (cmd: string) => {
+          setText(`${cmd} `);
+          setSlashDismissed(false);
+          setSlashIndex(0);
+          requestAnimationFrame(() => textRef.current?.focus());
+        };
+        return (
+          <form className={`relative flex items-end rounded-2xl border bg-white transition-all ${hasSlashCmd ? 'border-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.28)]' : 'border-line focus-within:border-primary'}`} onSubmit={e => { e.preventDefault(); send(); }}>
+            {slashMatches.length > 0 && (
+              <div role="listbox" aria-label="Slash commands" className="absolute bottom-full left-0 right-0 z-20 mb-1.5 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-1 shadow-[0_8px_24px_rgba(16,185,129,0.16)]">
+                {slashMatches.map((item, idx) => (
+                  <button
+                    key={item.cmd}
+                    type="button"
+                    role="option"
+                    aria-selected={idx === activeSlashIdx}
+                    onMouseDown={e => e.preventDefault()}
+                    onMouseEnter={() => setSlashIndex(idx)}
+                    onClick={() => applySlash(item.cmd)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${idx === activeSlashIdx ? 'bg-emerald-50 text-navy' : 'text-navy hover:bg-emerald-50/60'}`}
+                  >
+                    <span className="slash-glow font-bold">{item.cmd}</span>
+                    <span className="truncate text-xs text-slate-500">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
+              className="relative z-10 ml-1.5 mb-1.5 w-8 h-8 shrink-0 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition" title="Attach file" aria-label="Attach file">
+              <IconRenderer name="plus" className="w-4 h-4" />
+            </button>
+            <div className="relative flex-1 min-w-0">
+              {slashLead && (
+                <div
+                  ref={slashMirrorRef}
+                  aria-hidden="true"
+                  className="pointer-events-none no-scrollbar absolute inset-0 overflow-hidden whitespace-pre-wrap break-words pl-1.5 pr-1.5 py-2.5 text-sm leading-6 text-navy"
+                >
+                  <span className="slash-glow-input">{slashLead[1]}</span>
+                  <span>{slashLead[2]}</span>
+                  {slashLead[2].endsWith('\n') ? '\u200b' : ''}
+                </div>
+              )}
+              <textarea
+                ref={textRef}
+                value={text}
+                rows={1}
+                onScroll={e => {
+                  if (slashMirrorRef.current) slashMirrorRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+                onChange={e => { setText(e.target.value); setSlashDismissed(false); setSlashIndex(0); }}
+                onKeyDown={e => {
+                  if (slashMatches.length > 0) {
+                    if (e.key === 'ArrowDown') { e.preventDefault(); setSlashIndex(i => (i + 1) % slashMatches.length); return; }
+                    if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => (i - 1 + slashMatches.length) % slashMatches.length); return; }
+                    if (e.key === 'Escape') { e.preventDefault(); setSlashDismissed(true); return; }
+                    if (e.key === 'Tab') { e.preventDefault(); applySlash(slashMatches[activeSlashIdx].cmd); return; }
+                    if (e.key === 'Enter' && !e.shiftKey && slashQuery !== slashMatches[activeSlashIdx].cmd.toLowerCase()) {
+                      e.preventDefault();
+                      applySlash(slashMatches[activeSlashIdx].cmd);
+                      return;
+                    }
+                  }
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+                }}
+                placeholder=""
+                className={`relative no-scrollbar block w-full min-h-11 max-h-40 overflow-y-auto resize-none rounded-2xl bg-transparent pl-1.5 pr-1.5 py-2.5 text-sm leading-6 focus:outline-none ${slashLead ? 'text-transparent caret-navy selection:bg-emerald-200/60 selection:text-transparent' : 'text-navy'}`}
+                aria-label="Command"
+              />
+            </div>
+            {!text && (
+              <span aria-hidden="true" className="pointer-events-none absolute left-11 right-11 top-0 h-11 overflow-hidden text-sm leading-6 text-slate-400">
+                <span key={hint} className="tools-hint absolute inset-x-0 top-2.5 truncate">{HINTS[hint]}</span>
+              </span>
+            )}
+            <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}.slash-glow{color:#059669;text-shadow:0 0 10px rgba(16,185,129,0.55),0 0 3px rgba(16,185,129,0.35)}.slash-glow-input{color:#059669;text-shadow:0 0 12px rgba(16,185,129,0.68),0 0 4px rgba(16,185,129,0.45),0.45px 0 0 #059669,-0.45px 0 0 #059669}.slash-glow-dark{color:#6ee7b7;font-weight:700;text-shadow:0 0 10px rgba(52,211,153,0.75),0 0 3px rgba(110,231,183,0.5)}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
+            <button type="submit" disabled={thinking || (busy && readCommand(text.trim()) !== 'cancel')}
+              className="relative z-10 mr-1.5 mb-1.5 w-8 h-8 shrink-0 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
+              <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
+            </button>
+            <input ref={inputRef} type="file" multiple accept={parseIloveSlashCommand(text).isIlove ? undefined : (acceptAttr || undefined)} className="hidden"
+              onChange={e => { addFiles(Array.from(e.target.files || [])); e.target.value = ''; }} />
+          </form>
+        );
+      })()}
 
     </section>
       <div className="no-scrollbar overflow-x-auto overscroll-x-contain w-full min-w-0 px-1 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
