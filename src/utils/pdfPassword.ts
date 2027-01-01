@@ -7,7 +7,7 @@
  */
 const WRONG = 2; // pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
 
-function askPassword(fileName: string | undefined, wrong: boolean): Promise<string | null> {
+export function askPassword(fileName: string | undefined, wrong: boolean): Promise<string | null> {
   return new Promise(resolve => {
     const wrap = document.createElement('div');
     wrap.setAttribute('role', 'dialog');

@@ -64,9 +64,15 @@ export default function EditPdf() {
   /* ---------- loading ---------- */
   const loadPdfFile = async (file: File, docIndex: number): Promise<{ doc: LoadedDoc; items: PageItem[] }> => {
     if (file.size > MAX_BYTES) throw new Error(`${file.name}: PDF is too big. Max 100 MB.`);
+    setLoading(l => l || 'Opening PDF...');
     const { readPdfPages, loadPdfLib } = await engine();
-    const bytes = await file.arrayBuffer();
-    await loadPdfLib(bytes.slice(0)); // validates + encryption check
+    let bytes = await file.arrayBuffer();
+    try {
+      await loadPdfLib(bytes.slice(0)); // validates + encryption check
+    } catch (err: any) {
+      if (!/password/i.test(err?.message || '')) throw err;
+      bytes = await unlockForEdit(file);
+    }
     const { pdf, pages: info } = await readPdfPages(bytes, file.name);
     const items: PageItem[] = info.map((p, i) => ({
       key: uid('p'), src: { kind: 'pdf', doc: docIndex, index: i }, w: p.w, h: p.h,
@@ -523,6 +529,25 @@ export default function EditPdf() {
       <PrivacyNote />
     </div>
   );
+}
+
+/** Password-protected PDF: ask the password (on device), then open an unlocked copy for editing. */
+async function unlockForEdit(file: File): Promise<ArrayBuffer> {
+  const { askPassword } = await import('../../utils/pdfPassword');
+  const { unlockPdfFile } = await import('../../utils/tools/unlockPdf');
+  let wrong = false;
+  for (;;) {
+    const pw = await askPassword(file.name, wrong);
+    if (pw === null) throw new Error('This PDF is password protected. Enter the password to edit it.');
+    try {
+      const res = await unlockPdfFile(file, pw);
+      showToast('PDF unlocked for editing');
+      return await res.blob.arrayBuffer();
+    } catch (e: any) {
+      if (/wrong password|enter the pdf password/i.test(e?.message || '')) { wrong = true; continue; }
+      throw e;
+    }
+  }
 }
 
 const thumbKey = (p: PageItem) => (p.src.kind === 'pdf' ? `${p.src.doc}:${p.src.index}` : p.key);
