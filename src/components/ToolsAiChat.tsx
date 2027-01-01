@@ -312,6 +312,13 @@ export function ToolsAiChat() {
 
   const send = async (raw?: string) => {
     const message = (raw ?? text).trim();
+    // "cancel" / "ruko" while a conversion runs stops it (same as the Cancel button)
+    if (busy && message && readCommand(message) === 'cancel') {
+      push({ id: uid(), role: 'user', text: message, files: [] });
+      setText('');
+      cancelRun();
+      return;
+    }
     if (thinking || busy || sending.current) return;
     if (!message && !files.length) { inputRef.current?.click(); return; }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
@@ -667,7 +674,7 @@ export function ToolsAiChat() {
           </span>
         )}
         <style>{`@keyframes toolsHintIn{0%{transform:translateY(100%);opacity:0}15%,85%{transform:translateY(0);opacity:1}100%{transform:translateY(-100%);opacity:0}}.tools-hint{animation:toolsHintIn 2.5s cubic-bezier(.22,1,.36,1) both}@media (prefers-reduced-motion:reduce){.tools-hint{animation:none}}`}</style>
-        <button type="submit" disabled={thinking || busy}
+        <button type="submit" disabled={thinking || (busy && readCommand(text.trim()) !== 'cancel')}
           className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-navy text-white flex items-center justify-center disabled:opacity-50" title="Send" aria-label="Send">
           <IconRenderer name="paper-plane" className="w-3.5 h-3.5" />
         </button>

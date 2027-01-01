@@ -49,3 +49,23 @@ test('itemsToRows: lines by y, cells by x gap', () => {
   assert.deepEqual(itemsToRows([{ str: 'Name', x: 10, y: 700, w: 30 }, { str: 'Age', x: 200, y: 700, w: 20 }, { str: 'Ram', x: 10, y: 680, w: 25 }, { str: '25', x: 200, y: 681, w: 12 }]), [['Name', 'Age'], ['Ram', '25']]);
   assert.deepEqual(itemsToRows([{ str: 'Hello', x: 10, y: 500, w: 25 }, { str: 'world', x: 37, y: 500, w: 25 }]), [['Hello world']]);
 });
+
+/* ---------- Compress PDF chat integration review (2027-01-01) ---------- */
+test('Compress PDF: chat phrases, follow-ups and page mix-ups', () => {
+  const C = [{ name: 'doc.pdf', type: 'application/pdf', size: 2400000, pages: 10 }];
+  const cases: [string[], string | null, Record<string, string>][] = [
+    [['compress pdf'], 'compress_pdf', { level: 'medium' }], [['pdf ka size kam karo'], 'compress_pdf', {}], [['isko chhota kar do'], 'compress_pdf', {}],
+    [['pdf 200 kb me chahiye'], 'compress_pdf', { level: 'high' }], [['पीडीएफ छोटी करो'], 'compress_pdf', {}], [['zyada compress karo'], 'compress_pdf', { level: 'high' }],
+    [['compress', 'aur zyada'], 'compress_pdf', { level: 'high' }], [['compress high', 'thoda kam'], 'compress_pdf', { level: 'low' }],
+    [['compress karo', 'png me'], 'pdf_to_image', {}], [['pdf ko jpg', 'nahi compress karo'], 'compress_pdf', {}], [['quality kam karo'], 'pdf_to_image', { quality: 'normal' }],
+    [['1 mb se kam'], 'compress_pdf', { level: 'medium' }], [['100kb tak'], 'compress_pdf', { level: 'high' }], [['compress', 'reset'], 'compress_pdf', { level: 'medium' }],
+    [['chhota page 2'], null, {}], [['compress', 'page 2'], null, {}], [['size kam karo word me'], 'pdf_to_office', {}],
+  ];
+  for (const [turns, tool, want] of cases) {
+    const o = run(C, turns); const label = turns.join(' | ');
+    assert.notEqual(o.status, 'UNRESOLVED', label);
+    assert.equal(o.result.plan?.tool ?? null, tool, `${label} -> ${o.reason}`);
+    for (const [k, v] of Object.entries(want)) assert.equal(String(o.result.plan?.args?.[k]), v, `${label}: ${k}`);
+  }
+  assert.equal(run(C, ['chhota page 2']).reason, 'compress_no_pages');
+});

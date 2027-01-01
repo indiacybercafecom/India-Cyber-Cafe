@@ -224,7 +224,8 @@ export async function run(plan: ToolPlan, ctx: ToolRunContext): Promise<ToolOutp
     pages: result.pages,
     sizeBefore: result.sizeBefore,
     sizeAfter: result.sizeAfter,
-    warning: result.warning,
+    // pages are re-saved as pictures: say so, since text can no longer be selected or searched
+    warning: [result.warning, result.keptOriginal ? '' : 'Note: text in the compressed PDF is now part of the page image, so it cannot be selected or searched.'].filter(Boolean).join(' ') || undefined,
     toast: result.keptOriginal ? 'PDF is already optimized' : `PDF ${result.savedPercent}% smaller`,
   };
 }

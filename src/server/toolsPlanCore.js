@@ -722,6 +722,10 @@ export function resolveLocal(text, files, stateOrPlan) {
     }
     if (!def)
         return R('NEEDS_CLARIFICATION', reply('Which tool do you want? Pick one below.', true), 'ambiguous_tool');
+    // Compress works on the whole PDF: a page number means the user wants something else ("chhota page 2")
+    if (def.id === 'compress_pdf' && pageReq && pageReq.pages !== 'all' && !(previous?.tool === 'compress_pdf' && /\b(all|sab|sabhi|pura|poora)\b/.test(s))) {
+        return R('NEEDS_CLARIFICATION', reply('Compress PDF works on the whole PDF. To keep only some pages, say "page 2 ki pdf" (Split PDF), then compress it.', true), 'compress_no_pages');
+    }
     // a tool that needs more files than attached (Merge PDF with one PDF)
     const fed = files.filter(def.accepts).length;
     if (fed < def.input.min) {
