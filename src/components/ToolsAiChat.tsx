@@ -10,9 +10,10 @@ import {
   listTools, readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
-import { getToolHandler } from '../utils/toolHandlers';
+import { getToolHandler, type ToolOutput } from '../utils/toolHandlers';
 import { useNavigate } from 'react-router-dom';
 import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
+import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps } from '../utils/toolsChatStore';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
@@ -21,7 +22,7 @@ interface Attached { id: string; file: File; pages?: number }
 type Msg =
   | { id: string; role: 'user'; text: string; files: string[] }
   | { id: string; role: 'bot'; text: string; offerButtons?: boolean }
-  | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled' }
+  | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled'; steps?: ToolPlan[] }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
   | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number }
@@ -287,6 +288,44 @@ export function ToolsAiChat() {
   const lastOut = useRef<Attached[]>([]); // files the last run produced, for chaining
 
   useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), []);
+  // ---- keep the chat after a reload (on device, IndexedDB, 24 h) ----
+  const restored = useRef(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    loadToolsChat().then(snap => {
+      if (snap && snap.msgs?.length) {
+        const mk = (b: Blob) => { const u = URL.createObjectURL(b); urls.current.push(u); return u; };
+        const back = (snap.msgs as Msg[])
+          .filter(m => m.role !== 'progress')
+          .map(m => {
+            if (m.role === 'plan' && m.state === 'running') return { ...m, state: 'ready' as const };
+            if (m.role === 'images') return { ...m, pages: m.pages.map(pg => ({ ...pg, url: mk(pg.blob) })) };
+            if (m.role === 'file' && m.url) return { ...m, url: mk(m.blob) };
+            return m;
+          });
+        setMsgs(back);
+        setFiles((snap.files || []) as Attached[]);
+        lastOut.current = (snap.lastOut || []) as Attached[];
+        if (snap.chat) chat.current = { ...createChatState(), ...snap.chat };
+      }
+      restored.current = true;
+    });
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    const t = setTimeout(() => {
+      if (!msgs.length && !files.length) { clearToolsChat(); return; }
+      saveToolsChat({ msgs: msgs.filter(m => m.role !== 'progress'), files, lastOut: lastOut.current, chat: chat.current });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [msgs, files]);
+  const clearChat = () => {
+    runAbortRef.current?.abort();
+    setMsgs([]); setFiles([]); setEditing(null); setPasswords({}); setConfirmClear(false);
+    lastOut.current = []; chat.current = createChatState();
+    urls.current.forEach(u => URL.revokeObjectURL(u)); urls.current = [];
+    clearToolsChat();
+  };
   useEffect(() => {
     if (text) return;
     const t = setInterval(() => setHint(h => (h + 1) % HINTS.length), 2500);
@@ -389,6 +428,25 @@ export function ToolsAiChat() {
     sending.current = true;
     const said = message || 'Convert this';
     try {
+      // several jobs in one message ("rotate page 1 and add page numbers") -> one card, run one after another
+      const parts = message ? splitSteps(message) : [];
+      if (parts.length > 1) {
+        const steps: ToolPlan[] = [];
+        for (const part of parts) {
+          const r = resolveLocal(part, infos(current), chat.current).result;
+          if (r.kind !== 'plan') { steps.length = 0; break; }
+          steps.push(r.plan);
+        }
+        const key = (pl: ToolPlan) => `${pl.tool}:${(pl.args as any)?.action ?? ''}`;
+        if (steps.length > 1 && new Set(steps.map(key)).size === steps.length) {
+          const fixed = steps.map((pl, i) => (i > 0 && 'fileIndex' in (pl.args as any) ? ({ ...pl, args: { ...(pl.args as any), fileIndex: 0 } } as ToolPlan) : pl));
+          chat.current = commitTurn(chat.current, said, { kind: 'plan', plan: fixed[fixed.length - 1], source: 'rules' } as IntentResult, 'RESOLVED' as any, 'local');
+          if (chained) push({ id: uid(), role: 'bot', text: 'Using the file you just made.' });
+          setEditing(null);
+          setMsgs(prev => [...prev.map(m => (m.role === 'plan' && m.state === 'ready' ? { ...m, state: 'cancelled' as const } : m)), { id: uid(), role: 'plan', plan: fixed[0], steps: fixed, state: 'ready' }]);
+          return;
+        }
+      }
       let u = await understand(said, infos(current), chat.current);
       // attached files can't do it, but the file we just made can -> use that (no need to say "result")
       // only when the engine said the files are the wrong kind (not for a question or a setting it asks about)
@@ -444,8 +502,9 @@ export function ToolsAiChat() {
     patch(msgId, m => (m.role === 'plan' ? { ...m, plan, state: 'running' } : m));
     const progId = uid();
     try {
-      const handler = getToolHandler(plan.tool);
-      if (!handler) throw new Error('This tool is coming soon.');
+      const stepsOf = (msgs.find(m => m.id === msgId) as Extract<Msg, { role: 'plan' }> | undefined)?.steps;
+      const list: ToolPlan[] = stepsOf && stepsOf.length > 1 ? [plan, ...stepsOf.slice(1)] : [plan];
+      for (const st of list) if (!getToolHandler(st.tool)) throw new Error('This tool is coming soon.');
       let shown = false;
       // password-protected PDFs: ask the password on device and work on an unlocked copy
       // (Protect / Unlock PDF keep their own password box)
@@ -457,15 +516,25 @@ export function ToolsAiChat() {
         push({ id: progId, role: 'progress', text: 'Unlocking', done: 0, total: 0 });
         runFiles = await unlockProtectedPdfs(files.map(f => ({ file: f.file, locked: !!locked[f.id] })), pw, abortCtrl.signal);
       }
-      const out = await handler(plan, {
-        files: runFiles,
-        signal: abortCtrl.signal,
-        password: passwords[msgId],
-        onProgress: (label, done, total) => {
-          if (!shown) { shown = true; push({ id: progId, role: 'progress', text: label, done, total }); }
-          else patch(progId, m => (m.role === 'progress' ? { ...m, done, total } : m));
-        },
-      });
+      let out: ToolOutput | undefined;
+      for (let i = 0; i < list.length; i++) {
+        const step = list[i];
+        if (i > 0) {
+          runFiles = outToFiles(out!);
+          if (!runFiles.length) throw new Error(`Step ${i + 1} can't use the result of step ${i}. Send it as a new message.`);
+        }
+        const tag = list.length > 1 ? `Step ${i + 1}/${list.length}: ` : '';
+        out = await getToolHandler(step.tool)!(step, {
+          files: runFiles,
+          signal: abortCtrl.signal,
+          password: passwords[msgId],
+          onProgress: (label, done, total) => {
+            if (!shown) { shown = true; push({ id: progId, role: 'progress', text: tag + label, done, total }); }
+            else patch(progId, m => (m.role === 'progress' ? { ...m, text: tag + label, done, total } : m));
+          },
+        });
+      }
+      if (!out) throw new Error('Nothing to do.');
       if (passwords[msgId]) {
         setPasswords(prev => { const next = { ...prev }; delete next[msgId]; return next; });
       }
@@ -542,6 +611,19 @@ export function ToolsAiChat() {
       onDrop={e => { e.preventDefault(); setDrag(false); addFiles(Array.from(e.dataTransfer.files || [])); }}
       aria-label="AI tools chat"
     >
+      {msgs.length > 0 && (
+        <div className="flex justify-end -mt-1 mb-1.5">
+          {confirmClear ? (
+            <div role="alertdialog" aria-label="Clear chat" className="w-full rounded-xl border border-line bg-white p-2.5 shadow-sm flex items-center gap-2">
+              <p className="flex-1 text-sm text-navy">Are you sure you want to clear this chat?</p>
+              <button type="button" className="btn-outline !py-1.5 !px-3 text-sm" onClick={() => setConfirmClear(false)}>Cancel</button>
+              <button type="button" className="btn-primary !py-1.5 !px-3 text-sm" onClick={clearChat}>Yes</button>
+            </div>
+          ) : (
+            <button type="button" className="text-xs font-semibold text-slate-500 hover:text-red-600 px-2 py-1" disabled={busy} onClick={() => setConfirmClear(true)}>Clear chat</button>
+          )}
+        </div>
+      )}
       {(msgs.length > 0 || thinking) && (
         <div ref={listRef} className="no-scrollbar max-h-[28rem] overflow-y-auto space-y-2.5">
           {msgs.map(m => {
@@ -570,9 +652,9 @@ export function ToolsAiChat() {
             if (m.role === 'plan') return (
               <div key={m.id} className="max-w-[95%] rounded-2xl border border-line bg-white p-3 shadow-sm">
                 <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain w-full min-w-0 pb-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
-                  {describePlan(m.plan).map((p, i) => (
-                    <span key={i} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{p}</span>
-                  ))}
+                  {(m.steps && m.steps.length > 1 ? [m.plan, ...m.steps.slice(1)] : [m.plan]).map((pl, si, all) => describePlan(pl).map((p, i) => (
+                    <span key={`${si}-${i}`} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{all.length > 1 && i === 0 ? `${si + 1}. ${p}` : p}</span>
+                  )))}
                 </div>
                 {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan).length > 0) && (
                   <div className="pt-2.5">
@@ -787,4 +869,19 @@ async function unlockProtectedPdfs(list: { file: File; locked: boolean }[], pass
     out.push(new File([unlocked], file.name, { type: 'application/pdf' }));
   }
   return out;
+}
+
+/** Files a step produced, to feed the next step of a multi-step card. */
+function outToFiles(out: ToolOutput): File[] {
+  switch (out.kind) {
+    case 'pdf': return [new File([out.blob], out.name, { type: 'application/pdf' })];
+    case 'pdfs': return out.parts.map(p => new File([p.blob], p.name, { type: 'application/pdf' }));
+    case 'images': {
+      const mime = out.ext === 'png' ? 'image/png' : 'image/jpeg';
+      return out.pages.map(p => new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }));
+    }
+    case 'image': return [new File([out.blob], out.name, { type: out.blob.type || 'image/png' })];
+    case 'file': return [new File([out.blob], out.name, { type: out.blob.type })];
+    default: return [];
+  }
 }
