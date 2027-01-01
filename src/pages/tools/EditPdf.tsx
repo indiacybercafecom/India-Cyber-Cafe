@@ -10,7 +10,7 @@ import { getToolSeoPage } from '../../utils/seoContent';
 import { takePendingEditFile } from '../../utils/tools/editPdfHandoff';
 import {
   A4, DEFAULT_OPTIONS, displaySize, normRot, reorderPages, uid,
-  type EditOptions, type NumberFormat, type NumberPosition, type PageItem,
+  type EditObj, type EditOptions, type NumberFormat, type NumberPosition, type PageItem,
 } from '../../utils/tools/editPdfModel';
 import {
   DropZone, PageHeader, PrivacyNote, ToolBreadcrumbs, ToolSeoMeta, baseName, downloadBlob, formatSize,
@@ -431,6 +431,7 @@ export default function EditPdf() {
                 thumb={p.src.kind === 'pdf' ? thumbs[thumbKey(p)] : p.src.kind === 'image' ? p.src.src : undefined}
                 selected={selected.has(p.key)}
                 numberText={numberPreview(opts, i, pages.length)}
+                opts={opts}
                 dragging={dragKey === p.key}
                 onToggle={() => toggle(p.key)}
                 onRotate={d => rotate(d, p.key)}
@@ -603,8 +604,8 @@ function ColorRow({ value, onChange }: { value: string; onChange: (c: string) =>
   );
 }
 
-function PageCard({ page, index, count, thumb, selected, numberText, dragging, onToggle, onRotate, onDelete, onDuplicate, onEdit, onMove, onBlankAfter, onDragStart, onDragEnd, onDropHere }: {
-  page: PageItem; index: number; count: number; thumb?: string; selected: boolean; numberText: { text: string; pos: NumberPosition } | null; dragging: boolean;
+function PageCard({ page, index, count, thumb, selected, numberText, opts, dragging, onToggle, onRotate, onDelete, onDuplicate, onEdit, onMove, onBlankAfter, onDragStart, onDragEnd, onDropHere }: {
+  page: PageItem; index: number; count: number; thumb?: string; selected: boolean; numberText: { text: string; pos: NumberPosition } | null; opts: EditOptions; dragging: boolean;
   onToggle: () => void; onRotate: (d: number) => void; onDelete: () => void; onDuplicate: () => void; onEdit: () => void;
   onMove: (d: number) => void; onBlankAfter: () => void; onDragStart: () => void; onDragEnd: () => void; onDropHere: () => void;
 }) {
@@ -643,6 +644,7 @@ function PageCard({ page, index, count, thumb, selected, numberText, dragging, o
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-[11px] text-slate-400">Loading...</span>
         )}
+        <ThumbOverlay page={page} opts={opts} index={index} count={count} />
         {np && (
           <span className={`absolute text-[9px] font-semibold text-slate-700 bg-white/80 px-1 rounded ${np.pos[0] === 't' ? 'top-1' : 'bottom-1'} ${np.pos[1] === 'l' ? 'left-1' : np.pos[1] === 'r' ? 'right-1' : 'left-1/2 -translate-x-1/2'}`}>{np.text}</span>
         )}
@@ -677,6 +679,82 @@ function PageCard({ page, index, count, thumb, selected, numberText, dragging, o
     </div>
   );
 }
+/**
+ * Live preview of the page's edits on its thumbnail: same normalised display
+ * coordinates as the canvas editor, drawn as one scalable SVG.
+ */
+const FONT_PREVIEW: Record<string, string> = {
+  sans: 'Poppins, "Noto Sans", "Noto Sans Devanagari", Arial, sans-serif',
+  serif: '"Times New Roman", "Noto Serif", Georgia, serif',
+  mono: '"Courier New", monospace',
+  hand: '"Segoe Script", "Bradley Hand", "Comic Sans MS", cursive',
+};
+function ThumbOverlay({ page, opts, index, count }: { page: PageItem; opts: EditOptions; index: number; count: number }) {
+  const d = displaySize(page);
+  const W = d.w; const H = d.h;
+  const wm = opts.watermark;
+  const hf = opts.headerFooter;
+  const hfText = (t: string) => t.replace(/\{n\}/g, String(index + 1)).replace(/\{total\}/g, String(count)).trim();
+  const header = hfText(hf.header); const footer = hfText(hf.footer);
+  if (!page.objects.length && !(wm.enabled && wm.text.trim()) && !header && !footer) return null;
+  const anchor = hf.align === 'left' ? 'start' : hf.align === 'right' ? 'end' : 'middle';
+  const hx = hf.align === 'left' ? 18 : hf.align === 'right' ? W - 18 : W / 2;
+  return (
+    <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      {page.objects.map(o => <ThumbObj key={o.id} o={o} W={W} H={H} />)}
+      {header && <text x={hx} y={18 + hf.size} fontSize={hf.size} fill={hf.color} textAnchor={anchor} fontFamily={FONT_PREVIEW.sans}>{header}</text>}
+      {footer && <text x={hx} y={H - 18 - hf.size * 0.3} fontSize={hf.size} fill={hf.color} textAnchor={anchor} fontFamily={FONT_PREVIEW.sans}>{footer}</text>}
+      {wm.enabled && wm.text.trim() && (
+        <text x={W / 2} y={H / 2} fontSize={wm.size} fontWeight={700} fill={wm.color} fillOpacity={wm.opacity} textAnchor="middle" dominantBaseline="middle"
+          fontFamily={FONT_PREVIEW.sans} transform={`rotate(${-wm.angle} ${W / 2} ${H / 2})`}>{wm.text.trim()}</text>
+      )}
+    </svg>
+  );
+}
+function ThumbObj({ o, W, H }: { o: EditObj; W: number; H: number }) {
+  const x = o.x * W; const y = o.y * H; const w = Math.max(0.5, o.w * W); const h = Math.max(0.5, o.h * H);
+  switch (o.type) {
+    case 'whiteout': return <rect x={x} y={y} width={w} height={h} fill={o.color || '#fff'} />;
+    case 'highlight': return <rect x={x} y={y} width={w} height={h} fill={o.color} fillOpacity={0.45} style={{ mixBlendMode: 'multiply' }} />;
+    case 'rect': return <rect x={x} y={y} width={w} height={h} fill={o.fill || 'none'} stroke={o.stroke} strokeWidth={Math.max(0.5, o.width * W)} />;
+    case 'ellipse': return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} fill={o.fill || 'none'} stroke={o.stroke} strokeWidth={Math.max(0.5, o.width * W)} />;
+    case 'image': return <image href={o.src} x={x} y={y} width={w} height={h} preserveAspectRatio="none" opacity={o.opacity ?? 1} />;
+    case 'draw': return (
+      <g>
+        {o.strokes.map((s, i) => {
+          const pts: string[] = [];
+          for (let k = 0; k + 1 < s.length; k += 2) pts.push(`${x + s[k] * w},${y + s[k + 1] * h}`);
+          return <polyline key={i} points={pts.join(' ')} fill="none" stroke={o.color} strokeWidth={Math.max(0.5, o.width * W)} strokeLinecap="round" strokeLinejoin="round" />;
+        })}
+      </g>
+    );
+    case 'line': {
+      const a = { x, y: o.dir === 0 ? y : y + h }; const b = { x: x + w, y: o.dir === 0 ? y + h : y };
+      const [p1, p2] = o.rev ? [b, a] : [a, b];
+      const sw = Math.max(0.5, o.width * W); const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x); const L = sw * 4;
+      return (
+        <g>
+          <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={o.color} strokeWidth={sw} strokeLinecap="round" />
+          {o.arrow && <polygon fill={o.color} points={`${p2.x},${p2.y} ${p2.x - L * Math.cos(ang - 0.45)},${p2.y - L * Math.sin(ang - 0.45)} ${p2.x - L * Math.cos(ang + 0.45)},${p2.y - L * Math.sin(ang + 0.45)}`} />}
+        </g>
+      );
+    }
+    case 'text': {
+      const fs = o.size * H;
+      return (
+        <foreignObject x={x} y={y} width={w} height={Math.max(h, fs * 1.3)}>
+          <div style={{
+            fontFamily: FONT_PREVIEW[o.font] || FONT_PREVIEW.sans, fontSize: fs, lineHeight: 1.25, color: o.color,
+            fontWeight: o.bold ? 700 : 400, fontStyle: o.italic ? 'italic' : 'normal', textDecoration: o.underline ? 'underline' : 'none',
+            textAlign: o.align, padding: `0 ${fs * 0.15}px`, background: o.bg || 'transparent', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+          }}>{o.text}</div>
+        </foreignObject>
+      );
+    }
+    default: return null;
+  }
+}
+
 function IconBtn({ label, onClick, children, danger, disabled }: { label: string; onClick: () => void; children: React.ReactNode; danger?: boolean; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label}
