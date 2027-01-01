@@ -72,11 +72,14 @@ export function sanitizePlan(raw: any, files: FileInfo[] = []): ToolPlan | null 
     total = files[args.fileIndex as number]?.pages;
   }
   for (const p of def.params) {
-    if (p.kind === 'sequence') { args[p.name] = cleanSequence(a[p.name], files.filter(isImageFile).length); continue; }
+    if (p.kind === 'sequence') { args[p.name] = cleanSequence(a[p.name], files.filter(def.accepts).length); continue; }
     args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
   }
   return { tool: def.id, args } as unknown as ToolPlan;
 }
+
+/** "A", "A and B", "A, B and C" */
+export const joinNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /* ---------------- custom photo order (Images to PDF) ---------------- */
 
@@ -107,8 +110,8 @@ const RE_PUT = /\b(ko|rakho|rakh do|karo|kar do|lagao|laga do|move|put|bhejo|shi
 export function readSequence(s: string, n: number, current = ''): string | undefined {
   if (n < 2) return undefined;
   const ORD: Record<string, number> = { pehli: 1, pahli: 1, pehla: 1, first: 1, dusri: 2, doosri: 2, dusra: 2, second: 2, teesri: 3, tisri: 3, teesra: 3, third: 3, chauthi: 4, fourth: 4, panchvi: 5, fifth: 5, last: n };
-  const t = s.replace(/\b(pehli|pahli|pehla|first|dusri|doosri|dusra|second|teesri|tisri|teesra|third|chauthi|fourth|panchvi|fifth|last)\s+(?:wali\s+|wala\s+)?(photo|image|pic|tasveer)\b/g, (_m, w) => ` ${ORD[w]} photo`)
-    .replace(/\b(\d+)\s*(st|nd|rd|th)\b/g, '$1').replace(/\b(photo|photos|image|images|pic|pics|page|pages|tasveer|number|no)\b\.?/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = s.replace(/\b(pehli|pahli|pehla|first|dusri|doosri|dusra|second|teesri|tisri|teesra|third|chauthi|fourth|panchvi|fifth|last)\s+(?:wali\s+|wala\s+)?(photo|image|pic|tasveer|pdf|file)\b/g, (_m, w) => ` ${ORD[w]} photo`)
+    .replace(/\b(\d+)\s*(st|nd|rd|th)\b/g, '$1').replace(/\b(photo|photos|image|images|pic|pics|page|pages|tasveer|number|no|pdf|pdfs|file|files)\b\.?/g, ' ').replace(/\s+/g, ' ').trim();
   const nums = (t.match(/\d+/g) || []).map(Number);
   if (!nums.length || nums.some(k => k < 1 || k > n)) return undefined;
   const cur = (cleanSequence(current, n) || Array.from({ length: n }, (_, i) => i + 1).join(',')).split(',').map(Number);
@@ -158,7 +161,7 @@ function understoodShare(s: string): number {
   const words = s.split(/[^a-z0-9]+/).filter(Boolean);
   if (!words.length) return 1;
   const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab)$/.test(w)
+    || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single)$/.test(w)
     || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
   return known.length / words.length;
 }
@@ -230,7 +233,7 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
     }
     if (p.kind === 'turns') { if (typeof args[p.name] !== 'string') args[p.name] = p.default; continue; }
     if (p.kind === 'sequence') {
-      const n = files.filter(isImageFile).length;
+      const n = files.filter(def.accepts).length;
       let v = readSequence(s, n, String(args[p.name] || ''));
       if (v === undefined && ai && typeof ai[p.name] === 'string') { const av = cleanSequence(ai[p.name], n); if (av) v = av; }
       // a named order (reverse / by name / same order) replaces a custom one
@@ -408,7 +411,7 @@ export function readPageOrientations(text: string, n: number): { global?: Orient
 
 const reply = (message: string, offerButtons?: boolean): IntentResult => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
-  const names = listTools().map(t => t.name).join(' and ');
+  const names = joinNames(listTools().map(t => t.name));
   return `Hi! I can do ${names}. Attach a file with + and tell me what you need.`;
 };
 
@@ -505,6 +508,18 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     }
   }
 
+  // Merge PDF file order: "pdf 2 ko pehle", "dusri pdf last me", "order 3 1 2"
+  const pdfFiles = files.filter(isPdfFile);
+  if (pdfFiles.length > 1 && !imgFiles.length && (previous?.tool === 'merge_pdf' || toolScore(getTool('merge_pdf')!, s) > 0)) {
+    const prevArgs = previous?.tool === 'merge_pdf' ? (previous.args as any) : null;
+    const seq = readSequence(s, pdfFiles.length, prevArgs?.sequence || '');
+    if (seq !== undefined) {
+      const plan = sanitizePlan({ tool: 'merge_pdf', args: { ...(prevArgs || {}), order: 'as_uploaded', sequence: seq } }, files)!;
+      const order = (plan.args as any).sequence || Array.from({ length: pdfFiles.length }, (_, i) => i + 1).join(',');
+      return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: `New PDF order: ${order.replace(/,/g, ', ')}.` }, 'sequence');
+    }
+  }
+
   // rotating is not a tool yet, but a page can be turned landscape / portrait
   if (imgFiles.length && !files.some(isPdfFile) && /\b(rotate|rotation|ghumao|ghuma do|ghuma|ghumana|palto|palat do|ulta karo page|flip)\b/.test(s)) {
     return R('NEEDS_CLARIFICATION', reply('Rotate is coming soon. Try "page 2 landscape" or "page 2 portrait".'), 'rotate_images');
@@ -555,7 +570,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   const relevant = files.length ? tools.filter(t => files.some(t.accepts)) : tools;
   const relevantScore = Math.max(0, ...relevant.map(t => scores.get(t.id) || 0));
   if (unsupported && relevantScore === 0 && !pageReq && !anySetting) {
-    return R('RESOLVED', reply('That tool is coming soon. Right now I can do PDF to Image and Images to PDF.', true), 'unsupported_tool');
+    return R('RESOLVED', reply(`That tool is coming soon. Right now I can do ${joinNames(tools.map(t => t.name))}.`, true), 'unsupported_tool');
   }
   // too little of the message was understood -> not safe to act
   if (!signals || (s.split(' ').length >= 3 && understoodShare(s) < 0.67)) {
@@ -573,14 +588,11 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   if (mismatch) return R('NEEDS_CLARIFICATION', reply(mismatch.message, true), mismatch.reason);
 
   // which tools can run on these files?
-  const candidates = tools.filter(t => files.some(t.accepts));
+  // a tool needing more files than attached (Merge PDF with 1 PDF) only counts when asked for by name
+  const candidates = tools.filter(t => files.some(t.accepts) && (files.filter(t.accepts).length >= t.input.min || (scores.get(t.id) || 0) > 0));
   let def: ToolDefinition | undefined;
   if (candidates.length === 1) {
     def = candidates[0];
-    // PDF only + "merge/combine" is not available yet
-    if (def.id === 'pdf_to_image' && (scores.get('pdf_to_image') || 0) === 0 && /\b(combine|merge|join)\b/.test(s)) {
-      return R('RESOLVED', reply('Merging PDFs is coming soon. Right now I can turn a PDF into images.', true), 'unsupported_merge');
-    }
   } else {
     const ranked = candidates.map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n);
     if (ranked[0].n > ranked[1].n) def = ranked[0].t;
@@ -588,6 +600,12 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     else if (pageReq || tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s) && t.id === 'pdf_to_image'))) def = getTool('pdf_to_image');
   }
   if (!def) return R('NEEDS_CLARIFICATION', reply('Which tool do you want? Pick one below.', true), 'ambiguous_tool');
+
+  // a tool that needs more files than attached (Merge PDF with one PDF)
+  const fed = files.filter(def.accepts).length;
+  if (fed < def.input.min) {
+    return R('NEEDS_CLARIFICATION', reply(`${def.name} needs ${def.inputLabel}. You added ${fed}. Attach more with +.`), 'need_more_files');
+  }
 
   // single-file tool with several matching files and no reference -> ask
   if (def.input.single) {
@@ -686,6 +704,7 @@ export function checkPlan(plan: ToolPlan, files: FileInfo[]): IntentResult {
   const clean = sanitizePlan(plan, files);
   if (!def || !clean) return { kind: 'reply', source: 'rules', message: 'Pick a tool first.' };
   if (!files.some(def.accepts)) return { kind: 'reply', source: 'rules', message: def.messages.needInput };
+  if (files.filter(def.accepts).length < def.input.min) return { kind: 'reply', source: 'rules', message: def.messages.needInput };
   if (def.input.single) {
     const total = files[(clean.args as any).fileIndex]?.pages;
     for (const p of def.params.filter(x => x.kind === 'pages')) {

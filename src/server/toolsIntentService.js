@@ -10,7 +10,7 @@
  *   GEMINI_MODEL     (optional, default gemini-4-hydrogen)
  */
 import express from 'express';
-import { createChatState, geminiToolDeclarations, resolveLocal, sanitizePlan, validateAiAction } from './toolsPlanCore.js';
+import { createChatState, geminiToolDeclarations, resolveLocal, sanitizePlan, validateAiAction, listTools } from './toolsPlanCore.js';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const RATE_LIMIT = Number(process.env.TOOLS_AI_RATE_LIMIT) || 20; // Gemini requests per IP per minute
@@ -20,12 +20,13 @@ const TIMEOUT_MS = 20_000;
 const TOOLS = geminiToolDeclarations(); // built from the Tool Registry
 const SYSTEM_INSTRUCTION = `You are the helper inside India Cyber Cafe's free online Tools page.
 You never touch files. You only choose ONE function to call.
-Available tools right now: pdf_to_image (PDF -> JPG/PNG) and images_to_pdf (photos -> one PDF). Nothing else.
+Available tools right now (nothing else):
+${listTools().map(t => `- ${t.id}: ${t.description} Needs ${t.inputLabel}.`).join('\n')}
 Rules:
 - Users write in Hindi, Hinglish, English or other Indian languages. Understand all of them.
-- Match the tool to the attached files: pdf_to_image needs a PDF; images_to_pdf needs images.
+- Match the tool to the attached files: pdf_to_image needs a PDF; images_to_pdf needs images; merge_pdf needs 2+ PDFs.
 - If the needed file is missing or the type is wrong, call reply and say what to attach.
-- If they ask for something not available (Word, Excel, ZIP, video, compress, merge, edit, OCR, etc.), call reply and say it is coming soon. Never pretend.
+- If they ask for something not available (Word, Excel, ZIP, video, compress, edit, OCR, etc.), call reply and say it is coming soon. Never pretend.
 - You get the CURRENT SETTINGS (the previous plan). This message is usually a follow-up that changes only part of them.
 - Put in the function call ONLY the settings this message asks to change. Leave every other field out: the server keeps the current value. Never repeat a default just to fill a field.
 - Pages: list EVERY page this message mentions. "page 2 and page 3" -> "2,3"; "page 2 aur 5" -> "2,5"; "2 se 5" / "2 to 5" -> "2-5". Never invent pages.

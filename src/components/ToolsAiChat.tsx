@@ -7,7 +7,7 @@ import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
   checkPlan, commitTurn, createChatState, describePlan, fetchServerStats, formatStats, isPdfFile, isToolsDebug,
-  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand, getTool, defaultArgs,
+  readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understand, getTool, defaultArgs, listTools,
   type ChatState, type FileInfo, type IntentResult, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler } from '../utils/toolHandlers';
@@ -45,7 +45,7 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
-const HINTS = ['PDF to image', 'Photos to PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
+const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
 const SUGGESTIONS = ['Convert this PDF to images', 'Make a PDF from these photos', 'Only page 2 as PNG'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -73,6 +73,16 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
       </div>
     );
   }
+  if (plan.tool === 'merge_pdf') {
+    const a = plan.args;
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+        <Toggle value={a.sequence ? ('custom' as any) : a.order} options={[['as_uploaded', 'Same'], ['reverse', 'Reverse'], ['by_name', 'By name']]} onChange={v => onChange({ ...plan, args: { ...a, order: v, sequence: '' } })} />
+        {names.length > 1 && <PhotoOrder title="PDF order" names={names} sequence={a.sequence || ''} onChange={seq => onChange({ ...plan, args: { ...a, order: 'as_uploaded', sequence: seq } })} />}
+      </div>
+    );
+  }
+  if (plan.tool !== 'images_to_pdf') return null;
   const a = plan.args;
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
@@ -85,7 +95,7 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
 }
 
 /** Same as the Images to PDF page: move photos left / right to set the page order (chat keeps it as "sequence"). */
-function PhotoOrder({ names, sequence, onChange }: { names: string[]; sequence: string; onChange: (seq: string) => void }) {
+function PhotoOrder({ names, sequence, onChange, title = 'Page order' }: { names: string[]; sequence: string; onChange: (seq: string) => void; title?: string }) {
   const n = names.length;
   const cur = (sequence && sequence.split(',').length === n ? sequence.split(',').map(Number) : Array.from({ length: n }, (_, i) => i + 1));
   const move = (i: number, d: -1 | 1) => {
@@ -96,14 +106,14 @@ function PhotoOrder({ names, sequence, onChange }: { names: string[]; sequence: 
   };
   return (
     <div className="sm:col-span-2 space-y-1.5">
-      <p className="text-xs font-bold text-slate-500">Page order</p>
+      <p className="text-xs font-bold text-slate-500">{title}</p>
       <ol className="no-scrollbar flex gap-1.5 overflow-x-auto list-none p-0 m-0">
         {cur.map((k, i) => (
           <li key={k} className="shrink-0 flex items-center gap-1 rounded-xl border border-line bg-white px-1.5 py-1 text-xs text-navy">
-            <button type="button" aria-label={`Move photo ${k} left`} disabled={i === 0} onClick={() => move(i, -1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronLeft className="w-4 h-4 mx-auto" /></button>
+            <button type="button" aria-label={`Move ${names[k - 1]} left`} disabled={i === 0} onClick={() => move(i, -1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronLeft className="w-4 h-4 mx-auto" /></button>
             <span className="font-semibold">{i + 1}.</span>
             <span className="max-w-[7rem] truncate" title={names[k - 1]}>{names[k - 1]}</span>
-            <button type="button" aria-label={`Move photo ${k} right`} disabled={i === n - 1} onClick={() => move(i, 1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronRight className="w-4 h-4 mx-auto" /></button>
+            <button type="button" aria-label={`Move ${names[k - 1]} right`} disabled={i === n - 1} onClick={() => move(i, 1)} className="w-6 h-6 rounded-lg disabled:opacity-30 hover:bg-primary/10"><ChevronRight className="w-4 h-4 mx-auto" /></button>
           </li>
         ))}
       </ol>
@@ -300,7 +310,7 @@ export function ToolsAiChat() {
       if (isToolsDebug()) console.debug('[tools]', u.handledBy, u.status, u.reason);
       if (chained && u.result.kind === 'plan') {
         const n = current.length;
-        const what = isPdfFile(current[0].file) ? 'the PDF' : n > 1 ? `the ${n} images` : 'the image';
+        const what = isPdfFile(current[0].file) ? (n > 1 ? `the ${n} PDFs` : 'the PDF') : n > 1 ? `the ${n} images` : 'the image';
         u.result = { ...u.result, note: u.result.note || `Using ${what} you just made.` };
       }
       handle(u.result);
@@ -340,13 +350,18 @@ export function ToolsAiChat() {
         },
       });
       setMsgs(prev => prev.filter(m => m.id !== progId));
-      if (out.kind === 'images') {
+      if (out.kind === 'pdfs') {
+        lastOut.current = out.parts.map(p => ({ id: uid(), file: new File([p.blob], p.name, { type: 'application/pdf' }), pages: p.pages }));
+        out.parts.forEach(p => push({ id: uid(), role: 'pdf', blob: p.blob, name: p.name, pages: p.pages }));
+      } else if (out.kind === 'images') {
         const mime = out.ext === 'png' ? 'image/png' : 'image/jpeg';
         lastOut.current = out.pages.map(p => ({ id: uid(), file: new File([p.blob], `${out.base}-page-${p.index}.${out.ext}`, { type: mime }) }));
       } else {
         lastOut.current = [{ id: uid(), file: new File([out.blob], out.name, { type: 'application/pdf' }), pages: out.pages }];
       }
-      if (out.kind === 'images') {
+      if (out.kind === 'pdfs') {
+        // cards already pushed above
+      } else if (out.kind === 'images') {
         out.pages.forEach(p => urls.current.push(p.url));
         push({ id: uid(), role: 'images', pages: out.pages, ext: out.ext, base: out.base });
       } else {
@@ -399,8 +414,9 @@ export function ToolsAiChat() {
                 <div className="w-fit max-w-full rounded-2xl rounded-bl-md bg-surface-muted border border-line px-3 py-2 text-sm text-navy whitespace-pre-wrap break-words">{m.text.trim()}</div>
                 {m.offerButtons && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn-outline" onClick={() => pickTool('pdf_to_image')}><IconRenderer name="image" className="w-4 h-4" /> PDF to Image</button>
-                    <button type="button" className="btn-outline" onClick={() => pickTool('images_to_pdf')}><IconRenderer name="file-text" className="w-4 h-4" /> Images to PDF</button>
+                    {listTools().map(t => (
+                      <button key={t.id} type="button" className="btn-outline" onClick={() => pickTool(t.id)}><IconRenderer name={t.ui.icon} className="w-4 h-4" /> {t.ui.button}</button>
+                    ))}
                   </div>
                 )}
               </div>
@@ -413,7 +429,7 @@ export function ToolsAiChat() {
                   ))}
                 </div>
                 {m.state === 'ready' && editing === m.id && (
-                  <PlanEditor plan={m.plan} names={files.filter(f => f.file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.file.name)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
+                  <PlanEditor plan={m.plan} names={files.filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">

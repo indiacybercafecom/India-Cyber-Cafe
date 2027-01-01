@@ -110,6 +110,33 @@ export const IMAGES_TO_PDF: ToolDefinition = {
   ui: { button: 'Images to PDF', icon: 'file-text' },
 };
 
+export const MERGE_PDF: ToolDefinition = {
+  id: 'merge_pdf',
+  name: 'Merge PDF',
+  aliases: ['merge pdf', 'combine pdf', 'join pdf', 'pdf jodo', 'pdf merge', 'pdf ko jodo', 'pdf milao'],
+  description: 'Join TWO OR MORE PDF files into ONE PDF, in the chosen file order.',
+  accepts: isPdfFile,
+  inputLabel: '2 or more PDFs',
+  input: { min: 2, single: false },
+  outputs: ['pdf'],
+  operations: ['merge', 'order'],
+  params: [
+    { name: 'order', kind: 'enum', values: ['as_uploaded', 'reverse', 'by_name'], default: 'as_uploaded', description: 'File order.', read: readOrder, label: v => (v === 'reverse' ? 'Reverse order' : v === 'by_name' ? 'By name' : 'Same order') },
+    { name: 'sequence', kind: 'sequence', default: '', description: 'Custom file order: the uploaded PDF numbers in the new order, e.g. "2,1,3" puts PDF 2 first. Empty = follow "order".', label: v => (v ? `Order ${v.replace(/,/g, ' ')}` : '') },
+  ],
+  intentPatterns: [
+    /\b(merge|marge|merg|combine|join|jod|jodo|jodna|jod do|jor|joro|milao|mila do|milana|ek saath|ek sath|together|append)\b/,
+    /\b(pdfs|pdf files|sab pdf|saari pdf|sari pdf|dono pdf|teeno pdf|all pdf|2 pdf|two pdf|multiple pdf)\b/,
+    /\b(ek|one|single)\s+pdf\s+(me|mein|main|bana|banao|kar|karo|kardo)\b/,
+  ],
+  synonyms: /\b(merge|combine|join|jodo|jod|milao|pdfs)\b/,
+  messages: {
+    needInput: 'Merge PDF needs 2 or more PDF files. Attach them with +.',
+    wrongInput: 'These are photos, not PDFs. To make a PDF from photos, type "make PDF".',
+  },
+  ui: { button: 'Merge PDF', icon: 'layer-group' },
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -121,6 +148,7 @@ export function listTools(): ToolDefinition[] { return [...REGISTRY.values()]; }
 
 registerTool(PDF_TO_IMAGE);
 registerTool(IMAGES_TO_PDF);
+registerTool(MERGE_PDF);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {

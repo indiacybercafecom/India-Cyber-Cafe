@@ -5,11 +5,12 @@
  */
 import { imagesToPdf } from './imagesToPdf';
 import { renderPdfToImages, type RenderedPage } from './pdfToImages';
-import { isImageFile, type ToolPlan } from './toolsIntent';
+import { isImageFile, isPdfFile, parsePages, type ToolPlan } from './toolsIntent';
 
 export type ToolOutput =
   | { kind: 'images'; pages: RenderedPage[]; ext: string; base: string; warning?: string; toast: string }
-  | { kind: 'pdf'; blob: Blob; name: string; pages: number; warning?: string; toast: string };
+  | { kind: 'pdf'; blob: Blob; name: string; pages: number; warning?: string; toast: string }
+  | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string };
 
 export interface ToolRunContext {
   files: File[];
@@ -58,4 +59,23 @@ registerToolHandler('images_to_pdf', async (plan, ctx) => {
     warning: count && count !== imgs.length ? `The PDF has ${count} pages but you added ${imgs.length} photos. Please try again.` : undefined,
     toast: 'PDF created',
   };
+});
+
+/** Files in the order the plan asks for (custom sequence, reverse, by name). */
+function ordered<T extends { name: string }>(list: T[], order?: string, sequence?: string): T[] {
+  const seq = (sequence || '').split(',').filter(Boolean).map(Number);
+  if (seq.length === list.length && seq.every(k => list[k - 1])) return seq.map(k => list[k - 1]);
+  if (order === 'reverse') return [...list].reverse();
+  if (order === 'by_name') return [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return list;
+}
+
+registerToolHandler('merge_pdf', async (plan, ctx) => {
+  if (plan.tool !== 'merge_pdf') throw new Error('Wrong tool');
+  const pdfs = ordered(ctx.files.filter(f => isPdfFile(f)), plan.args.order, plan.args.sequence);
+  if (pdfs.length < 2) throw new Error('Add 2 or more PDFs to merge.');
+  const { mergePdfs } = await import('./pdfMergeSplit');
+  ctx.onProgress('Merging', 0, pdfs.length);
+  const out = await mergePdfs(pdfs, (d, t) => ctx.onProgress('Merging', d, t));
+  return { kind: 'pdf', blob: out.blob, name: out.name, pages: out.pages, toast: `${pdfs.length} PDFs merged` };
 });
