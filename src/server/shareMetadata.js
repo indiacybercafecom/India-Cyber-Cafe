@@ -375,6 +375,11 @@ export function getMetadataForUrl(pathname, baseUrl, appRoot = process.cwd()) {
       description:
         'Add password protection to any PDF free in your browser. Real encryption with zero file uploads — your PDF and password never leave your device.',
     },
+    '/tools/pdf/edit-pdf': {
+      title: 'Edit PDF Online Free - Add Text, Sign, Page Numbers | India Cyber Cafe',
+      description:
+        'Edit PDF free in your browser: add text, signature, images, highlight, whiteout, page numbers and watermark. Rotate, delete, reorder and add pages with zero uploads.',
+    },
     '/tools/pdf/unlock-pdf': {
       title: 'Unlock PDF - Remove Password Online Free | India Cyber Cafe',
       description:

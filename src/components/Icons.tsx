@@ -65,7 +65,8 @@ import {
   Image,
   Save,
   Minimize2,
-  Unlock
+  Unlock,
+  FilePen
 } from 'lucide-react';
 
 export const Icons = {
@@ -132,7 +133,8 @@ export const Icons = {
   Image,
   Save,
   Minimize2,
-  Unlock
+  Unlock,
+  FilePen
 };
 
 export function IconRenderer({ name, className }: { name: string; className?: string }) {
@@ -159,6 +161,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName === 'user') return <Icons.User className={className} />;
   if (lowerName.includes('envelope') || lowerName.includes('mail')) return <Icons.Mail className={className} />;
   if (lowerName.includes('phone')) return <Icons.Phone className={className} />;
+  if (lowerName.includes('file-pen') || lowerName.includes('pen-to-square')) return <Icons.FilePen className={className} />;
   if (lowerName.includes('unlock')) return <Icons.Unlock className={className} />;
   if (lowerName.includes('lock')) return <Icons.Lock className={className} />;
   if (lowerName.includes('document-text')) return <Icons.FileText className={className} />;

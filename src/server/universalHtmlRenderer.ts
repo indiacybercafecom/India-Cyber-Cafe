@@ -1775,6 +1775,7 @@ export function renderUniversalPage(
       { name: 'PDF to Word, Excel, PPT', path: '/tools/pdf/pdf-to-word-excel-ppt', desc: 'Convert a PDF to Word, Excel, PowerPoint or Text on your device' },
       { name: 'Protect PDF', path: '/tools/pdf/protect-pdf', desc: 'Lock a PDF with a password privately in your browser' },
       { name: 'Unlock PDF', path: '/tools/pdf/unlock-pdf', desc: 'Remove password protection from a PDF in your browser' },
+      { name: 'Edit PDF', path: '/tools/pdf/edit-pdf', desc: 'Add text, signature, page numbers, rotate, delete and reorder PDF pages in your browser' },
       { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
       { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
       { name: 'About India Cyber Cafe', path: '/about', desc: 'Company mission, Singrauli operational hub, team ethics, and citizen service commitment' },

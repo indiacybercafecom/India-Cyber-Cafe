@@ -502,6 +502,31 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
     faqs: [],
     relatedLinks: [],
   },
+  '/tools/pdf/edit-pdf': {
+    path: '/tools/pdf/edit-pdf',
+    title: 'Edit PDF Online Free - Add Text, Sign, Page Numbers',
+    heading: 'Edit PDF',
+    subtitle: 'Text, sign, page numbers, rotate, delete and more - all in one place',
+    description:
+      'Edit PDF free in your browser: add text, signature, images, highlight, whiteout, shapes, page numbers, watermark and header/footer. Rotate, delete, reorder, duplicate and add pages with zero uploads.',
+    keywords:
+      'edit PDF, PDF editor online free, add text to PDF, sign PDF, add page numbers to PDF, rotate PDF, delete PDF pages, reorder PDF pages, watermark PDF, whiteout PDF, India Cyber Cafe',
+    priority: '0.9',
+    changefreq: 'weekly',
+    appType: 'WebApplication',
+    appName: 'Edit PDF',
+    summary:
+      'A full PDF editor in your browser. Add text, signatures, images and page numbers, and rotate, delete or reorder pages. Files never leave your device.',
+    breadcrumbs: [
+      { label: 'Home', href: '/' },
+      { label: 'Tools', href: '/tools' },
+      { label: 'PDF Tools', href: '/tools/pdf' },
+      { label: 'Edit PDF' },
+    ],
+    highlights: [],
+    faqs: [],
+    relatedLinks: [],
+  },
   '/tools/pdf/unlock-pdf': {
     path: '/tools/pdf/unlock-pdf',
     title: 'Unlock PDF - Remove Password Online Free',

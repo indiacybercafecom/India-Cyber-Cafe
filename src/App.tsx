@@ -75,6 +75,7 @@ const CompressPdf = lazy(() => import('./pages/tools/CompressPdf'));
 const PdfToOffice = lazy(() => import('./pages/tools/PdfToOffice'));
 const ProtectPdf = lazy(() => import('./pages/tools/ProtectPdf'));
 const UnlockPdf = lazy(() => import('./pages/tools/UnlockPdf'));
+const EditPdf = lazy(() => import('./pages/tools/EditPdf'));
 
 // Preload function
 const preloadPages = () => {
@@ -555,6 +556,7 @@ function AppContent() {
             <Route path="/tools/pdf/pdf-to-word-excel-ppt" element={<PdfToOffice />} />
             <Route path="/tools/pdf/protect-pdf" element={<ProtectPdf />} />
             <Route path="/tools/pdf/unlock-pdf" element={<UnlockPdf />} />
+            <Route path="/tools/pdf/edit-pdf" element={<EditPdf />} />
             <Route path="/tools/image" element={<ImageTools />} />
             <Route path="/tools/image/image-to-pdf" element={<ImageToPdf />} />
             <Route path="/price-list" element={<PriceList services={services} products={products} categories={productCategories} />} />

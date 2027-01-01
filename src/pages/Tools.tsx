@@ -125,7 +125,7 @@ export function Tools() {
       <ToolsAiChat />
       <CardGrid
         cards={[
-          { id: 'pdf', title: 'PDF Tools', description: 'PDF to image, merge, split and compress PDFs.', icon: 'file-text', to: '/tools/pdf' },
+          { id: 'pdf', title: 'PDF Tools', description: 'Edit, convert, merge, split and compress PDFs.', icon: 'file-text', to: '/tools/pdf' },
           { id: 'image', title: 'Image Tools', description: 'Combine JPG, PNG, and WebP photos into one PDF.', icon: 'image', to: '/tools/image' },
           comingSoon('soon-1'),
         ]}
@@ -144,6 +144,7 @@ export function PdfTools() {
       <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <CardGrid
         cards={[
+          { id: 'edit-pdf', title: 'Edit PDF', description: 'Add text, sign, page numbers, rotate, delete pages.', icon: 'file-pen', to: '/tools/pdf/edit-pdf' },
           { id: 'pdf-to-image', title: 'PDF to Image', description: 'Turn every PDF page into a JPG or PNG image.', icon: 'image', to: '/tools/pdf/pdf-to-image' },
           { id: 'merge-pdf', title: 'Merge PDF', description: 'Join 2 or more PDFs into one PDF.', icon: 'layer-group', to: '/tools/pdf/merge-pdf' },
           { id: 'split-pdf', title: 'Split PDF', description: 'Save pages or page groups as new PDFs.', icon: 'file-text', to: '/tools/pdf/split-pdf' },
