@@ -1457,6 +1457,7 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
             { name: 'Free PDF & Image Tools', path: '/tools', desc: 'Convert PDF to image and images to PDF privately right in your browser' },
             { name: 'Free PDF Tools', path: '/tools/pdf', desc: 'Browser-based PDF utilities with no file upload or watermark' },
             { name: 'PDF to Image Converter', path: '/tools/pdf/pdf-to-image', desc: 'Convert PDF pages to high-quality JPG or PNG images on your device' },
+            { name: 'Compress PDF', path: '/tools/pdf/compress-pdf', desc: 'Reduce PDF file size right in your browser with no uploads' },
             { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
             { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
             { name: 'About India Cyber Cafe', path: '/about', desc: 'Company mission, Singrauli operational hub, team ethics, and citizen service commitment' },
@@ -1686,11 +1687,14 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
     if (toolPage) {
         const hubCardDefs = {
             '/tools': [
-                { href: '/tools/pdf', title: 'PDF Tools', desc: 'Convert PDF pages into JPG or PNG images.' },
+                { href: '/tools/pdf', title: 'PDF Tools', desc: 'PDF to image, merge, split and compress PDFs.' },
                 { href: '/tools/image', title: 'Image Tools', desc: 'Combine JPG, PNG, and WebP photos into one PDF.' },
             ],
             '/tools/pdf': [
                 { href: '/tools/pdf/pdf-to-image', title: 'PDF to Image', desc: 'Turn every PDF page into a JPG or PNG image.' },
+                { href: '/tools/pdf/merge-pdf', title: 'Merge PDF', desc: 'Join 2 or more PDFs into one PDF.' },
+                { href: '/tools/pdf/split-pdf', title: 'Split PDF', desc: 'Save pages or page groups as new PDFs.' },
+                { href: '/tools/pdf/compress-pdf', title: 'Compress PDF', desc: 'Make a PDF smaller.' },
             ],
             '/tools/image': [
                 { href: '/tools/image/image-to-pdf', title: 'Images to PDF', desc: 'Combine photos into one PDF file.' },

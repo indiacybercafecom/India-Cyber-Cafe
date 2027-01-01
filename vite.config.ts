@@ -30,6 +30,9 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    worker: {
+      format: 'es',
+    },
     optimizeDeps: {
       // libwebp WASM encoder (fallback for browsers without native WebP canvas encoding)
       // loads its .wasm relative to the module, so it must not be pre-bundled in dev.

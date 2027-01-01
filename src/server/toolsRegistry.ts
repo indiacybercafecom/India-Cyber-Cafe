@@ -8,7 +8,7 @@
  * Dependency-free: used by the browser and the server.
  */
 import {
-  isImageFile, isPdfFile, readFormat, readOrder, readOrientation, readPageSize, readQuality, readSplitMode,
+  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode,
   type FileInfo, type ToolId,
 } from './toolsText.js';
 
@@ -25,6 +25,10 @@ export interface ToolParam {
   read?: (s: string) => string | undefined;
   /** Badge text for the plan card. */
   label: (v: string) => string;
+  /** Optional editor UI hint for GenericEditor. */
+  ui?: 'toggle' | 'text' | 'pages' | 'number';
+  /** Optional explicit button labels per enum value. */
+  labels?: Record<string, string>;
 }
 
 export interface ToolDefinition {
@@ -46,6 +50,16 @@ export interface ToolDefinition {
   synonyms: RegExp;
   messages: { needInput: string; wrongInput: string };
   ui: { button: string; icon: string };
+  category?: 'pdf' | 'image' | 'text' | 'other';
+  slug?: string;
+  route?: string;
+  outputKind?: 'images' | 'pdf' | 'zip' | 'text' | 'image';
+  limits?: { maxFiles: number; maxSizeMB: number; maxPages?: number };
+  examples?: string[];
+  status?: 'live' | 'coming_soon';
+  accept?: string;
+  hideSeoSections?: boolean;
+  resolve?: (s: string, files: FileInfo[], prev?: Record<string, ParamValue>) => Partial<Record<string, ParamValue>> | undefined;
 }
 
 export const PDF_TO_IMAGE: ToolDefinition = {
@@ -54,6 +68,13 @@ export const PDF_TO_IMAGE: ToolDefinition = {
   aliases: ['pdf to image', 'pdf to jpg', 'pdf to png', 'pdf se photo', 'pdf ko image'],
   description: 'Convert pages of ONE PDF file into images (JPG or PNG).',
   accepts: isPdfFile,
+  accept: 'application/pdf,.pdf',
+  category: 'pdf',
+  slug: 'pdf-to-image',
+  route: '/tools/pdf/pdf-to-image',
+  outputKind: 'images',
+  status: 'live',
+  hideSeoSections: true,
   inputLabel: 'a PDF',
   input: { min: 1, single: true },
   outputs: ['jpeg', 'png'],
@@ -64,7 +85,7 @@ export const PDF_TO_IMAGE: ToolDefinition = {
     { name: 'pages', kind: 'pages', default: 'all', description: 'Pages to convert, e.g. "all", "2", "1-3", "1,4".', label: v => (v === 'all' ? 'All pages' : `Page ${v}`) },
   ],
   intentPatterns: [
-    /\b(to|into|in|as|me|mein|main|ko)\s+(an?\s+)?(images?|img|photos?|pics?|pictures?|jpe?g|png)\b/,
+    /\b(to|into|in|as|me|mein|main|ko)\s+(?:an?\s+|\d+\s+)?(images?|img|photos?|pics?|pictures?|jpe?g|png)\b/,
     /\b(images?|photos?|pics?|jpe?g|png)\s+(bana|banao|banado|bana do|banaiye|bnao|bna|kar|karo|kardo|kar do|chahiye|chaiye|de|do|dedo|me|mein)\b/,
     /\bpdf\s*(?:2|to|->|→)\s*(images?|jpe?g|png|photos?)\b/,
     /\b(extract|save|export|download)\b.*\b(images?|photos?|pages?)\b/,
@@ -76,6 +97,7 @@ export const PDF_TO_IMAGE: ToolDefinition = {
     wrongInput: 'These are photos, not a PDF. To combine them into a PDF, type "make PDF".',
   },
   ui: { button: 'PDF to Image', icon: 'image' },
+  examples: ['PDF to image', 'Only page 2', 'PNG me do'],
 };
 
 export const IMAGES_TO_PDF: ToolDefinition = {
@@ -84,6 +106,13 @@ export const IMAGES_TO_PDF: ToolDefinition = {
   aliases: ['images to pdf', 'photo to pdf', 'jpg to pdf', 'photos ki pdf'],
   description: 'Combine one or more image files (JPG, PNG, WebP, GIF, HEIC) into ONE PDF.',
   accepts: isImageFile,
+  accept: 'image/*',
+  category: 'image',
+  slug: 'image-to-pdf',
+  route: '/tools/image/image-to-pdf',
+  outputKind: 'pdf',
+  status: 'live',
+  hideSeoSections: true,
   inputLabel: 'photos',
   input: { min: 1, single: false },
   outputs: ['pdf'],
@@ -108,6 +137,64 @@ export const IMAGES_TO_PDF: ToolDefinition = {
     wrongInput: 'This is a PDF, not a photo. To turn it into images, type "convert to images".',
   },
   ui: { button: 'Images to PDF', icon: 'file-text' },
+  examples: ['Photos to PDF', 'Ulta order', '1 ko landscape'],
+};
+
+export const COMPRESS_PDF: ToolDefinition = {
+  id: 'compress_pdf',
+  name: 'Compress PDF',
+  aliases: ['compress pdf', 'pdf chhota', 'pdf ka size kam', 'reduce pdf size', 'pdf size ghatao', 'shrink pdf', 'pdf halki'],
+  description: 'Reduce the file size of ONE PDF.',
+  accepts: isPdfFile,
+  accept: 'application/pdf,.pdf',
+  category: 'pdf',
+  slug: 'compress-pdf',
+  route: '/tools/pdf/compress-pdf',
+  outputKind: 'pdf',
+  limits: { maxFiles: 1, maxSizeMB: 50 },
+  status: 'live',
+  hideSeoSections: true,
+  inputLabel: 'a PDF',
+  input: { min: 1, single: true },
+  outputs: ['pdf'],
+  operations: ['compress'],
+  params: [
+    {
+      name: 'level',
+      kind: 'enum',
+      values: ['low', 'medium', 'high'],
+      default: 'medium',
+      description: 'Compression level: low = best quality, medium = balanced, high = smallest size.',
+      read: readLevel,
+      ui: 'toggle',
+      labels: { low: 'Best quality', medium: 'Balanced', high: 'Smallest size' },
+      label: v => (v === 'high' ? 'Smallest size' : v === 'low' ? 'Best quality' : 'Balanced'),
+    },
+  ],
+  intentPatterns: [
+    /\b(compress|compres|kompress|shrink)\b/,
+    /\b(size|saiz)\s*(kam|chhota|chota|chhoti|choti|ghata|ghatao|reduce|less)\b/,
+    /\b(chhota|chota|chhoti|choti|halka|halki|smaller)\b/,
+    /\b(reduce|ghata|ghatao)\s+(?:file\s+|pdf\s+)?size\b/,
+    /\b\d+(?:\.\d+)?\s*(kb|mb)\s*(me|mein|tak|under|se\s+kam|se\s+chhota|chahiye)?\b/,
+    /\bunder\s+\d+(?:\.\d+)?\s*(kb|mb)\b/,
+    /\b(bahut\s+)?badi\s+hai\b/,
+  ],
+  synonyms: /\b(compress|shrink|size|chhota|chhoti|halka|halki|kb|mb|reduce|ghatao)\b/,
+  messages: {
+    needInput: 'Compress PDF needs a PDF file. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. To make a PDF first, type "make PDF".',
+  },
+  ui: { button: 'Compress PDF', icon: 'minimize' },
+  examples: [
+    'pdf compress karo',
+    'pdf ka size kam karo',
+    'isko chhota kar do',
+    'pdf 200 kb me chahiye',
+    'reduce pdf size',
+    'पीडीएफ छोटी करो',
+    'zyada compress karo',
+  ],
 };
 
 export const MERGE_PDF: ToolDefinition = {
@@ -135,6 +222,8 @@ export const MERGE_PDF: ToolDefinition = {
     wrongInput: 'These are photos, not PDFs. To make a PDF from photos, type "make PDF".',
   },
   ui: { button: 'Merge PDF', icon: 'layer-group' },
+  accept: 'application/pdf,.pdf',
+  examples: ['merge pdf', 'pdf jodo', 'combine these pdfs'],
 };
 
 export const SPLIT_PDF: ToolDefinition = {
@@ -166,6 +255,8 @@ export const SPLIT_PDF: ToolDefinition = {
     wrongInput: 'These are photos, not a PDF. Split PDF needs a PDF file.',
   },
   ui: { button: 'Split PDF', icon: 'file-text' },
+  accept: 'application/pdf,.pdf',
+  examples: ['split pdf', 'har page alag pdf', 'pages 2-5 ki pdf'],
 };
 
 const REGISTRY = new Map<string, ToolDefinition>();
@@ -181,6 +272,7 @@ registerTool(PDF_TO_IMAGE);
 registerTool(IMAGES_TO_PDF);
 registerTool(MERGE_PDF);
 registerTool(SPLIT_PDF);
+registerTool(COMPRESS_PDF);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {

@@ -12,17 +12,20 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 
-export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf';
+export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
 export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 /** each = every page its own PDF; extract = chosen pages as ONE PDF; groups = "1-3;4-6" each group its own PDF. */
 export interface SplitPdfArgs { mode: 'each' | 'extract' | 'groups'; pages: string; groups: string; fileIndex: number }
 export interface MergePdfArgs { order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
+export interface CompressPdfArgs { level: 'low' | 'medium' | 'high'; fileIndex: number }
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs }
   | { tool: 'merge_pdf'; args: MergePdfArgs }
-  | { tool: 'split_pdf'; args: SplitPdfArgs };
+  | { tool: 'split_pdf'; args: SplitPdfArgs }
+  | { tool: 'compress_pdf'; args: CompressPdfArgs };
+export type AnyToolPlan = { tool: ToolId; args: Record<string, string | number> };
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
   | { kind: 'reply'; message: string; source: 'ai' | 'rules'; offerButtons?: boolean };
@@ -35,6 +38,7 @@ export const isImageFile = (f: { name: string; type: string }) =>
 
 export const DEFAULT_PDF_ARGS: Omit<PdfToImageArgs, 'fileIndex'> = { format: 'jpeg', quality: 'high', pages: 'all' };
 export const DEFAULT_IMG_ARGS: ImagesToPdfArgs = { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' };
+export const DEFAULT_COMPRESS_ARGS: Omit<CompressPdfArgs, 'fileIndex'> = { level: 'medium' };
 
 /* ---------------- text normalisation (English / Hinglish / Hindi) ---------------- */
 
@@ -58,6 +62,9 @@ export const VOCAB = new Set<string>([
   'pehli', 'pahli', 'pehla', 'pahla', 'dusri', 'doosri', 'dusra', 'doosra', 'teesri', 'teesra', 'tisri', 'chauthi', 'chautha', 'aakhri', 'akhri', 'balki', 'bulki',
   'landscape', 'portrait', 'horizontal', 'vertical', 'khada', 'khadi', 'khade', 'aadi', 'aada', 'aade', 'orientation', 'rotate',
   'margin', 'border', 'paper',
+  'compress', 'reduce', 'shrink', 'smaller', 'small', 'chhota', 'chota', 'chhoti', 'choti', 'ghata', 'ghatao', 'kam', 'halka', 'halki',
+  'light', 'medium', 'balanced', 'beech', 'zyada', 'jyada', 'bahut', 'sabse', 'strong', 'thoda', 'sa', 'low', 'max', 'smallest', 'under', 'badi', 'bada', 'upload', 'form', 'bharna',
+  'kb', 'mb', 'kharab', 'karna', 'karni', 'hain', 'nahi', 'nahin', 'nhi', 'mat', 'aur', 'minimum',
   'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -67,6 +74,8 @@ const TYPO_MAP: Record<string, string> = {
   cnvrt: 'convert', convrt: 'convert', kro: 'karo', krdo: 'kardo', krna: 'karna', chaiye: 'chahiye', chahie: 'chahiye', chaahiye: 'chahiye', chiye: 'chahiye',
   hatado: 'hata do', htao: 'hatao', hta: 'hata', srf: 'sirf', sirff: 'sirf', bhe: 'bhi', bhii: 'bhi', qulity: 'quality', qualty: 'quality', quailty: 'quality',
   hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
+  compres: 'compress', compresss: 'compress', kompress: 'compress', kompres: 'compress', comprs: 'compress', saiz: 'size', sise: 'size', saze: 'size',
+  chota: 'chhota', choti: 'chhoti', ghatao: 'ghatao', hlka: 'halka', hlki: 'halki', jyada: 'zyada', jada: 'zyada', mediam: 'medium',
 };
 function editDistance(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3;
@@ -100,13 +109,19 @@ export function normaliseText(t: string): string {
   let s = fixTypos((t || '').toLowerCase().replace(/[०-९]/g, d => DEV_DIGITS[d]));
   const dev: [RegExp, string][] = [
     [/पेज|पृष्ठ|पन्ना|पन्ने/g, ' page '], [/फोटो|फ़ोटो|तस्वीर|चित्र|इमेज|छवि/g, ' photo '], [/पीडीएफ/g, ' pdf '],
+    [/फाइल|फ़ाइल/g, ' file '],
+    [/कंप्रेस|कम्प्रेस|कॉम्प्रेस/g, ' compress '], [/साइज|साइज़|साइज़|आकार/g, ' size '],
+    [/छोटी|छोटा|छोटे/g, ' chhota '], [/घटाओ|घटा दो|घटाना/g, ' ghatao '], [/कम/g, ' kam '],
+    [/हल्का|हल्की|हल्के/g, ' halka '], [/ज्यादा|ज़्यादा|अधिक|बहुत/g, ' zyada '], [/थोड़ा|थोड़ी|कम से कम/g, ' thoda '],
     [/उल्टा|उल्टे|उलटा/g, ' reverse '], [/सिर्फ|सिर्फ़|केवल|बस/g, ' only '], [/भी/g, ' bhi '], [/और/g, ' and '], [/से/g, ' se '], [/तक/g, ' tak '],
     [/हटाओ|हटा दो|हटाना|निकालो|निकाल दो/g, ' hatao '], [/छोड़कर|छोड़ कर|छोडकर|के अलावा|के सिवा|सिवाय|बिना/g, ' except '],
     [/नहीं|नही/g, ' nahi '], [/मत/g, ' mat '], [/जोड़ो|जोड़ दो|जोडो/g, ' add '],
     [/सभी|सारे|सब|पूरा|पूरी/g, ' all '], [/आखिरी|अंतिम|लास्ट/g, ' last '], [/पहला|पहले|पहली/g, ' first '], [/दूसरा|दूसरे|दूसरी/g, ' second '], [/तीसरा|तीसरे|तीसरी/g, ' third '],
-    [/बनाओ|बना दो|बनाना|बदलो|कन्वर्ट/g, ' bana '], [/में|मे /g, ' me '],
+    [/बनाओ|बना दो|बनाना|बदलो|कन्वर्ट/g, ' bana '], [/में|मे /g, ' me '], [/का|की|के/g, ' ka '], [/करो|कर दो|करना/g, ' karo '],
   ];
   for (const [re, rep] of dev) s = s.replace(re, rep);
+  // Keep "500kb" / "1mb" separated so word-boundary regexes match reliably.
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(kb|mb)\b/g, '$1 $2');
   s = s.replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1');
   // "aakhri page" = last page; "7 number page" / "7 no page" = page 7; "pehle 3 page" = first 3 pages
   s = s.replace(/\b(aakhri|akhri|aakhiri|akhiri|antim|aakhir wala|aakhri wala)\b/g, 'last');
@@ -337,7 +352,6 @@ export const readOrder = (s: string) => pickLast<'as_uploaded' | 'reverse' | 'by
   [/\b(same order|as uploaded|jaise|wahi order|original order|seedha|sidha)\b/, 'as_uploaded'],
 ]);
 
-
 /* ---------------- Split PDF ---------------- */
 
 export const RE_SPLIT = /\b(split|splt|spilt|seperate|separate|alag|alg|tod|todo|tod do|todna|tukde|tukdo|divide|break|baant|bant|baanto|banto|hisse|hissa|parts?)\b/;
@@ -383,4 +397,22 @@ export function readGroups(s: string, total?: number): string | undefined {
 /** "1-3;4-6" -> [[1,2,3],[4,5,6]] */
 export function groupsToPages(groups: string, total?: number): number[][] {
   return String(groups || '').split(';').map(g => g.trim()).filter(g => /\d/.test(g)).map(g => parsePages(g, total).pages).filter(g => g.length);
+}
+
+/** Read compression level from normalised text, including KB/MB target size hints. */
+export function readLevel(s: string): 'low' | 'medium' | 'high' | undefined {
+  const target = s.match(/\b(\d+(?:\.\d+)?)\s*(kb|mb)\b/);
+  if (target) {
+    const val = Number(target[1]);
+    const kb = target[2] === 'mb' ? val * 1024 : val;
+    if (kb > 0 && kb < 300) return 'high';
+    if (kb >= 300 && kb <= 1024) return 'medium';
+    if (kb > 1024) return 'low';
+  }
+  if (/\b(quality\s+(?:mat|kharab|loose|lose|down)|kharab\s+mat|best\s+quality)\b/.test(s)) return 'low';
+  if (/\b(zyada|jyada|bahut|max|maximum|strong|sabse\s+chhota|sabse\s+chhoti|kam\s+se\s+kam\s+size|smallest|aur\s+chhota)\b/.test(s)) return 'high';
+  if (/\b(thoda\s*(?:sa|kam)?|halka|halki|light|low|less\s+compress)\b/.test(s)) return 'low';
+  if (/\bhigh\b/.test(s)) return 'high';
+  if (/\b(medium|normal|beech|balanced)\b/.test(s)) return 'medium';
+  return undefined;
 }

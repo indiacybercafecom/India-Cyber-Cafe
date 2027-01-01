@@ -9,12 +9,16 @@ import { isImageFile, isPdfFile, parsePages, groupsToPages, type ToolPlan } from
 
 export type ToolOutput =
   | { kind: 'images'; pages: RenderedPage[]; ext: string; base: string; warning?: string; toast: string }
-  | { kind: 'pdf'; blob: Blob; name: string; pages: number; warning?: string; toast: string }
-  | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string };
+  | { kind: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number; warning?: string; toast: string }
+  | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string }
+  | { kind: 'zip'; blob: Blob; name: string; count: number; warning?: string; toast: string }
+  | { kind: 'text'; text: string; name: string; warning?: string; toast: string }
+  | { kind: 'image'; blob: Blob; name: string; url: string; warning?: string; toast: string };
 
 export interface ToolRunContext {
   files: File[];
   onProgress: (label: string, done: number, total: number) => void;
+  signal?: AbortSignal;
 }
 export type ToolHandler = (plan: ToolPlan, ctx: ToolRunContext) => Promise<ToolOutput>;
 
@@ -99,3 +103,6 @@ registerToolHandler('split_pdf', async (plan, ctx) => {
   }
   return { kind: 'pdfs', parts, toast: `${parts.length} PDFs made` };
 });
+
+registerToolHandler('compress_pdf', async (plan, ctx) =>
+  (await import('./tools/compressPdf')).run(plan, ctx));
