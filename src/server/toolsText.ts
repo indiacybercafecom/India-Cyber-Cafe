@@ -12,7 +12,7 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 
-export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office';
+export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office' | 'protect_pdf' | 'unlock_pdf';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
 export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 /** each = every page its own PDF; extract = chosen pages as ONE PDF; groups = "1-3;4-6" each group its own PDF. */
@@ -20,13 +20,17 @@ export interface SplitPdfArgs { mode: 'each' | 'extract' | 'groups'; pages: stri
 export interface PdfToOfficeArgs { target: 'docx' | 'xlsx' | 'pptx' | 'txt'; pages: string; fileIndex: number }
 export interface MergePdfArgs { order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 export interface CompressPdfArgs { level: 'low' | 'medium' | 'high'; fileIndex: number }
+export interface ProtectPdfArgs { fileIndex: number }
+export interface UnlockPdfArgs { fileIndex: number }
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs }
   | { tool: 'merge_pdf'; args: MergePdfArgs }
   | { tool: 'split_pdf'; args: SplitPdfArgs }
   | { tool: 'compress_pdf'; args: CompressPdfArgs }
-  | { tool: 'pdf_to_office'; args: PdfToOfficeArgs };
+  | { tool: 'pdf_to_office'; args: PdfToOfficeArgs }
+  | { tool: 'protect_pdf'; args: ProtectPdfArgs }
+  | { tool: 'unlock_pdf'; args: UnlockPdfArgs };
 export type AnyToolPlan = { tool: ToolId; args: Record<string, string | number> };
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
@@ -67,6 +71,7 @@ export const VOCAB = new Set<string>([
   'compress', 'reduce', 'shrink', 'smaller', 'small', 'chhota', 'chota', 'chhoti', 'choti', 'ghata', 'ghatao', 'kam', 'halka', 'halki',
   'light', 'medium', 'balanced', 'beech', 'zyada', 'jyada', 'bahut', 'sabse', 'strong', 'thoda', 'sa', 'low', 'max', 'smallest', 'under', 'badi', 'bada', 'upload', 'form', 'bharna',
   'kb', 'mb', 'kharab', 'karna', 'karni', 'hain', 'nahi', 'nahin', 'nhi', 'mat', 'aur', 'minimum',
+  'protect', 'lock', 'encrypt', 'secure', 'password', 'unlock', 'decrypt', 'unprotect', 'lagao', 'daalo', 'kholo',
   'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -78,6 +83,7 @@ const TYPO_MAP: Record<string, string> = {
   hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
   compres: 'compress', compresss: 'compress', kompress: 'compress', kompres: 'compress', comprs: 'compress', saiz: 'size', sise: 'size', saze: 'size',
   chota: 'chhota', choti: 'chhoti', ghatao: 'ghatao', hlka: 'halka', hlki: 'halki', jyada: 'zyada', jada: 'zyada', mediam: 'medium',
+  unlok: 'unlock', unloc: 'unlock', protct: 'protect', protekt: 'protect', lok: 'lock', passwrd: 'password', pasword: 'password', passwrod: 'password', pswrd: 'password', pwd: 'password', encryp: 'encrypt',
 };
 function editDistance(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3;
@@ -113,6 +119,8 @@ export function normaliseText(t: string): string {
     [/पेज|पृष्ठ|पन्ना|पन्ने/g, ' page '], [/फोटो|फ़ोटो|तस्वीर|चित्र|इमेज|छवि/g, ' photo '], [/पीडीएफ/g, ' pdf '],
     [/फाइल|फ़ाइल/g, ' file '],
     [/कंप्रेस|कम्प्रेस|कॉम्प्रेस/g, ' compress '], [/साइज|साइज़|साइज़|आकार/g, ' size '],
+    [/अनलॉक|अनलोक/g, ' unlock '], [/लॉक|लोक/g, ' lock '], [/पासवर्ड/g, ' password '],
+    [/लगाओ|लगा दो|डालो|डाल दो|रखो/g, ' lagao '], [/खोलो|खोल दो/g, ' kholo '],
     [/छोटी|छोटा|छोटे/g, ' chhota '], [/घटाओ|घटा दो|घटाना/g, ' ghatao '], [/कम/g, ' kam '],
     [/हल्का|हल्की|हल्के/g, ' halka '], [/ज्यादा|ज़्यादा|अधिक|बहुत/g, ' zyada '], [/थोड़ा|थोड़ी|कम से कम/g, ' thoda '],
     [/उल्टा|उल्टे|उलटा/g, ' reverse '], [/सिर्फ|सिर्फ़|केवल|बस/g, ' only '], [/भी/g, ' bhi '], [/और/g, ' and '], [/से/g, ' se '], [/तक/g, ' tak '],

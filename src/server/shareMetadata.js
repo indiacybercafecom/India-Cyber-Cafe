@@ -370,6 +370,16 @@ export function getMetadataForUrl(pathname, baseUrl, appRoot = process.cwd()) {
       description:
         'Compress PDF files free in your browser to reduce file size for online forms and uploads. Choose quality level with zero uploads or watermarks.',
     },
+    '/tools/pdf/protect-pdf': {
+      title: 'Protect PDF with Password Online Free | India Cyber Cafe',
+      description:
+        'Add password protection to any PDF free in your browser. Real encryption with zero file uploads — your PDF and password never leave your device.',
+    },
+    '/tools/pdf/unlock-pdf': {
+      title: 'Unlock PDF - Remove Password Online Free | India Cyber Cafe',
+      description:
+        'Unlock password-protected PDF files free in your browser. Save an unlocked copy locally with zero file uploads or watermarks.',
+    },
     '/tools/image/image-to-pdf': {
       title: 'Images to PDF Converter - JPG / PNG to PDF | India Cyber Cafe',
       description:

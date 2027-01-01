@@ -46,8 +46,8 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
-const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
-const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Merge these PDFs', 'Split this PDF into pages', 'Make a PDF from these photos'];
+const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
+const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Protect this PDF with password', 'Unlock this PDF', 'Merge these PDFs', 'Split this PDF into pages'];
 
 function Toggle<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -259,6 +259,8 @@ export function ToolsAiChat() {
     showToast('Preview is only for images and PDFs', 'info');
   };
   const [editing, setEditing] = useState<string | null>(null);
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [showPw, setShowPw] = useState<Record<string, boolean>>({});
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
   const [hint, setHint] = useState(0);
@@ -426,11 +428,15 @@ export function ToolsAiChat() {
       const out = await handler(plan, {
         files: files.map(f => f.file),
         signal: abortCtrl.signal,
+        password: passwords[msgId],
         onProgress: (label, done, total) => {
           if (!shown) { shown = true; push({ id: progId, role: 'progress', text: label, done, total }); }
           else patch(progId, m => (m.role === 'progress' ? { ...m, done, total } : m));
         },
       });
+      if (passwords[msgId]) {
+        setPasswords(prev => { const next = { ...prev }; delete next[msgId]; return next; });
+      }
       setMsgs(prev => prev.filter(m => m.id !== progId));
       if (out.kind === 'file') {
         lastOut.current = [];
@@ -536,17 +542,43 @@ export function ToolsAiChat() {
                     <span key={i} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{p}</span>
                   ))}
                 </div>
-                {m.state === 'ready' && editing === m.id && (
+                {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf') && (
+                  <div className="pt-2.5">
+                    <div className="relative">
+                      <input
+                        type={showPw[m.id] ? 'text' : 'password'}
+                        value={passwords[m.id] || ''}
+                        onChange={e => setPasswords(prev => ({ ...prev, [m.id]: e.target.value }))}
+                        disabled={busy}
+                        autoComplete="off"
+                        placeholder={m.plan.tool === 'protect_pdf' ? 'Set PDF password (stays on device)' : 'Enter current PDF password'}
+                        aria-label={m.plan.tool === 'protect_pdf' ? 'Set PDF password' : 'Enter PDF password'}
+                        className="w-full min-h-10 rounded-xl border border-line pl-3 pr-10 text-sm text-navy"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw(prev => ({ ...prev, [m.id]: !prev[m.id] }))}
+                        aria-label={showPw[m.id] ? 'Hide password' : 'Show password'}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-surface-muted"
+                      >
+                        <IconRenderer name={showPw[m.id] ? 'eye-off' : 'eye'} className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {m.state === 'ready' && editing === m.id && m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
                   <PlanEditor plan={m.plan} names={files.filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
-                    <button type="button" className="btn-primary flex-1" disabled={busy} onClick={() => run(m.id, m.plan)}>
-                      <IconRenderer name="bolt" className="w-4 h-4" /> Start
+                    <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf') && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan)}>
+                      <IconRenderer name={m.plan.tool === 'protect_pdf' ? 'lock' : m.plan.tool === 'unlock_pdf' ? 'unlock' : 'bolt'} className="w-4 h-4" /> {m.plan.tool === 'protect_pdf' ? 'Protect' : m.plan.tool === 'unlock_pdf' ? 'Unlock' : 'Start'}
                     </button>
-                    <button type="button" className="btn-outline" disabled={busy} onClick={() => setEditing(editing === m.id ? null : m.id)}>
-                      {editing === m.id ? 'Done' : 'Change'}
-                    </button>
+                    {m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
+                      <button type="button" className="btn-outline" disabled={busy} onClick={() => setEditing(editing === m.id ? null : m.id)}>
+                        {editing === m.id ? 'Done' : 'Change'}
+                      </button>
+                    )}
                   </div>
                 )}
                 {m.state === 'running' && (

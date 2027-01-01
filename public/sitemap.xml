@@ -67,13 +67,25 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://b.indiacybercafe.com/tools/pdf/pdf-to-word-excel-ppt</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://b.indiacybercafe.com/tools/pdf/compress-pdf</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://b.indiacybercafe.com/tools/pdf/pdf-to-word-excel-ppt</loc>
+    <loc>https://b.indiacybercafe.com/tools/pdf/protect-pdf</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://b.indiacybercafe.com/tools/pdf/unlock-pdf</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

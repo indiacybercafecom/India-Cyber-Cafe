@@ -149,7 +149,7 @@ export function readSequence(s: string, n: number, current = ''): string | undef
 
 /* ---------------- vocabulary / understanding ---------------- */
 
-const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|csv|zip|rar|video|mp4|mp3|audio|ocr|edit|rotate|ghumao|watermark|password|unlock|protect|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
+const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|csv|zip|rar|video|mp4|mp3|audio|ocr|edit|rotate|ghumao|watermark|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
 const RE_GREETING = /^(hi+|hello|hey|hii+|namaste|namaskar|helo|yo|good (morning|evening|afternoon)|thanks?|thank you|shukriya|dhanyavad|dhanyawad|ok thanks)\b/;
 const RE_HELP = /\b(help|madad|kya kar sakte|what can you do|kaise|how to|how do i|guide|kya kya)\b/;
 const RE_RESET = /\b(reset|clear|saaf|default|shuru se|start over|naya|new start|cancel selection)\b/;
@@ -453,7 +453,8 @@ export function readPageOrientations(text: string, n: number): { global?: Orient
 const reply = (message: string, offerButtons?: boolean): IntentResult => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
   const names = joinNames(listTools().filter(t => t.status !== 'coming_soon').map(t => t.name));
-  return `Hi! I can do ${names}. Attach a file with + and tell me what you need.`;
+  const full = `Hi! I can do ${names}. Attach a file with +.`;
+  return full.length <= 160 ? full : `Hi! I can do ${listTools().filter(t => t.status !== 'coming_soon').length} PDF & image tools. Attach a file with +.`;
 };
 
 /**
@@ -594,6 +595,12 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
   const scores = new Map(tools.map(t => [t.id, toolScore(t, s)] as const));
   // If user asks to compress "video" / "audio" / "image", don't route to compress_pdf.
   if (/\b(video|mp4|mp3|audio|word|docx?|excel|xlsx?|zip)\b/.test(s)) scores.set('compress_pdf', 0);
+  // Disambiguate unlock vs protect (e.g. "password hatao" / "remove password" must never pick protect_pdf).
+  if ((scores.get('unlock_pdf') || 0) > 0) scores.set('protect_pdf', 0);
+  if (/\b(video|mp4|mp3|audio|word|docx?|excel|xlsx?|zip)\b/.test(s)) {
+    scores.set('protect_pdf', 0);
+    scores.set('unlock_pdf', 0);
+  }
   const anyToolWord = tools.some(t => t.synonyms.test(s)) || [...scores.values()].some(v => v > 0);
   const pageReq = extractPageRequest(text, files.find(isPdfFile)?.pages);
   const anySetting = tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s)));

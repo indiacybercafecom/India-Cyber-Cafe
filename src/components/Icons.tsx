@@ -64,7 +64,8 @@ import {
   Wrench,
   Image,
   Save,
-  Minimize2
+  Minimize2,
+  Unlock
 } from 'lucide-react';
 
 export const Icons = {
@@ -130,7 +131,8 @@ export const Icons = {
   RefreshCw,
   Image,
   Save,
-  Minimize2
+  Minimize2,
+  Unlock
 };
 
 export function IconRenderer({ name, className }: { name: string; className?: string }) {
@@ -157,6 +159,7 @@ export function IconRenderer({ name, className }: { name: string; className?: st
   if (lowerName === 'user') return <Icons.User className={className} />;
   if (lowerName.includes('envelope') || lowerName.includes('mail')) return <Icons.Mail className={className} />;
   if (lowerName.includes('phone')) return <Icons.Phone className={className} />;
+  if (lowerName.includes('unlock')) return <Icons.Unlock className={className} />;
   if (lowerName.includes('lock')) return <Icons.Lock className={className} />;
   if (lowerName.includes('document-text')) return <Icons.FileText className={className} />;
   if (lowerName.includes('file-text')) return <Icons.FileText className={className} />;

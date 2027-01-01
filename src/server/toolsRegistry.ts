@@ -295,6 +295,74 @@ export const PDF_TO_OFFICE: ToolDefinition = {
   examples: ['pdf to word', 'pdf ko excel me', 'ppt bana do', 'text nikalo'],
 };
 
+export const PROTECT_PDF: ToolDefinition = {
+  id: 'protect_pdf',
+  name: 'Protect PDF',
+  aliases: ['protect pdf', 'lock pdf', 'password pdf', 'encrypt pdf', 'secure pdf', 'pdf lock', 'pdf me password', 'password lagao'],
+  description: 'Lock ONE PDF with a password so it cannot be opened without it. The password is typed by the user directly in the browser.',
+  accepts: isPdfFile,
+  inputLabel: 'a PDF',
+  input: { min: 1, single: true },
+  outputs: ['pdf'],
+  operations: ['protect', 'lock', 'encrypt'],
+  params: [],
+  intentPatterns: [
+    /\b(protect|lock|lok|encrypt|encryp|secure|secur)\b/,
+    /\bpassword\s+(lagao|laga\s*do|daalo|daal\s*do|dal\s*do|set|add|rakh|rakho|rakhe|chahiye|chaiye)\b/,
+    /\b(passwrd|passwrod|pasword|pswrd|pwd)\s*(lagao|laga\s*do|daalo|set|add)?\b/,
+    /\b(pdf|file)\s+(ko\s+|me\s+|mein\s+)?(lock|lok|protect|secure|password)\b/,
+  ],
+  synonyms: /\b(protect|lock|lok|encrypt|secure|password|passwrd|pasword|pwd)\b/,
+  messages: {
+    needInput: 'Protect PDF needs a PDF file. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. To lock photos, turn them into a PDF first.',
+  },
+  ui: { button: 'Protect PDF', icon: 'lock' },
+  accept: 'application/pdf,.pdf',
+  category: 'pdf',
+  slug: 'protect-pdf',
+  route: '/tools/pdf/protect-pdf',
+  outputKind: 'pdf',
+  limits: { maxFiles: 1, maxSizeMB: 50 },
+  status: 'live',
+  hideSeoSections: true,
+  examples: ['protect pdf', 'pdf lock karo', 'password lagao', 'encrypt pdf'],
+};
+
+export const UNLOCK_PDF: ToolDefinition = {
+  id: 'unlock_pdf',
+  name: 'Unlock PDF',
+  aliases: ['unlock pdf', 'decrypt pdf', 'remove password', 'password hatao', 'pdf unlock', 'lock hatao', 'unprotect pdf'],
+  description: 'Remove the password from ONE password-protected PDF. The user enters the current password directly in the browser.',
+  accepts: isPdfFile,
+  inputLabel: 'a locked PDF',
+  input: { min: 1, single: true },
+  outputs: ['pdf'],
+  operations: ['unlock', 'decrypt', 'remove_password'],
+  params: [],
+  intentPatterns: [
+    /\b(unlock|unlok|unloc|decrypt|unprotect|open\s+locked)\b/,
+    /\b(password|passwrd|pasword|pwd|lock|lok)\s+(hatao|hata\s*do|remove|nikalo|nikal\s*do|kholo|khol\s*do|tod|todo|clear|delete|hatana)\b/,
+    /\b(remove|delete|clear|strip)\s+(the\s+)?(pdf\s+)?(password|lock|protection)\b/,
+    /\b(pdf|file)\s+(ko\s+|ka\s+)?(unlock|unlok|decrypt|kholo|khol\s*do)\b/,
+  ],
+  synonyms: /\b(unlock|unlok|decrypt|unprotect|kholo)\b/,
+  messages: {
+    needInput: 'Unlock PDF needs a password-protected PDF. Attach one with +.',
+    wrongInput: 'These are photos, not a PDF. Unlock PDF needs a locked PDF file.',
+  },
+  ui: { button: 'Unlock PDF', icon: 'unlock' },
+  accept: 'application/pdf,.pdf',
+  category: 'pdf',
+  slug: 'unlock-pdf',
+  route: '/tools/pdf/unlock-pdf',
+  outputKind: 'pdf',
+  limits: { maxFiles: 1, maxSizeMB: 50 },
+  status: 'live',
+  hideSeoSections: true,
+  examples: ['unlock pdf', 'pdf unlock karo', 'password hatao', 'remove password'],
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -310,6 +378,8 @@ registerTool(MERGE_PDF);
 registerTool(SPLIT_PDF);
 registerTool(COMPRESS_PDF);
 registerTool(PDF_TO_OFFICE);
+registerTool(PROTECT_PDF);
+registerTool(UNLOCK_PDF);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {

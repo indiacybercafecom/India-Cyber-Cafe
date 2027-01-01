@@ -39,6 +39,7 @@ export const VOCAB = new Set([
     'compress', 'reduce', 'shrink', 'smaller', 'small', 'chhota', 'chota', 'chhoti', 'choti', 'ghata', 'ghatao', 'kam', 'halka', 'halki',
     'light', 'medium', 'balanced', 'beech', 'zyada', 'jyada', 'bahut', 'sabse', 'strong', 'thoda', 'sa', 'low', 'max', 'smallest', 'under', 'badi', 'bada', 'upload', 'form', 'bharna',
     'kb', 'mb', 'kharab', 'karna', 'karni', 'hain', 'nahi', 'nahin', 'nhi', 'mat', 'aur', 'minimum',
+    'protect', 'lock', 'encrypt', 'secure', 'password', 'unlock', 'decrypt', 'unprotect', 'lagao', 'daalo', 'kholo',
     'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -50,6 +51,7 @@ const TYPO_MAP = {
     hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
     compres: 'compress', compresss: 'compress', kompress: 'compress', kompres: 'compress', comprs: 'compress', saiz: 'size', sise: 'size', saze: 'size',
     chota: 'chhota', choti: 'chhoti', ghatao: 'ghatao', hlka: 'halka', hlki: 'halki', jyada: 'zyada', jada: 'zyada', mediam: 'medium',
+    unlok: 'unlock', unloc: 'unlock', protct: 'protect', protekt: 'protect', lok: 'lock', passwrd: 'password', pasword: 'password', passwrod: 'password', pswrd: 'password', pwd: 'password', encryp: 'encrypt',
 };
 function editDistance(a, b) {
     if (Math.abs(a.length - b.length) > 2)
@@ -92,6 +94,8 @@ export function normaliseText(t) {
         [/पेज|पृष्ठ|पन्ना|पन्ने/g, ' page '], [/फोटो|फ़ोटो|तस्वीर|चित्र|इमेज|छवि/g, ' photo '], [/पीडीएफ/g, ' pdf '],
         [/फाइल|फ़ाइल/g, ' file '],
         [/कंप्रेस|कम्प्रेस|कॉम्प्रेस/g, ' compress '], [/साइज|साइज़|साइज़|आकार/g, ' size '],
+        [/अनलॉक|अनलोक/g, ' unlock '], [/लॉक|लोक/g, ' lock '], [/पासवर्ड/g, ' password '],
+        [/लगाओ|लगा दो|डालो|डाल दो|रखो/g, ' lagao '], [/खोलो|खोल दो/g, ' kholo '],
         [/छोटी|छोटा|छोटे/g, ' chhota '], [/घटाओ|घटा दो|घटाना/g, ' ghatao '], [/कम/g, ' kam '],
         [/हल्का|हल्की|हल्के/g, ' halka '], [/ज्यादा|ज़्यादा|अधिक|बहुत/g, ' zyada '], [/थोड़ा|थोड़ी|कम से कम/g, ' thoda '],
         [/उल्टा|उल्टे|उलटा/g, ' reverse '], [/सिर्फ|सिर्फ़|केवल|बस/g, ' only '], [/भी/g, ' bhi '], [/और/g, ' and '], [/से/g, ' se '], [/तक/g, ' tak '],

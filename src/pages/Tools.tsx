@@ -149,6 +149,8 @@ export function PdfTools() {
           { id: 'split-pdf', title: 'Split PDF', description: 'Save pages or page groups as new PDFs.', icon: 'file-text', to: '/tools/pdf/split-pdf' },
           { id: 'compress-pdf', title: 'Compress PDF', description: 'Make a PDF smaller.', icon: 'minimize', to: '/tools/pdf/compress-pdf' },
           { id: 'pdf-to-office', title: 'PDF to Word, Excel, PPT', description: 'Convert a PDF to Word, Excel, PowerPoint or Text.', icon: 'file-text', to: '/tools/pdf/pdf-to-word-excel-ppt' },
+          { id: 'protect-pdf', title: 'Protect PDF', description: 'Lock a PDF with a password.', icon: 'lock', to: '/tools/pdf/protect-pdf' },
+          { id: 'unlock-pdf', title: 'Unlock PDF', description: 'Remove password from a PDF.', icon: 'unlock', to: '/tools/pdf/unlock-pdf' },
         ]}
       />
     </div>

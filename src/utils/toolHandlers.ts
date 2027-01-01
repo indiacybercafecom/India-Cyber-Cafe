@@ -20,6 +20,8 @@ export interface ToolRunContext {
   files: File[];
   onProgress: (label: string, done: number, total: number) => void;
   signal?: AbortSignal;
+  /** Used only locally in browser for protect_pdf / unlock_pdf; never sent to server. */
+  password?: string;
 }
 export type ToolHandler = (plan: ToolPlan, ctx: ToolRunContext) => Promise<ToolOutput>;
 
@@ -119,3 +121,9 @@ registerToolHandler('pdf_to_office', async (plan, ctx) => {
   const out = await pdfToOffice(src, plan.args.target, pages, (d, t) => ctx.onProgress(`Making ${label}`, d, t));
   return { kind: 'file', blob: out.blob, name: out.name, pages: out.pages, toast: `${label} file ready` };
 });
+
+registerToolHandler('protect_pdf', async (plan, ctx) =>
+  (await import('./tools/protectPdf')).run(plan, ctx));
+
+registerToolHandler('unlock_pdf', async (plan, ctx) =>
+  (await import('./tools/unlockPdf')).run(plan, ctx));

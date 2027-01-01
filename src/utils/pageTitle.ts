@@ -27,6 +27,8 @@ const STATIC_TITLES: Record<string, string> = {
   '/tools/image': 'Image Tools',
   '/tools/pdf/pdf-to-image': 'PDF to Image',
   '/tools/pdf/compress-pdf': 'Compress PDF',
+  '/tools/pdf/protect-pdf': 'Protect PDF',
+  '/tools/pdf/unlock-pdf': 'Unlock PDF',
   '/tools/image/image-to-pdf': 'Images to PDF',
   '/login': 'Login',
   '/auth/google-start': 'Sign in with Google',

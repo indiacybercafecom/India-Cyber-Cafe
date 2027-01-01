@@ -477,6 +477,56 @@ export const TOOLS_SEO_PAGES: Record<string, ToolSeoPage> = {
     faqs: [],
     relatedLinks: [],
   },
+  '/tools/pdf/protect-pdf': {
+    path: '/tools/pdf/protect-pdf',
+    title: 'Protect PDF with Password Online Free',
+    heading: 'Protect PDF',
+    subtitle: 'Lock your PDF with a password right in your browser',
+    description:
+      'Add password protection to any PDF free in your browser. Real RC4 128-bit encryption with zero file uploads — your PDF and password never leave your device.',
+    keywords:
+      'protect PDF, lock PDF, PDF password protect, encrypt PDF online free, add password to PDF, secure PDF no upload, India Cyber Cafe',
+    priority: '0.8',
+    changefreq: 'weekly',
+    appType: 'WebApplication',
+    appName: 'Protect PDF',
+    summary:
+      'Lock sensitive PDF documents with a password directly inside your browser so nobody can open them without it.',
+    breadcrumbs: [
+      { label: 'Home', href: '/' },
+      { label: 'Tools', href: '/tools' },
+      { label: 'PDF Tools', href: '/tools/pdf' },
+      { label: 'Protect PDF' },
+    ],
+    highlights: [],
+    faqs: [],
+    relatedLinks: [],
+  },
+  '/tools/pdf/unlock-pdf': {
+    path: '/tools/pdf/unlock-pdf',
+    title: 'Unlock PDF - Remove Password Online Free',
+    heading: 'Unlock PDF',
+    subtitle: 'Remove password protection from a PDF right in your browser',
+    description:
+      'Unlock password-protected PDF files free in your browser. Enter your password once to save an unlocked copy locally with zero uploads.',
+    keywords:
+      'unlock PDF, remove PDF password, decrypt PDF online free, open locked PDF, PDF password remover no upload, India Cyber Cafe',
+    priority: '0.8',
+    changefreq: 'weekly',
+    appType: 'WebApplication',
+    appName: 'Unlock PDF',
+    summary:
+      'Remove the password from your own locked PDF files right in your browser. Files and passwords never leave your device.',
+    breadcrumbs: [
+      { label: 'Home', href: '/' },
+      { label: 'Tools', href: '/tools' },
+      { label: 'PDF Tools', href: '/tools/pdf' },
+      { label: 'Unlock PDF' },
+    ],
+    highlights: [],
+    faqs: [],
+    relatedLinks: [],
+  },
   '/tools/image/image-to-pdf': {
     path: '/tools/image/image-to-pdf',
     title: 'Images to PDF Converter - JPG / PNG to PDF',
