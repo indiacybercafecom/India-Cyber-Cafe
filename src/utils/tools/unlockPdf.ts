@@ -74,6 +74,20 @@ export async function unlockPdfFile(
     throw new Error('Please enter the PDF password.');
   }
 
+  // real decrypt first: keeps text, links and size
+  try {
+    const { decryptPdf } = await import('./pdfDecrypt');
+    const real = await decryptPdf(rawBuffer, password);
+    if (real) {
+      const { PDFDocument } = await import('pdf-lib');
+      const total = (await PDFDocument.load(real)).getPageCount();
+      onProgress?.(total, total);
+      return { blob: new Blob([real as BlobPart], { type: 'application/pdf' }), name: `${baseName(file.name)}-unlocked.pdf`, pages: total };
+    }
+  } catch (err: any) {
+    if (err?.name === 'PasswordException') throw new Error('Wrong password. Please try again.');
+  }
+
   let loadingTask: any = null;
   try {
     loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(rawBuffer.slice(0)), password });

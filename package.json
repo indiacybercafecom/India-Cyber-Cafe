@@ -20,6 +20,7 @@
     "test:tools-ai": "tsx --test src/server/toolsPlanCore.test.ts src/server/toolsEngine.test.ts src/server/toolsCorpus.test.ts src/server/toolsMergeSplit.test.ts src/server/toolsNewTool.test.ts src/server/toolsPdfToOffice.test.ts src/server/toolsProtectUnlock.test.ts src/server/toolsEditPdf.test.ts"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@fingerprintjs/fingerprintjs": "^5.3.0",
     "@google/genai": "^1.29.0",
     "@jsquash/webp": "^1.5.0",

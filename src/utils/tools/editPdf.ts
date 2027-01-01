@@ -446,6 +446,10 @@ export async function renderPdfPage(pdf: any, pageIndex: number, rotation: numbe
  * Throws an Error whose name is 'PasswordException' on a wrong password.
  */
 export async function unlockForEditing(bytes: ArrayBuffer, password: string, onProgress?: BuildProgress): Promise<ArrayBuffer> {
+  // real decrypt first (text stays); page images only when that is not possible
+  const { decryptPdf } = await import('./pdfDecrypt');
+  const real = await decryptPdf(bytes, password); // wrong password throws PasswordException
+  if (real) return real.buffer.slice(real.byteOffset, real.byteOffset + real.byteLength) as ArrayBuffer;
   const pdfjsLib = await loadPdfjs();
   const task = pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)), password });
   let pdf: any;
