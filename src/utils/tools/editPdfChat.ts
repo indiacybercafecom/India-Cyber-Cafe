@@ -5,7 +5,7 @@
 import type { ToolOutput, ToolRunContext } from '../toolHandlers';
 import { parsePages, type ToolPlan } from '../toolsIntent';
 import { DEFAULT_OPTIONS, normRot, type PageItem } from './editPdfModel';
-import { buildEditedPdf, loadPdfLib, MAX_EDIT_PDF_BYTES, unlockForEditing } from './editPdf';
+import { buildEditedPdf, loadPdfLib, MAX_EDIT_PDF_BYTES } from './editPdf';
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'file';
 
@@ -16,29 +16,16 @@ export async function run(plan: ToolPlan, ctx: ToolRunContext): Promise<ToolOutp
   if (src.size > MAX_EDIT_PDF_BYTES) throw new Error('PDF is too big. Max 100 MB.');
   const { action, angle } = plan.args;
   if (action === 'editor') throw new Error('Tap "Open editor" to edit this PDF.');
-  let bytes = await src.arrayBuffer();
-  let doc;
+  const bytes = await src.arrayBuffer();
+  let doc: Awaited<ReturnType<typeof loadPdfLib>> | undefined;
   try {
     doc = await loadPdfLib(bytes.slice(0));
   } catch (err: any) {
     if (!/password/i.test(err?.message || '')) throw err;
-    // password-protected: ask on device, unlock, then edit
-    const { askPassword } = await import('../pdfPassword');
-    let wrong = false;
-    for (;;) {
-      const pw = await askPassword(src.name, wrong);
-      if (pw === null) throw new Error('This PDF is password protected. Enter the password to edit it.');
-      try {
-        ctx.onProgress('Unlocking', 0, 0);
-        bytes = await unlockForEditing(bytes, pw, (d, t) => ctx.onProgress('Unlocking', d, t));
-        break;
-      } catch (e: any) {
-        if (e?.name === 'PasswordException') { wrong = true; continue; }
-        throw e;
-      }
-    }
-    doc = await loadPdfLib(bytes.slice(0));
+    // chat unlocks protected PDFs first (password field in the chat card); reaching here means it was missed
+    throw new Error('This PDF is password protected. Enter its password in the chat and tap Start again.');
   }
+  if (!doc) throw new Error('This PDF could not be opened.');
   const total = doc.getPageCount();
   if (!total) throw new Error('This PDF has no pages.');
   let items: PageItem[] = doc.getPages().map((p, i) => {

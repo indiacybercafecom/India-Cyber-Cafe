@@ -264,6 +264,19 @@ export function ToolsAiChat() {
   const [editing, setEditing] = useState<string | null>(null);
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [showPw, setShowPw] = useState<Record<string, boolean>>({});
+  // attached PDFs that are password protected (checked once per file, on device)
+  const [locked, setLocked] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let live = true;
+    files.forEach(f => {
+      if (f.id in locked) return;
+      isEncryptedPdf(f.file).then(v => { if (live) setLocked(prev => (f.id in prev ? prev : { ...prev, [f.id]: v })); });
+    });
+    return () => { live = false; };
+  }, [files]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Protected PDFs the plan will use (Protect/Unlock have their own field). */
+  const lockedFor = (plan: ToolPlan) =>
+    plan.tool === 'protect_pdf' || plan.tool === 'unlock_pdf' ? [] : files.filter(f => locked[f.id] && getTool(plan.tool)?.accepts(f.file));
   const chat = useRef<ChatState>(createChatState()); // structured conversation state
   const sending = useRef(false);
   const [hint, setHint] = useState(0);
@@ -437,8 +450,12 @@ export function ToolsAiChat() {
       // password-protected PDFs: ask the password on device and work on an unlocked copy
       // (Protect / Unlock PDF keep their own password box)
       let runFiles = files.map(f => f.file);
-      if (plan.tool !== 'protect_pdf' && plan.tool !== 'unlock_pdf') {
-        runFiles = await unlockProtectedPdfs(runFiles, abortCtrl.signal);
+      if (plan.tool !== 'protect_pdf' && plan.tool !== 'unlock_pdf' && files.some(f => locked[f.id])) {
+        const pw = passwords[msgId] || '';
+        if (!pw.trim()) throw new Error('This PDF is password protected. Enter the password above.');
+        shown = true;
+        push({ id: progId, role: 'progress', text: 'Unlocking', done: 0, total: 0 });
+        runFiles = await unlockProtectedPdfs(files.map(f => ({ file: f.file, locked: !!locked[f.id] })), pw, abortCtrl.signal);
       }
       const out = await handler(plan, {
         files: runFiles,
@@ -490,7 +507,7 @@ export function ToolsAiChat() {
       const msg = e?.name === 'AbortError'
         ? 'Cancelled.'
         : e?.name === 'PasswordException'
-          ? 'This PDF is password protected.'
+          ? 'Wrong password. Please try again.'
           : (e?.message || 'Something went wrong. Please try again.');
       push({ id: uid(), role: 'bot', text: msg });
     } finally {
@@ -557,7 +574,7 @@ export function ToolsAiChat() {
                     <span key={i} className={`badge shrink-0 whitespace-nowrap ${i === 0 ? 'bg-navy text-white' : 'bg-primary/10 text-navy border border-line'}`}>{p}</span>
                   ))}
                 </div>
-                {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf') && (
+                {m.state === 'ready' && (m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan).length > 0) && (
                   <div className="pt-2.5">
                     <div className="relative">
                       <input
@@ -566,7 +583,7 @@ export function ToolsAiChat() {
                         onChange={e => setPasswords(prev => ({ ...prev, [m.id]: e.target.value }))}
                         disabled={busy}
                         autoComplete="off"
-                        placeholder={m.plan.tool === 'protect_pdf' ? 'Set PDF password (stays on device)' : 'Enter current PDF password'}
+                        placeholder={m.plan.tool === 'protect_pdf' ? 'Set PDF password (stays on device)' : m.plan.tool === 'unlock_pdf' ? 'Enter current PDF password' : 'PDF is locked. Enter its password'}
                         aria-label={m.plan.tool === 'protect_pdf' ? 'Set PDF password' : 'Enter PDF password'}
                         className="w-full min-h-10 rounded-xl border border-line pl-3 pr-10 text-sm text-navy"
                       />
@@ -586,7 +603,7 @@ export function ToolsAiChat() {
                 )}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
-                    <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf') && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan)}>
+                    <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan).length > 0) && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan)}>
                       <IconRenderer name={m.plan.tool === 'protect_pdf' ? 'lock' : m.plan.tool === 'unlock_pdf' ? 'unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'file-pen' : 'bolt'} className="w-4 h-4" /> {m.plan.tool === 'protect_pdf' ? 'Protect' : m.plan.tool === 'unlock_pdf' ? 'Unlock' : m.plan.tool === 'edit_pdf' && m.plan.args.action === 'editor' ? 'Open editor' : 'Start'}
                     </button>
                     {m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
@@ -748,31 +765,26 @@ export function ToolsAiChat() {
   );
 }
 
-/** Replace password-protected PDFs with unlocked copies (password asked in a popup, never leaves the device). */
-async function unlockProtectedPdfs(list: File[], signal?: AbortSignal): Promise<File[]> {
+/** Quick on-device check for /Encrypt: reads only the start and end of the file (trailer lives there). */
+async function isEncryptedPdf(f: File): Promise<boolean> {
+  if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return false;
+  const re = /\/Encrypt\s*(\d+\s+\d+\s+R|<<)/;
+  const dec = new TextDecoder('latin1');
+  const head = dec.decode(await f.slice(0, 64 * 1024).arrayBuffer());
+  if (re.test(head)) return true;
+  const tail = dec.decode(await f.slice(Math.max(0, f.size - 1024 * 1024)).arrayBuffer());
+  return re.test(tail);
+}
+
+/** Replace locked PDFs with unlocked copies using the password typed in the chat card (never leaves the device). */
+async function unlockProtectedPdfs(list: { file: File; locked: boolean }[], password: string, signal?: AbortSignal): Promise<File[]> {
   const out: File[] = [];
-  for (const f of list) {
-    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-    if (!isPdf) { out.push(f); continue; }
-    const head = new TextDecoder('latin1').decode(await f.arrayBuffer());
-    if (!/\/Encrypt\s*\d+\s+\d+\s+R|\/Encrypt\s*<</.test(head)) { out.push(f); continue; }
-    const { askPassword } = await import('../utils/pdfPassword');
+  for (const { file, locked } of list) {
+    if (!locked) { out.push(file); continue; }
+    if (signal?.aborted) { const e = new Error('Cancelled.'); e.name = 'AbortError'; throw e; }
     const { unlockForEditing } = await import('../utils/tools/editPdf');
-    const bytes = await f.arrayBuffer();
-    let wrong = false;
-    for (;;) {
-      if (signal?.aborted) { const e = new Error('Cancelled.'); e.name = 'AbortError'; throw e; }
-      const pw = await askPassword(f.name, wrong);
-      if (pw === null) throw new Error(`"${f.name}" is password protected. Enter the password to continue.`);
-      try {
-        const unlocked = await unlockForEditing(bytes, pw);
-        out.push(new File([unlocked], f.name, { type: 'application/pdf' }));
-        break;
-      } catch (e: any) {
-        if (e?.name === 'PasswordException') { wrong = true; continue; }
-        throw e;
-      }
-    }
+    const unlocked = await unlockForEditing(await file.arrayBuffer(), password); // throws PasswordException on wrong password
+    out.push(new File([unlocked], file.name, { type: 'application/pdf' }));
   }
   return out;
 }
