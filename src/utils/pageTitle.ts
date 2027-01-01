@@ -26,7 +26,6 @@ const STATIC_TITLES: Record<string, string> = {
   '/tools/pdf': 'PDF Tools',
   '/tools/image': 'Image Tools',
   '/tools/pdf/pdf-to-image': 'PDF to Image',
-  '/tools/pdf/compress-pdf': 'Compress PDF',
   '/tools/image/image-to-pdf': 'Images to PDF',
   '/login': 'Login',
   '/auth/google-start': 'Sign in with Google',

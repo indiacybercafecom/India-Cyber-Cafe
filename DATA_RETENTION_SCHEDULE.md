@@ -28,7 +28,6 @@ Once the retention period has lapsed, personal data must be irreversibly deleted
 | **Consent Preferences** | Consent Banner & Modal | Tracking visitor cookie/analytics consent | **12 Months** (or until reset by user) | DPDP accountability requirements | LocalStorage expiry / client overwrite |
 | **Visitor Analytics (FingerprintJS)** | Site-wide, only after analytics consent | Counting unique / new / returning visits, pages, device & browser type | **180 Days** from last activity (configurable via `VISITOR_ANALYTICS_RETENTION_DAYS`) | Aggregate traffic measurement; visitor ID pseudonymised with server-side HMAC, no IP, name, email or query strings stored | Automated purge every 6 hours; immediate erasure on consent withdrawal or admin erasure (`/admin/visitor-analytics`) |
 | **Server & Access Logs** | Node/Express middleware | Security monitoring, incident investigation | **180 Days** | CERT-In Directions 2022 on ICT log preservation | Automated log rotation & secure shredding |
-| **Tools Unresolved Chat Log** | `/api/tools/intent` (`data/tools_unresolved.json`) | Improving local intent rules for `/tools` chat | **30 Days** (rolling last 1,000 entries) | Text command + tool result only; no file contents, names, emails, or phone numbers stored | Rolling overwrite & automated 30-day expiry pruning |
 
 ---
 

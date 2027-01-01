@@ -144,7 +144,7 @@ export function readSequence(s, n, current = '') {
     return undefined;
 }
 /* ---------------- vocabulary / understanding ---------------- */
-const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|word|docx?|excel|xlsx?|csv|ppt|pptx|powerpoint|zip|rar|video|mp4|mp3|audio|ocr|text nikalo|extract text|edit|rotate|ghumao|watermark|password|unlock|protect|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
+const RE_UNSUPPORTED = /\b(compress|reduce size|size kam|chhota karo|csv|zip|rar|video|mp4|mp3|audio|ocr|edit|rotate|ghumao|watermark|password|unlock|protect|sign|signature|crop|resize|background remove|bg remove|translate|qr)\b/;
 const RE_GREETING = /^(hi+|hello|hey|hii+|namaste|namaskar|helo|yo|good (morning|evening|afternoon)|thanks?|thank you|shukriya|dhanyavad|dhanyawad|ok thanks)\b/;
 const RE_HELP = /\b(help|madad|kya kar sakte|what can you do|kaise|how to|how do i|guide|kya kya)\b/;
 const RE_RESET = /\b(reset|clear|saaf|default|shuru se|start over|naya|new start|cancel selection)\b/;
@@ -157,7 +157,7 @@ function understoodShare(s) {
     if (!words.length)
         return 1;
     const known = words.filter(w => /^\d+$/.test(w) || STOP.has(w) || VOCAB.has(w) || RE_GO.test(w) || RE_UNSUPPORTED.test(w) || RE_GREETING.test(w)
-        || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single|har|each|every|alag|alg|separate|nikalo|nikal|extract|parts|hisse|tukde|new|nayi|naya)$/.test(w)
+        || /^(pages?|images?|photos?|pics?|jpe?g|png|pdfs?|a4|fit|hd|bhi|hata|hatao|remove|except|reverse|ulta|high|normal|low|odd|even|last|first|se|tak|chhod|ke|bina|alawa|from|end|aage|onwards?|upto|till|until|baad|after|baki|baaki|rest|others?|remaining|badlo|badal|margin|border|jitna|jitni|jitne|jaisa|jaisi|jaise|barabar|rahe|rahega|rehna|rakhna|bada|badi|naap|saiz|fit|size|paper|white|safed|hisab|hisaab|according|kinara|space|khatam|hata|nikalo|par|pe|wale|wali|hisaab|these|those|them|inko|inhe|dono|teeno|sabko|pdfs|together|into|one|single|har|each|every|alag|alg|separate|nikalo|nikal|extract|parts|hisse|tukde|new|nayi|naya|word|excel|exel|ppt|pptx|docx|xlsx|txt|text|powerpoint|presentation|slides|sheet|matter|copy|content)$/.test(w)
         || listTools().some(t => t.synonyms.test(w) || t.params.some(p => p.read?.(w))));
     return known.length / words.length;
 }
@@ -394,18 +394,6 @@ export function fileMismatch(s, files, pageReq, scores) {
             message: `This is a PDF, not photos. Please upload photos (JPG, PNG). Or say "convert to images".`,
         };
     }
-    // Generic mismatch check for newly registered tools (leaves legacy 2-tool behavior unchanged).
-    const ranked = listTools()
-        .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.status !== 'coming_soon')
-        .map(t => ({ t, n: scores.get(t.id) || 0 }))
-        .filter(x => x.n > 0)
-        .sort((a, b) => b.n - a.n);
-    if (ranked.length && ranked[0].n >= Math.max(pdfTool, imgTool) && !files.some(ranked[0].t.accepts)) {
-        return {
-            reason: `wrong_file_for_${ranked[0].t.id}`,
-            message: ranked[0].t.messages.wrongInput,
-        };
-    }
     return null;
 }
 const RE_OR_WORD = /\b(auto|automatic|apne aap|khud se|portrait|vertical|khada|khadi|khade|khara|khari|lamba|lambi|potrait|portait|protrait|standing|seedha khada|landscape|horizontal|aada|aadi|aade|ada|adi|aara|aari|tircha|leta|leti|lete|letа|wide|chauda|chaudi|landscap|lanscape|landscpe|sideways|sleeping)\b/g;
@@ -488,7 +476,7 @@ export function readPageOrientations(text, n) {
 }
 const reply = (message, offerButtons) => ({ kind: 'reply', source: 'rules', message, ...(offerButtons ? { offerButtons } : {}) });
 const HELLO = () => {
-    const names = joinNames(listTools().filter(t => t.status !== 'coming_soon').map(t => t.name));
+    const names = joinNames(listTools().map(t => t.name));
     return `Hi! I can do ${names}. Attach a file with + and tell me what you need.`;
 };
 /**
@@ -643,9 +631,6 @@ export function resolveLocal(text, files, stateOrPlan) {
         }
     }
     const scores = new Map(tools.map(t => [t.id, toolScore(t, s)]));
-    // If user asks to compress "video" / "audio" / "image", don't route to compress_pdf.
-    if (/\b(video|mp4|mp3|audio|word|docx?|excel|xlsx?|zip)\b/.test(s))
-        scores.set('compress_pdf', 0);
     const anyToolWord = tools.some(t => t.synonyms.test(s)) || [...scores.values()].some(v => v > 0);
     const pageReq = extractPageRequest(text, files.find(isPdfFile)?.pages);
     const anySetting = tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s)));
@@ -654,7 +639,7 @@ export function resolveLocal(text, files, stateOrPlan) {
     const signals = anyToolWord || !!pageReq || anySetting || go;
     // "page size" with no value: ask locally (photos), or explain (PDF to Image keeps page size)
     const onlyImgs = imgFiles.length > 0 && !files.some(isPdfFile);
-    if (RE_SIZE_ONLY.test(s) && !pageReq && !(scores.get('compress_pdf') || 0)) {
+    if (RE_SIZE_ONLY.test(s) && !pageReq) {
         if (onlyImgs && !readPageSize(s) && !readOrientation(s) && !readOrder(s))
             return R('NEEDS_CLARIFICATION', reply('Page size: say "A4" or "same as image".'), 'ask_page_size');
         if (!imgFiles.length && files.some(isPdfFile) && !getTool('pdf_to_image')?.params.some(p => p.kind === 'enum' && p.read?.(s))) {
@@ -664,11 +649,7 @@ export function resolveLocal(text, files, stateOrPlan) {
     const relevant = files.length ? tools.filter(t => files.some(t.accepts)) : tools;
     const relevantScore = Math.max(0, ...relevant.map(t => scores.get(t.id) || 0));
     if (unsupported && relevantScore === 0 && !pageReq && !anySetting) {
-        const names = joinNames(tools.filter(t => t.status !== 'coming_soon').map(t => t.name));
-        if (files.length && files.every(isImageFile) && !files.some(isPdfFile) && /\b(compress|shrink|size kam|reduce size)\b/.test(s) && !/\b(video|mp4|mp3|audio|word|excel|zip)\b/.test(s)) {
-            return R('RESOLVED', reply(getTool('compress_pdf')?.messages.wrongInput || `That tool is coming soon. Right now I can do ${names}.`, true), 'unsupported_tool');
-        }
-        return R('RESOLVED', reply(`That tool is coming soon. Right now I can do ${names}.`, true), 'unsupported_tool');
+        return R('RESOLVED', reply(`That tool is coming soon. Right now I can do ${joinNames(tools.map(t => t.name))}.`, true), 'unsupported_tool');
     }
     // too little of the message was understood -> not safe to act
     if (!signals || (s.split(' ').length >= 3 && understoodShare(s) < 0.67)) {
@@ -692,24 +673,12 @@ export function resolveLocal(text, files, stateOrPlan) {
     }
     else {
         const ranked = candidates.map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n);
-        const hasQualityWord = /\b(quality|qulity|qualty|hd)\b/.test(s);
-        const hasPdfImgSetting = !!(getTool('pdf_to_image')?.params.some(p => p.kind === 'enum' && p.read?.(s)));
-        const hasCompressSetting = !!(getTool('compress_pdf')?.params.some(p => p.kind === 'enum' && p.read?.(s)));
-        if (ranked[0].n > ranked[1].n) {
+        if (ranked[0].n > ranked[1].n)
             def = ranked[0].t;
-        }
-        else if (previous && candidates.some(t => t.id === previous.tool)) {
-            if (previous.tool === 'compress_pdf' && hasQualityWord && !hasCompressSetting)
-                def = getTool('pdf_to_image');
-            else if (previous.tool === 'compress_pdf' && pageReq && ranked[0].n === 0) {
-                return R('NEEDS_CLARIFICATION', reply('Compress PDF works on the whole PDF. To extract one page as an image, say "page 2 as JPG".', true), 'compress_no_pages');
-            }
-            else
-                def = getTool(previous.tool);
-        }
-        else if (pageReq || (hasQualityWord && !/\bsize\b/.test(s)) || hasPdfImgSetting) {
+        else if (previous && candidates.some(t => t.id === previous.tool))
+            def = getTool(previous.tool);
+        else if (pageReq || tools.some(t => t.params.some(p => p.kind === 'enum' && p.read?.(s) && t.id === 'pdf_to_image')))
             def = getTool('pdf_to_image');
-        }
         else {
             // still tied: the tool whose words appear ("3 images" -> PDF to Image), else PDF to Image for a PDF as before
             const tied = ranked.filter(r => r.n === ranked[0].n).map(r => r.t);

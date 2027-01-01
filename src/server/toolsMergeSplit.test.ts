@@ -33,12 +33,12 @@ function check(cases: Case[]) {
 /* ---------- registry ---------- */
 test('registry: merge_pdf and split_pdf are registered with defaults and Gemini declarations', () => {
   assert.ok(getTool('merge_pdf') && getTool('split_pdf'));
-  assert.deepEqual(listTools().map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf']);
+  assert.deepEqual(listTools().map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'pdf_to_office']);
   assert.deepEqual(defaultArgs(getTool('merge_pdf')!), { order: 'as_uploaded', sequence: '' });
   assert.deepEqual(defaultArgs(getTool('split_pdf')!), { mode: 'each', pages: 'all', groups: '', fileIndex: 0 });
   assert.deepEqual(defaultArgs(getTool('pdf_to_image')!), { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 });
   const names = geminiToolDeclarations().map((t: any) => t.name);
-  for (const n of ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf', 'reply']) assert.ok(names.includes(n), n);
+  for (const n of ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'reply']) assert.ok(names.includes(n), n);
   assert.deepEqual(describePlan({ tool: 'split_pdf', args: { mode: 'groups', pages: 'all', groups: '1-3;4-6', fileIndex: 0 } } as any), ['Split PDF', 'Page groups', 'Parts 1-3 | 4-6']);
 });
 

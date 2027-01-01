@@ -7,20 +7,13 @@
  *
  * Dependency-free: used by the browser and the server.
  */
-import { isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, } from './toolsText.js';
+import { isImageFile, isPdfFile, readFormat, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, } from './toolsText.js';
 export const PDF_TO_IMAGE = {
     id: 'pdf_to_image',
     name: 'PDF to Image',
     aliases: ['pdf to image', 'pdf to jpg', 'pdf to png', 'pdf se photo', 'pdf ko image'],
     description: 'Convert pages of ONE PDF file into images (JPG or PNG).',
     accepts: isPdfFile,
-    accept: 'application/pdf,.pdf',
-    category: 'pdf',
-    slug: 'pdf-to-image',
-    route: '/tools/pdf/pdf-to-image',
-    outputKind: 'images',
-    status: 'live',
-    hideSeoSections: true,
     inputLabel: 'a PDF',
     input: { min: 1, single: true },
     outputs: ['jpeg', 'png'],
@@ -31,7 +24,7 @@ export const PDF_TO_IMAGE = {
         { name: 'pages', kind: 'pages', default: 'all', description: 'Pages to convert, e.g. "all", "2", "1-3", "1,4".', label: v => (v === 'all' ? 'All pages' : `Page ${v}`) },
     ],
     intentPatterns: [
-        /\b(to|into|in|as|me|mein|main|ko)\s+(?:an?\s+|\d+\s+)?(images?|img|photos?|pics?|pictures?|jpe?g|png)\b/,
+        /\b(to|into|in|as|me|mein|main|ko)\s+(an?\s+)?(images?|img|photos?|pics?|pictures?|jpe?g|png)\b/,
         /\b(images?|photos?|pics?|jpe?g|png)\s+(bana|banao|banado|bana do|banaiye|bnao|bna|kar|karo|kardo|kar do|chahiye|chaiye|de|do|dedo|me|mein)\b/,
         /\bpdf\s*(?:2|to|->|→)\s*(images?|jpe?g|png|photos?)\b/,
         /\b(extract|save|export|download)\b.*\b(images?|photos?|pages?)\b/,
@@ -43,7 +36,6 @@ export const PDF_TO_IMAGE = {
         wrongInput: 'These are photos, not a PDF. To combine them into a PDF, type "make PDF".',
     },
     ui: { button: 'PDF to Image', icon: 'image' },
-    examples: ['PDF to image', 'Only page 2', 'PNG me do'],
 };
 export const IMAGES_TO_PDF = {
     id: 'images_to_pdf',
@@ -51,13 +43,6 @@ export const IMAGES_TO_PDF = {
     aliases: ['images to pdf', 'photo to pdf', 'jpg to pdf', 'photos ki pdf'],
     description: 'Combine one or more image files (JPG, PNG, WebP, GIF, HEIC) into ONE PDF.',
     accepts: isImageFile,
-    accept: 'image/*',
-    category: 'image',
-    slug: 'image-to-pdf',
-    route: '/tools/image/image-to-pdf',
-    outputKind: 'pdf',
-    status: 'live',
-    hideSeoSections: true,
     inputLabel: 'photos',
     input: { min: 1, single: false },
     outputs: ['pdf'],
@@ -82,63 +67,6 @@ export const IMAGES_TO_PDF = {
         wrongInput: 'This is a PDF, not a photo. To turn it into images, type "convert to images".',
     },
     ui: { button: 'Images to PDF', icon: 'file-text' },
-    examples: ['Photos to PDF', 'Ulta order', '1 ko landscape'],
-};
-export const COMPRESS_PDF = {
-    id: 'compress_pdf',
-    name: 'Compress PDF',
-    aliases: ['compress pdf', 'pdf chhota', 'pdf ka size kam', 'reduce pdf size', 'pdf size ghatao', 'shrink pdf', 'pdf halki'],
-    description: 'Reduce the file size of ONE PDF.',
-    accepts: isPdfFile,
-    accept: 'application/pdf,.pdf',
-    category: 'pdf',
-    slug: 'compress-pdf',
-    route: '/tools/pdf/compress-pdf',
-    outputKind: 'pdf',
-    limits: { maxFiles: 1, maxSizeMB: 50 },
-    status: 'live',
-    hideSeoSections: true,
-    inputLabel: 'a PDF',
-    input: { min: 1, single: true },
-    outputs: ['pdf'],
-    operations: ['compress'],
-    params: [
-        {
-            name: 'level',
-            kind: 'enum',
-            values: ['low', 'medium', 'high'],
-            default: 'medium',
-            description: 'Compression level: low = best quality, medium = balanced, high = smallest size.',
-            read: readLevel,
-            ui: 'toggle',
-            labels: { low: 'Best quality', medium: 'Balanced', high: 'Smallest size' },
-            label: v => (v === 'high' ? 'Smallest size' : v === 'low' ? 'Best quality' : 'Balanced'),
-        },
-    ],
-    intentPatterns: [
-        /\b(compress|compres|kompress|shrink)\b/,
-        /\b(size|saiz)\s*(kam|chhota|chota|chhoti|choti|ghata|ghatao|reduce|less)\b/,
-        /\b(chhota|chota|chhoti|choti|halka|halki|smaller)\b/,
-        /\b(reduce|ghata|ghatao)\s+(?:file\s+|pdf\s+)?size\b/,
-        /\b\d+(?:\.\d+)?\s*(kb|mb)\s*(me|mein|tak|under|se\s+kam|se\s+chhota|chahiye)?\b/,
-        /\bunder\s+\d+(?:\.\d+)?\s*(kb|mb)\b/,
-        /\b(bahut\s+)?badi\s+hai\b/,
-    ],
-    synonyms: /\b(compress|shrink|size|chhota|chhoti|halka|halki|kb|mb|reduce|ghatao)\b/,
-    messages: {
-        needInput: 'Compress PDF needs a PDF file. Attach one with +.',
-        wrongInput: 'These are photos, not a PDF. To make a PDF first, type "make PDF".',
-    },
-    ui: { button: 'Compress PDF', icon: 'minimize' },
-    examples: [
-        'pdf compress karo',
-        'pdf ka size kam karo',
-        'isko chhota kar do',
-        'pdf 200 kb me chahiye',
-        'reduce pdf size',
-        'पीडीएफ छोटी करो',
-        'zyada compress karo',
-    ],
 };
 export const MERGE_PDF = {
     id: 'merge_pdf',
@@ -165,8 +93,6 @@ export const MERGE_PDF = {
         wrongInput: 'These are photos, not PDFs. To make a PDF from photos, type "make PDF".',
     },
     ui: { button: 'Merge PDF', icon: 'layer-group' },
-    accept: 'application/pdf,.pdf',
-    examples: ['merge pdf', 'pdf jodo', 'combine these pdfs'],
 };
 export const SPLIT_PDF = {
     id: 'split_pdf',
@@ -197,8 +123,32 @@ export const SPLIT_PDF = {
         wrongInput: 'These are photos, not a PDF. Split PDF needs a PDF file.',
     },
     ui: { button: 'Split PDF', icon: 'file-text' },
-    accept: 'application/pdf,.pdf',
-    examples: ['split pdf', 'har page alag pdf', 'pages 2-5 ki pdf'],
+};
+export const PDF_TO_OFFICE = {
+    id: 'pdf_to_office',
+    name: 'PDF to Word/Excel/PPT',
+    aliases: ['pdf to word', 'pdf to excel', 'pdf to ppt', 'pdf to powerpoint', 'pdf to docx', 'pdf to xlsx', 'pdf to text', 'pdf ko word', 'pdf ko excel'],
+    description: 'Convert ONE PDF into Word (docx), Excel (xlsx), PowerPoint (pptx) or Text (txt). Word/Excel/Text need a PDF with text.',
+    accepts: isPdfFile,
+    inputLabel: 'a PDF',
+    input: { min: 1, single: true },
+    outputs: ['docx', 'xlsx', 'pptx', 'txt'],
+    operations: ['convert', 'select_pages'],
+    params: [
+        { name: 'target', kind: 'enum', values: ['docx', 'xlsx', 'pptx', 'txt'], default: 'docx', description: 'Output: docx = Word, xlsx = Excel, pptx = PowerPoint, txt = Text.', read: readOfficeTarget, label: v => ({ docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', txt: 'Text' }[v] || v) },
+        { name: 'pages', kind: 'pages', default: 'all', description: 'Pages to convert, e.g. "all", "2", "1-3".', label: v => (v === 'all' ? 'All pages' : `Page ${v}`) },
+    ],
+    intentPatterns: [
+        /\b(word|docx?|ms word|exel|excel|xlsx?|spreadsheet|powerpoint|power point|pptx?|presentation|slides?)\b/,
+        /\b(to|into|in|me|mein|main|ko|as)\s+(word|docx?|excel|exel|xlsx?|ppt|pptx|powerpoint|txt|text file|text)\b/,
+        /\b(text|matter|likha hua|content)\s+(nikalo|nikal do|chahiye|copy|extract)\b|\b(extract|copy)\s+(the\s+)?text\b/,
+    ],
+    synonyms: /\b(word|docx?|excel|exel|xlsx?|ppt|pptx|powerpoint|presentation|slides?|txt|spreadsheet)\b/,
+    messages: {
+        needInput: 'PDF to Word/Excel/PPT needs a PDF file. Attach one with +.',
+        wrongInput: 'These are photos, not a PDF. This tool needs a PDF file.',
+    },
+    ui: { button: 'PDF to Word/Excel/PPT', icon: 'file-text' },
 };
 const REGISTRY = new Map();
 export function registerTool(def) {
@@ -213,7 +163,7 @@ registerTool(PDF_TO_IMAGE);
 registerTool(IMAGES_TO_PDF);
 registerTool(MERGE_PDF);
 registerTool(SPLIT_PDF);
-registerTool(COMPRESS_PDF);
+registerTool(PDF_TO_OFFICE);
 /** Default args for a tool. */
 export function defaultArgs(def) {
     const out = {};

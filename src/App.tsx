@@ -71,7 +71,6 @@ const PdfToImage = lazy(() => import('./pages/Tools').then(m => ({ default: m.Pd
 const ImageToPdf = lazy(() => import('./pages/Tools').then(m => ({ default: m.ImageToPdf })));
 const MergePdf = lazy(() => import('./pages/Tools').then(m => ({ default: m.MergePdf })));
 const SplitPdf = lazy(() => import('./pages/Tools').then(m => ({ default: m.SplitPdf })));
-const CompressPdf = lazy(() => import('./pages/tools/CompressPdf'));
 
 // Preload function
 const preloadPages = () => {
@@ -548,7 +547,6 @@ function AppContent() {
             <Route path="/tools/pdf/pdf-to-image" element={<PdfToImage />} />
             <Route path="/tools/pdf/merge-pdf" element={<MergePdf />} />
             <Route path="/tools/pdf/split-pdf" element={<SplitPdf />} />
-            <Route path="/tools/pdf/compress-pdf" element={<CompressPdf />} />
             <Route path="/tools/image" element={<ImageTools />} />
             <Route path="/tools/image/image-to-pdf" element={<ImageToPdf />} />
             <Route path="/price-list" element={<PriceList services={services} products={products} categories={productCategories} />} />

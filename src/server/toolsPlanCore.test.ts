@@ -129,7 +129,7 @@ test('context from client is sanitised', () => {
 
 test('existing behaviour: greetings, unsupported, missing files', () => {
   assert.equal(guessIntent('hi', [], null).kind, 'reply');
-  assert.equal(guessIntent('word to pdf', PDF10, null).kind, 'reply');
+  assert.equal(guessIntent('compress this', PDF10, null).kind, 'reply');
   assert.equal(guessIntent('png me do', [], { tool: 'pdf_to_image', args: { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 } }).kind, 'reply');
   assert.equal(extractPageRequest('png me do', 10), null);
 });

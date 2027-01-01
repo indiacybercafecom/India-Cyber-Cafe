@@ -9,16 +9,13 @@ import { isImageFile, isPdfFile, parsePages, groupsToPages, type ToolPlan } from
 
 export type ToolOutput =
   | { kind: 'images'; pages: RenderedPage[]; ext: string; base: string; warning?: string; toast: string }
-  | { kind: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number; warning?: string; toast: string }
-  | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string }
-  | { kind: 'zip'; blob: Blob; name: string; count: number; warning?: string; toast: string }
-  | { kind: 'text'; text: string; name: string; warning?: string; toast: string }
-  | { kind: 'image'; blob: Blob; name: string; url: string; warning?: string; toast: string };
+  | { kind: 'pdf'; blob: Blob; name: string; pages: number; warning?: string; toast: string }
+  | { kind: 'file'; blob: Blob; name: string; pages: number; warning?: string; toast: string }
+  | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string };
 
 export interface ToolRunContext {
   files: File[];
   onProgress: (label: string, done: number, total: number) => void;
-  signal?: AbortSignal;
 }
 export type ToolHandler = (plan: ToolPlan, ctx: ToolRunContext) => Promise<ToolOutput>;
 
@@ -104,5 +101,14 @@ registerToolHandler('split_pdf', async (plan, ctx) => {
   return { kind: 'pdfs', parts, toast: `${parts.length} PDFs made` };
 });
 
-registerToolHandler('compress_pdf', async (plan, ctx) =>
-  (await import('./tools/compressPdf')).run(plan, ctx));
+registerToolHandler('pdf_to_office', async (plan, ctx) => {
+  if (plan.tool !== 'pdf_to_office') throw new Error('Wrong tool');
+  const src = ctx.files[plan.args.fileIndex];
+  if (!src || !isPdfFile(src)) throw new Error('PDF not found. Attach it again with +.');
+  const { pdfToOffice } = await import('./pdfToOffice');
+  const label = { docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint', txt: 'Text' }[plan.args.target];
+  ctx.onProgress(`Making ${label}`, 0, 0);
+  const pages = plan.args.pages && plan.args.pages !== 'all' ? parsePages(plan.args.pages).pages : 'all';
+  const out = await pdfToOffice(src, plan.args.target, pages, (d, t) => ctx.onProgress(`Making ${label}`, d, t));
+  return { kind: 'file', blob: out.blob, name: out.name, pages: out.pages, toast: `${label} file ready` };
+});
