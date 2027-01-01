@@ -689,7 +689,7 @@ export function ToolsAiChat() {
         push({
           id: uid(),
           role: 'bot',
-          text: 'Add a command after /ilovepdf — e.g. "/ilovepdf compress this pdf", "/ilovepdf word to pdf", "/ilovepdf ocr hindi", "/ilovepdf remove background", or "/ilovepdf resize 800x600".',
+          text: 'Add a command after /ilovepdf — e.g. "compress pdf", "summarize hindi", "translate english", "pdf to markdown", "remove bg", "repair image", "upscale 4x", "html to pdf https://example.com", or "sign name@gmail.com name Rahul".',
         });
         return;
       }
@@ -774,6 +774,8 @@ export function ToolsAiChat() {
           if (!producedForVault.length) {
             producedForVault.push({ id: uid(), file: new File([out.zipBlob], out.downloadName, { type: 'application/zip' }) });
           }
+        } else if (out.message) {
+          push({ id: uid(), role: 'bot', text: out.message });
         } else if (!out.outputs.length) {
           push({ id: uid(), role: 'bot', text: `${out.label} finished, but no output file was returned.` });
         }

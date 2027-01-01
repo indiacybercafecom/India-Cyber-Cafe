@@ -27,6 +27,7 @@ export interface IloveRunResult {
   downloadMime: string;
   isZip: boolean;
   zipBlob?: Blob;
+  message?: string;
   outputs: IloveOutputFile[];
 }
 
@@ -116,6 +117,7 @@ export async function runIloveCommand(
       downloadMime: String(data.downloadMime || 'application/octet-stream'),
       isZip: Boolean(data.isZip),
       zipBlob,
+      message: typeof data.message === 'string' && data.message.trim() ? data.message.trim() : undefined,
       outputs,
     },
   };

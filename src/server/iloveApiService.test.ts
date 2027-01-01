@@ -8,6 +8,7 @@ import {
   isSafePublicHttpUrl,
   normalizeIloveServerOrigin,
   parseCompactCommandJson,
+  resolveIloveLocal,
   sanitizeFilename,
   validateIloveCommand,
   type IloveFileMeta,
@@ -28,13 +29,32 @@ test('parseIloveSlashCommand recognizes /ilovepdf cleanly', () => {
   assert.deepEqual(parseIloveSlashCommand('/ilovepdfextra hi'), { isIlove: false, prompt: '' });
 });
 
-test('ILOVE_TOOLS covers both iLovePDF and iLoveIMG tool suites', () => {
-  for (const slug of ['merge', 'split', 'compress', 'pdfjpg', 'imagepdf', 'officepdf', 'htmlpdf', 'pdfa', 'pdfocr', 'repair', 'rotate', 'pagenumber', 'watermark', 'protect', 'unlock', 'extract', 'validatepdfa']) {
+test('ILOVE_TOOLS covers PDF, Image, and Signature suites from all 3 APIs', () => {
+  for (const slug of ['merge', 'split', 'compress', 'pdfjpg', 'imagepdf', 'officepdf', 'htmlpdf', 'pdfa', 'pdfocr', 'pdfmarkdown', 'summarize', 'translate', 'repair', 'rotate', 'pagenumber', 'watermark', 'protect', 'unlock', 'extract', 'validatepdfa', 'sign']) {
     assert.equal(ILOVE_TOOLS[slug]?.group, 'pdf', `expected ${slug} in pdf group`);
   }
-  for (const slug of ['compressimage', 'resizeimage', 'cropimage', 'convertimage', 'rotateimage', 'watermarkimage', 'removebackgroundimage', 'upscaleimage', 'blurfaceimage', 'htmlimage']) {
+  for (const slug of ['compressimage', 'resizeimage', 'cropimage', 'convertimage', 'rotateimage', 'watermarkimage', 'removebackgroundimage', 'upscaleimage', 'blurfaceimage', 'repairimage', 'htmlimage']) {
     assert.equal(ILOVE_TOOLS[slug]?.group, 'img', `expected ${slug} in img group`);
   }
+});
+
+test('resolveIloveLocal parses EN/HI/Hinglish commands with zero Gemini tokens', () => {
+  assert.equal(resolveIloveLocal('pdf ka size kam karo extreme', sampleFiles, ['f1'])?.t, 'compress');
+  assert.equal(resolveIloveLocal('pdf ka size kam karo extreme', sampleFiles, ['f1'])?.p?.compression_level, 'extreme');
+  assert.equal(resolveIloveLocal('pdf ko markdown me badlo', sampleFiles, ['f1'])?.t, 'pdfmarkdown');
+  assert.deepEqual(resolveIloveLocal('short summary hindi me', sampleFiles, ['f1'])?.p, { language: 'hi', length: 'short' });
+  assert.equal(resolveIloveLocal('translate to english', sampleFiles, ['f1'])?.t, 'translate');
+  assert.equal(resolveIloveLocal('बैकग्राउंड हटाओ', sampleFiles, ['img1'])?.t, 'removebackgroundimage');
+  assert.equal(resolveIloveLocal('repair image', sampleFiles, ['img1'])?.t, 'repairimage');
+  assert.equal(resolveIloveLocal('upscale 4x', sampleFiles, ['img1'])?.p?.multiplier, 4);
+  assert.equal(resolveIloveLocal('blur face', sampleFiles, ['img1'])?.t, 'blurfaceimage');
+  assert.deepEqual(resolveIloveLocal('resize 800x600', sampleFiles, ['img1'])?.p, { resize_mode: 'pixels', pixels_width: 800, pixels_height: 600 });
+  assert.equal(resolveIloveLocal('html to pdf https://example.com', sampleFiles, ['f1'])?.p?.url, 'https://example.com');
+  assert.equal(resolveIloveLocal('sign rahul@gmail.com name Rahul page 2 left bottom', sampleFiles, ['f1'])?.t, 'sign');
+  assert.equal(resolveIloveLocal('sign rahul@gmail.com name Rahul page 2 left bottom', sampleFiles, ['f1'])?.p?.signer_email, 'rahul@gmail.com');
+  // Ambiguous older-file reference defers to Gemini instead of guessing
+  assert.equal(resolveIloveLocal('original wali file compress karo', sampleFiles, ['f2']), null);
+  assert.equal(resolveIloveLocal('resize kar do thoda', sampleFiles, ['img1']), null);
 });
 
 test('parseCompactCommandJson handles raw and fenced JSON', () => {

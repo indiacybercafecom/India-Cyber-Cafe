@@ -50,6 +50,9 @@ export const ILOVE_TOOLS: Record<string, IloveToolSpec> = {
   htmlpdf: { group: 'pdf', label: 'HTML to PDF', minFiles: 0, allowUrl: true },
   pdfa: { group: 'pdf', label: 'PDF to PDF/A', minFiles: 1 },
   pdfocr: { group: 'pdf', label: 'OCR PDF', minFiles: 1 },
+  pdfmarkdown: { group: 'pdf', label: 'PDF to Markdown', minFiles: 1 },
+  summarize: { group: 'pdf', label: 'AI Summarize', minFiles: 1 },
+  translate: { group: 'pdf', label: 'Translate PDF', minFiles: 1 },
   repair: { group: 'pdf', label: 'Repair PDF', minFiles: 1 },
   rotate: { group: 'pdf', label: 'Rotate PDF', minFiles: 1 },
   pagenumber: { group: 'pdf', label: 'Add Page Numbers', minFiles: 1 },
@@ -58,6 +61,7 @@ export const ILOVE_TOOLS: Record<string, IloveToolSpec> = {
   unlock: { group: 'pdf', label: 'Unlock PDF', minFiles: 1 },
   extract: { group: 'pdf', label: 'Extract Text', minFiles: 1 },
   validatepdfa: { group: 'pdf', label: 'Validate PDF/A', minFiles: 1 },
+  sign: { group: 'pdf', label: 'Signature Request', minFiles: 1 },
   // iLoveIMG tools
   compressimage: { group: 'img', label: 'Compress Image', minFiles: 1 },
   resizeimage: { group: 'img', label: 'Resize Image', minFiles: 1 },
@@ -68,6 +72,7 @@ export const ILOVE_TOOLS: Record<string, IloveToolSpec> = {
   removebackgroundimage: { group: 'img', label: 'Remove Background', minFiles: 1 },
   upscaleimage: { group: 'img', label: 'Upscale Image', minFiles: 1 },
   blurfaceimage: { group: 'img', label: 'Blur Face', minFiles: 1 },
+  repairimage: { group: 'img', label: 'Repair Image', minFiles: 1 },
   htmlimage: { group: 'img', label: 'HTML to Image', minFiles: 0, allowUrl: true },
 };
 
@@ -104,16 +109,17 @@ export interface OutputFilePayload {
 }
 
 const COMPACT_SYSTEM =
-  'Map user cmd to 1 iLoveAPI JSON: {"g":"pdf"|"img","t":"tool","p":{},"f":["id"],"e":""}. ' +
-  'Tools pdf:merge,split,compress,pdfjpg,imagepdf,officepdf,htmlpdf,pdfa,pdfocr,repair,rotate,pagenumber,watermark,protect,unlock,extract,validatepdfa. ' +
-  'Tools img:compressimage,resizeimage,cropimage,convertimage,rotateimage,watermarkimage,removebackgroundimage,upscaleimage,blurfaceimage,htmlimage. ' +
-  'Rules: Understand EN/HI/Hinglish. Use only provided file IDs in f; omit p keys unless stated. ' +
-  'Key p names: compress->compression_level(low|recommended|extreme); split->split_mode(ranges|fixed_range|remove_pages),ranges,fixed_range,merge_after; ' +
-  'pdfjpg->pdfjpg_mode(pages|extract); rotate/rotateimage->rotate(90|180|270); pagenumber->vertical_position,horizontal_position,starting_number,text,pages; ' +
-  'watermark->mode(text),text,vertical_position,horizontal_position,transparency,rotation,pages; protect/unlock->password; pdfocr->ocr_languages(["hin"|"eng"]); ' +
-  'htmlpdf/htmlimage->url; imagepdf->orientation,margin,pagesize; resizeimage->resize_mode(pixels|percentage),pixels_width,pixels_height,percentage,maintain_ratio; ' +
-  'cropimage->x,y,width,height; convertimage->to(jpg|png|gif|webp); upscaleimage->multiplier(2|4); watermarkimage->text,vertical_position,horizontal_position,transparency. ' +
-  'If impossible or missing required info (url/password/2+ files for merge), set short English e. Output JSON only.';
+  'Map cmd to 1 iLoveAPI JSON: {"g":"pdf"|"img","t":"tool","p":{},"f":["id"],"e":""}. ' +
+  'pdf:merge,split,compress,pdfjpg,imagepdf,officepdf,htmlpdf,pdfa,pdfocr,pdfmarkdown,summarize,translate,repair,rotate,pagenumber,watermark,protect,unlock,extract,validatepdfa,sign. ' +
+  'img:compressimage,resizeimage,cropimage,convertimage,rotateimage,watermarkimage,removebackgroundimage,upscaleimage,blurfaceimage,repairimage,htmlimage. ' +
+  'EN/HI/Hinglish. Use only given f IDs. p keys: ' +
+  'compress:compression_level(low|recommended|extreme); split:split_mode,ranges,fixed_range; pdfjpg:pdfjpg_mode(pages|extract); ' +
+  'rotate/rotateimage:rotate(90|180|270); pagenumber:vertical_position,horizontal_position,starting_number,text,pages; ' +
+  'watermark:text,vertical_position,horizontal_position,transparency,rotation,pages; protect/unlock:password; ' +
+  'pdfocr:ocr_languages(["hin"|"eng"]); summarize:language(en|hi|...),length(short|medium|long); translate:language(en|hi|...); ' +
+  'htmlpdf/htmlimage:url; resizeimage:resize_mode,pixels_width,pixels_height,percentage; cropimage:x,y,width,height; ' +
+  'convertimage:to(jpg|png|gif|webp); upscaleimage:multiplier(2|4); sign:signer_name,signer_email,position,pages,subject. ' +
+  'Missing required info(url/password/email/2+merge)->short English e. JSON only.';
 
 const COMPACT_SCHEMA = {
   type: 'object',
@@ -310,7 +316,258 @@ export function validateIloveCommand(
       error: `Please include a password in your command for ${spec.label}, e.g. "/ilovepdf protect pdf password 1234".`,
     };
   }
+  if (cmd.t === 'sign' && (!params.signer_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(params.signer_email).trim()))) {
+    return {
+      group: spec.group,
+      tool: cmd.t,
+      label: spec.label,
+      params,
+      fileIds,
+      error: 'Please include the signer email for Signature, e.g. "/ilovepdf sign name@gmail.com name Rahul page 1 right bottom".',
+    };
+  }
   return { group: spec.group, tool: cmd.t, label: spec.label, params, fileIds };
+}
+
+/* ---------------- Zero-token local multilingual parser (runs before Gemini) ---------------- */
+const LANG_MAP: Array<[RegExp, string, string]> = [
+  [/\b(hindi|hinglish)\b|हिंदी|हिन्दी/i, 'hi', 'hin'],
+  [/\b(english|angrezi)\b|अंग्रेजी|इंग्लिश/i, 'en', 'eng'],
+  [/\b(spanish|espanol)\b/i, 'es', 'spa'],
+  [/\b(french|francais)\b/i, 'fr', 'fra'],
+  [/\b(german|deutsch)\b/i, 'de', 'deu'],
+  [/\b(arabic)\b/i, 'ar', 'ara'],
+  [/\b(marathi)\b|मराठी/i, 'mr', 'mar'],
+  [/\b(gujarati)\b|गुजराती/i, 'gu', 'guj'],
+  [/\b(tamil)\b|तमिल/i, 'ta', 'tam'],
+  [/\b(telugu)\b|तेलुगु/i, 'te', 'tel'],
+  [/\b(bengali|bangla)\b|बंगाली/i, 'bn', 'ben'],
+  [/\b(punjabi)\b|पंजाबी/i, 'pa', 'pan'],
+  [/\b(urdu)\b|उर्दू/i, 'ur', 'urd'],
+];
+
+const isImageMeta = (f?: IloveFileMeta) =>
+  Boolean(f && (f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|tiff?|heic)$/i.test(f.name)));
+const isPdfMeta = (f?: IloveFileMeta) =>
+  Boolean(f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)));
+
+export function resolveIloveLocal(
+  prompt: string,
+  files: IloveFileMeta[],
+  activeIds: string[],
+): CompactIloveCommand | null {
+  const raw = String(prompt || '').trim();
+  if (!raw) return null;
+  const q = raw.toLowerCase();
+
+  // If the user explicitly references an earlier/original/specific saved file while multiple exist, let Gemini pick the exact file ID.
+  if (
+    files.length > 1 &&
+    /\b(original|uploaded|earlier|previous|first|second|last|old|purani|purana|pichli|pichla|pehle|pahle|maine jo|vo wali|wo wali)\b|पिछली|पिछला|पुरानी|पहले|ओरिजिनल/i.test(raw)
+  ) {
+    return null;
+  }
+
+  const activeSet = new Set(activeIds);
+  const activeFiles = files.filter(f => activeSet.has(f.id));
+  const refFiles = activeFiles.length ? activeFiles : files.slice(-1);
+  const firstRef = refFiles[0];
+  const hasImg = refFiles.some(isImageMeta);
+  const hasPdf = refFiles.some(isPdfMeta);
+  const urlMatch = raw.match(/https?:\/\/[^\s"'<>]+/i);
+  const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const pickIds = (override?: string[]) => (override && override.length ? override : refFiles.map(f => f.id));
+
+  // Signature API
+  if (/\b(sign|signature|esign|e-sign)\b|साइन|हस्ताक्षर/i.test(raw)) {
+    const p: Record<string, unknown> = {};
+    if (emailMatch) p.signer_email = emailMatch[0];
+    const nameMatch = raw.match(/\bname\s+([A-Za-z][A-Za-z .]{1,40}?)(?=\s+(?:email|page|pages|pos|position|subject|right|left|center|top|bottom)|$)/i);
+    if (nameMatch?.[1]) p.signer_name = nameMatch[1].trim();
+    const pageMatch = raw.match(/\bpages?\s+(\d+(?:-\d+)?(?:,\d+)*)\b/i);
+    if (pageMatch?.[1]) p.pages = pageMatch[1];
+    const posMatch = raw.match(/\b(right\s+bottom|bottom\s+right|left\s+bottom|bottom\s+left|right\s+top|top\s+right|left\s+top|top\s+left|center)\b/i);
+    if (posMatch?.[1]) p.position = posMatch[1].toLowerCase().replace(/\s+/g, ' ');
+    const subjMatch = raw.match(/\bsubject\s+["']?([^"']{2,80})["']?$/i);
+    if (subjMatch?.[1]) p.subject = subjMatch[1].trim();
+    return { g: 'pdf', t: 'sign', p, f: pickIds() };
+  }
+
+  // HTML to Image / HTML to PDF
+  if (/\bhtml\s*(?:to|2|se)\s*(?:img|image|jpg|jpeg|png)\b|\bweb(?:page|site)?\s*(?:to|2)\s*(?:img|image|jpg|png|screenshot)\b/i.test(raw)) {
+    return { g: 'img', t: 'htmlimage', p: urlMatch ? { url: urlMatch[0] } : {}, f: [] };
+  }
+  if (/\bhtml\s*(?:to|2|se)\s*pdf\b|\bweb(?:page|site)?\s*(?:to|2)\s*pdf\b/i.test(raw)) {
+    return { g: 'pdf', t: 'htmlpdf', p: urlMatch ? { url: urlMatch[0] } : {}, f: [] };
+  }
+
+  // AI Summarize / Translate / Markdown
+  if (/\b(summari[sz]e|summary|saar|saransh)\b|सारांश|समरी/i.test(raw)) {
+    const p: Record<string, unknown> = {};
+    const lang = LANG_MAP.find(([re]) => re.test(raw));
+    if (lang) p.language = lang[1];
+    if (/\b(short|chhoti|brief|concise)\b|छोटी/i.test(raw)) p.length = 'short';
+    else if (/\b(long|detail|detailed|badi|vistar)\b|विस्तार/i.test(raw)) p.length = 'long';
+    else if (/\bmedium\b/i.test(raw)) p.length = 'medium';
+    return { g: 'pdf', t: 'summarize', p, f: pickIds() };
+  }
+  if (/\b(translate|translation|anuvad|bhasha badlo)\b|अनुवाद|ट्रांसलेट/i.test(raw)) {
+    const p: Record<string, unknown> = {};
+    const lang = LANG_MAP.find(([re]) => re.test(raw));
+    if (lang) p.language = lang[1];
+    return { g: 'pdf', t: 'translate', p, f: pickIds() };
+  }
+  if (/\b(markdown|\.md\b|md\s*me)\b|मार्कडाउन/i.test(raw)) {
+    return { g: 'pdf', t: 'pdfmarkdown', p: {}, f: pickIds() };
+  }
+
+  // Image AI & editing tools
+  if (/\b(remove\s*(?:bg|background)|bg\s*(?:remove|hatao|hatado|clear)|background\s*(?:remove|hatao|hatado|saaf))\b|बैकग्राउंड\s*हटाओ/i.test(raw)) {
+    return { g: 'img', t: 'removebackgroundimage', p: {}, f: pickIds() };
+  }
+  if (/\b(upscale|enhance|hd\s*karo|quality\s*badhao|resolution\s*badhao|2x|4x)\b|क्वालिटी\s*बढ़ाओ/i.test(raw)) {
+    const mult = /\b4\s*x\b|\b4\s*times\b/i.test(raw) ? 4 : 2;
+    return { g: 'img', t: 'upscaleimage', p: { multiplier: mult }, f: pickIds() };
+  }
+  if (/\b(blur\s*faces?|face\s*blur|chehra\s*(?:blur|chhupao)|faces?\s*chhupao)\b|चेहरा\s*ब्लर/i.test(raw)) {
+    return { g: 'img', t: 'blurfaceimage', p: {}, f: pickIds() };
+  }
+  if (/\b(repair|fix|theek\s*karo|thik\s*karo|corrupt)\b|रिपेयर|ठीक\s*करो/i.test(raw)) {
+    if (/\b(img|image|photo|pic|jpg|jpeg|png)\b|फोटो|इमेज/i.test(raw) || (hasImg && !hasPdf)) {
+      return { g: 'img', t: 'repairimage', p: {}, f: pickIds() };
+    }
+    return { g: 'pdf', t: 'repair', p: {}, f: pickIds() };
+  }
+  if (/\b(resize|dimension|pixels?|px)\b|साइज\s*बदलो/i.test(raw)) {
+    const wh = raw.match(/\b(\d{2,4})\s*[x×*]\s*(\d{2,4})\b/i);
+    const pct = raw.match(/\b(\d{1,3})\s*%/);
+    const p: Record<string, unknown> = {};
+    if (wh) {
+      p.resize_mode = 'pixels';
+      p.pixels_width = Number(wh[1]);
+      p.pixels_height = Number(wh[2]);
+    } else if (pct) {
+      p.resize_mode = 'percentage';
+      p.percentage = Number(pct[1]);
+    } else {
+      return null; // let Gemini handle unclear resize target
+    }
+    return { g: 'img', t: 'resizeimage', p, f: pickIds() };
+  }
+  if (/\b(crop|kaato|kato)\b|क्रॉप/i.test(raw)) {
+    const p: Record<string, unknown> = {};
+    const w = raw.match(/\bw(?:idth)?\s*[:=]?\s*(\d{1,4})\b/i);
+    const h = raw.match(/\bh(?:eight)?\s*[:=]?\s*(\d{1,4})\b/i);
+    const x = raw.match(/\bx\s*[:=]?\s*(\d{1,4})\b/i);
+    const y = raw.match(/\by\s*[:=]?\s*(\d{1,4})\b/i);
+    if (w) p.width = Number(w[1]);
+    if (h) p.height = Number(h[1]);
+    if (x) p.x = Number(x[1]);
+    if (y) p.y = Number(y[1]);
+    if (!Object.keys(p).length) return null;
+    return { g: 'img', t: 'cropimage', p, f: pickIds() };
+  }
+
+  // Convert image format
+  if ((hasImg && !hasPdf) || /\b(png|jpg|jpeg|webp|gif)\s*(?:to|2|se)\s*(png|jpg|jpeg|webp|gif)\b/i.test(raw)) {
+    const toMatch = raw.match(/\b(?:to|2|in|into|me|mein)\s*(jpg|jpeg|png|webp|gif)\b|\b(jpg|jpeg|png|webp|gif)\s*(?:me|mein|banao|karo)\b/i);
+    const targetFmt = (toMatch?.[1] || toMatch?.[2] || '').toLowerCase();
+    if (targetFmt && !/\bpdf\b/i.test(raw)) {
+      return { g: 'img', t: 'convertimage', p: { to: targetFmt === 'jpeg' ? 'jpg' : targetFmt }, f: pickIds() };
+    }
+  }
+
+  // PDF <-> Image / Office / OCR / PDF/A / Extract
+  if (/\b(pdf\s*(?:to|2|se)\s*(?:jpg|jpeg|img|image|images|photo|photos)|images?\s*nikalo)\b|पीडीएफ\s*से\s*(?:फोटो|इमेज)/i.test(raw)) {
+    return { g: 'pdf', t: 'pdfjpg', p: { pdfjpg_mode: /\bextract\b/i.test(raw) ? 'extract' : 'pages' }, f: pickIds() };
+  }
+  if (/\b((?:jpg|jpeg|png|img|image|images|photo|photos)\s*(?:to|2|se)\s*pdf)\b|फोटो\s*से\s*पीडीएफ/i.test(raw)) {
+    return { g: 'pdf', t: 'imagepdf', p: {}, f: pickIds() };
+  }
+  if (/\b((?:word|doc|docx|excel|xls|xlsx|ppt|pptx|powerpoint|office)\s*(?:to|2|se)\s*pdf)\b/i.test(raw)) {
+    return { g: 'pdf', t: 'officepdf', p: {}, f: pickIds() };
+  }
+  if (/\b(ocr|searchable|scan\s*text)\b|ओसीआर/i.test(raw)) {
+    const langs = LANG_MAP.filter(([re]) => re.test(raw)).map(x => x[2]);
+    return { g: 'pdf', t: 'pdfocr', p: langs.length ? { ocr_languages: langs } : {}, f: pickIds() };
+  }
+  if (/\b(validate\s*pdf\/?a|check\s*pdf\/?a)\b/i.test(raw)) {
+    return { g: 'pdf', t: 'validatepdfa', p: {}, f: pickIds() };
+  }
+  if (/\bpdf\s*\/?\s*a\b/i.test(raw)) {
+    return { g: 'pdf', t: 'pdfa', p: {}, f: pickIds() };
+  }
+  if (/\b(extract\s*text|text\s*(?:nikalo|extract)|get\s*text)\b|टेक्स्ट\s*निकालो/i.test(raw)) {
+    return { g: 'pdf', t: 'extract', p: {}, f: pickIds() };
+  }
+
+  // Merge / Split
+  if (/\b(merge|combine|jodo|jod\s*do|ek\s*sath|mila\s*do)\b|मर्ज|जोड़ो/i.test(raw)) {
+    return { g: 'pdf', t: 'merge', p: {}, f: pickIds(refFiles.length >= 2 ? refFiles.map(f => f.id) : files.slice(-2).map(f => f.id)) };
+  }
+  if (/\b(split|alag\s*karo|tod\s*do|divide|separate)\b|स्प्लिट|अलग\s*करो/i.test(raw)) {
+    const fixed = raw.match(/\bevery\s+(\d+)\s*pages?\b/i);
+    const range = raw.match(/\b(\d+\s*-\s*\d+(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*)\b/);
+    const p: Record<string, unknown> = {};
+    if (fixed) { p.split_mode = 'fixed_range'; p.fixed_range = Number(fixed[1]); }
+    else if (range) { p.split_mode = 'ranges'; p.ranges = range[1].replace(/\s+/g, ''); }
+    return { g: 'pdf', t: 'split', p, f: pickIds() };
+  }
+
+  // Protect / Unlock
+  if (/\b(unlock|password\s*(?:hatao|hatado|remove|kholo)|remove\s*password|decrypt)\b|अनलॉक|पासवर्ड\s*हटाओ/i.test(raw)) {
+    const pw = raw.match(/\b(?:password|pass|pw|pwd)\s*[:=]?\s*([^\s]+)/i);
+    return { g: 'pdf', t: 'unlock', p: pw?.[1] ? { password: pw[1] } : {}, f: pickIds() };
+  }
+  if (/\b(protect|lock|encrypt|password\s*(?:lagao|laga\s*do|set|add))\b|लॉक|पासवर्ड\s*लगाओ/i.test(raw)) {
+    const pw = raw.match(/\b(?:password|pass|pw|pwd)\s*[:=]?\s*([^\s]+)/i);
+    return { g: 'pdf', t: 'protect', p: pw?.[1] ? { password: pw[1] } : {}, f: pickIds() };
+  }
+
+  // Page numbers / Watermark
+  if (/\b(page\s*numbers?|numbering|pg\s*no)\b|पेज\s*नंबर/i.test(raw)) {
+    const p: Record<string, unknown> = {};
+    if (/\btop\b|ऊपर/i.test(raw)) p.vertical_position = 'top';
+    else if (/\bbottom\b|नीचे/i.test(raw)) p.vertical_position = 'bottom';
+    if (/\bleft\b/i.test(raw)) p.horizontal_position = 'left';
+    else if (/\bright\b/i.test(raw)) p.horizontal_position = 'right';
+    else if (/\bcenter|middle\b/i.test(raw)) p.horizontal_position = 'center';
+    return { g: 'pdf', t: 'pagenumber', p, f: pickIds() };
+  }
+  if (/\bwatermark\b|वॉटरमार्क/i.test(raw)) {
+    const quoted = raw.match(/["']([^"']{1,80})["']/);
+    const afterWm = raw.match(/\bwatermark\s+(?:text\s+)?(.{1,60})$/i);
+    const txt = (quoted?.[1] || afterWm?.[1] || '').trim();
+    const isImg = hasImg && !hasPdf;
+    return { g: isImg ? 'img' : 'pdf', t: isImg ? 'watermarkimage' : 'watermark', p: txt ? { text: txt } : {}, f: pickIds() };
+  }
+
+  // Rotate
+  if (/\b(rotate|turn|ghumao|ghuma\s*do|seedha|sidha|ulta)\b|घुमाओ|रोटेट/i.test(raw)) {
+    let angle = 90;
+    if (/\b180\b|\bulta\b|upside\s*down/i.test(raw)) angle = 180;
+    else if (/\b270\b|\bleft\b|anticlockwise|बाएं/i.test(raw)) angle = 270;
+    else if (/\b90\b|\bright\b|clockwise|दाएं/i.test(raw)) angle = 90;
+    const isImg = (hasImg && !hasPdf) || /\b(img|image|photo|pic)\b/i.test(raw);
+    return { g: isImg ? 'img' : 'pdf', t: isImg ? 'rotateimage' : 'rotate', p: { rotate: angle }, f: pickIds() };
+  }
+
+  // Compress (PDF or Image)
+  if (/\b(compress|reduce|smaller|size\s*(?:kam|chhota|ghatao)|mb\s*kam|kb\s*kam|shrink|optimiz)\b|कंप्रेस|छोटा|कम\s*करो/i.test(raw)) {
+    const isImg = /\b(img|image|photo|pic|jpg|jpeg|png|webp)\b|फोटो|इमेज/i.test(raw) || (hasImg && !hasPdf && !/\bpdf\b/i.test(raw));
+    if (isImg) return { g: 'img', t: 'compressimage', p: {}, f: pickIds() };
+    const level = /\b(extreme|max|maximum|zyada|heavy|bahut\s*kam)\b/i.test(raw)
+      ? 'extreme'
+      : /\b(low|light|halka|mild)\b/i.test(raw)
+        ? 'low'
+        : 'recommended';
+    return { g: 'pdf', t: 'compress', p: { compression_level: level }, f: pickIds() };
+  }
+
+  // Ambiguous / complex -> let ultra-short Gemini handle it
+  void q;
+  void firstRef;
+  return null;
 }
 
 export function extractZipSafely(zipBytes: Uint8Array): OutputFilePayload[] {
@@ -578,7 +835,14 @@ function buildProcessBody(
         transparency: Number.isFinite(Number(p.transparency)) ? Math.min(100, Math.max(1, Number(p.transparency))) : 60,
       },
     ];
-  } else if (tool !== 'rotate' && tool !== 'rotateimage' && tool !== 'unlock') {
+  } else if (tool === 'summarize') {
+    if (typeof p.language === 'string' && p.language.trim()) body.language = p.language.trim().toLowerCase().slice(0, 8);
+    if (typeof p.length === 'string' && ['short', 'medium', 'long'].includes(p.length.toLowerCase())) {
+      body.length = p.length.toLowerCase();
+    }
+  } else if (tool === 'translate') {
+    if (typeof p.language === 'string' && p.language.trim()) body.language = p.language.trim().toLowerCase().slice(0, 8);
+  } else if (tool !== 'rotate' && tool !== 'rotateimage' && tool !== 'unlock' && tool !== 'pdfmarkdown' && tool !== 'repairimage' && tool !== 'sign') {
     // Pass safe scalar extras for less common tools without overriding task/tool/files.
     for (const [k, v] of Object.entries(p)) {
       if (['task', 'tool', 'files', 'password'].includes(k)) continue;
@@ -631,20 +895,31 @@ async function runIloveTask(
   zipBase64?: string;
   zipSize?: number;
   outputs: OutputFilePayload[];
+  message?: string;
   remainingCredits?: number;
 }> {
   const { region } = getIloveCredentials();
-  const startUrl = `${apiHostFor(spec.group)}/v1/start/${encodeURIComponent(tool)}${region ? `/${encodeURIComponent(region)}` : ''}`;
+  let effectiveTool = tool;
+  const startUrlFor = (t: string) =>
+    `${apiHostFor(spec.group)}/v1/start/${encodeURIComponent(t)}${region ? `/${encodeURIComponent(region)}` : ''}`;
 
   let token = await fetchIloveToken(spec.group);
-  let startRes = await fetch(startUrl, {
+  let startRes = await fetch(startUrlFor(effectiveTool), {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(20_000),
   });
   if (startRes.status === 401) {
     token = await fetchIloveToken(spec.group, true);
-    startRes = await fetch(startUrl, {
+    startRes = await fetch(startUrlFor(effectiveTool), {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+  }
+  if (!startRes.ok && effectiveTool === 'repairimage' && (startRes.status === 400 || startRes.status === 404)) {
+    effectiveTool = 'repair';
+    startRes = await fetch(startUrlFor(effectiveTool), {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20_000),
@@ -716,8 +991,79 @@ async function runIloveTask(
     }
   }
 
-  // Step 3: Process
-  const processBody = buildProcessBody(tool, task, uploaded, params);
+  // Step 3: Process (or Signature API request)
+  if (tool === 'sign') {
+    const email = String(params.signer_email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw Object.assign(
+        new Error('Please include a valid signer email for Signature, e.g. "/ilovepdf sign name@gmail.com name Rahul page 1 right bottom".'),
+        { code: 'EMAIL_REQUIRED', status: 400 },
+      );
+    }
+    const name = String(params.signer_name || 'Signer').trim().slice(0, 80) || 'Signer';
+    const pages = String(params.pages || '1').trim().slice(0, 40) || '1';
+    const pos = String(params.position || 'right bottom').toLowerCase().trim();
+    const posMap: Record<string, { x: number; y: number }> = {
+      'right bottom': { x: 380, y: -60 },
+      'bottom right': { x: 380, y: -60 },
+      'left bottom': { x: 40, y: -60 },
+      'bottom left': { x: 40, y: -60 },
+      'right top': { x: 380, y: -740 },
+      'top right': { x: 380, y: -740 },
+      'left top': { x: 40, y: -740 },
+      'top left': { x: 40, y: -740 },
+      center: { x: 200, y: -400 },
+    };
+    const coords = posMap[pos] || posMap['right bottom'];
+    const subject = String(params.subject || 'Please sign this document').trim().slice(0, 120);
+    const sigBody = {
+      task,
+      files: uploaded.map(u => ({ server_filename: u.server_filename, filename: u.filename })),
+      subject_signer: subject,
+      signers: [
+        {
+          name,
+          email,
+          type: 'signer',
+          files: uploaded.slice(0, 1).map(u => ({
+            server_filename: u.server_filename,
+            elements: [
+              {
+                type: 'signature',
+                position: coords,
+                pages,
+                size: 40,
+              },
+            ],
+          })),
+        },
+      ],
+    };
+    const sigRes = await fetch(`${serverOrigin}/v1/signature`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(sigBody),
+      signal: AbortSignal.timeout(ILOVE_TIMEOUT_MS),
+    });
+    if (!sigRes.ok) {
+      throw Object.assign(
+        new Error(await readIloveError(sigRes, 'Signature request failed.')),
+        { code: 'ILOVEAPI_SIGNATURE_FAILED', status: 502 },
+      );
+    }
+    const sigData: any = await sigRes.json().catch(() => ({}));
+    const statusText = sigData?.status ? ` (${sigData.status})` : '';
+    return {
+      downloadName: 'signature-request',
+      downloadMime: 'text/plain',
+      isZip: false,
+      outputs: [],
+      message: `✅ Signature request sent to ${name} (${email})${statusText} · Page ${pages} · Position: ${pos}`,
+      remainingCredits,
+    };
+  }
+
+  const processBody = buildProcessBody(effectiveTool, task, uploaded, params);
   const procRes = await fetch(`${serverOrigin}/v1/process`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -938,12 +1284,22 @@ export function createIloveApiRouter() {
       : [];
 
     try {
+      // 1) Local multilingual parser first (0 Gemini tokens for common EN/HI/Hinglish commands!)
+      const localCmd = resolveIloveLocal(prompt, files, activeIds);
+      if (localCmd) {
+        const localPlan = validateIloveCommand(localCmd, files, activeIds);
+        if (localPlan.error) {
+          return res.json({ success: false, source: 'local', code: 'NEEDS_INPUT', error: localPlan.error, plan: localPlan });
+        }
+        return res.json({ success: true, source: 'local', plan: localPlan });
+      }
+      // 2) Ultra-short Gemini fallback only for complex/ambiguous commands or file references
       const compact = await parseIloveCommandWithGemini(prompt, files, activeIds);
       const plan = validateIloveCommand(compact, files, activeIds);
       if (plan.error) {
-        return res.json({ success: false, code: 'NEEDS_INPUT', error: plan.error, plan });
+        return res.json({ success: false, source: 'ai', code: 'NEEDS_INPUT', error: plan.error, plan });
       }
-      return res.json({ success: true, plan });
+      return res.json({ success: true, source: 'ai', plan });
     } catch (e: any) {
       const code = e?.code || 'AI_ERROR';
       const status = code === 'NO_GEMINI_KEY' ? 503 : code === 'AI_LIMIT' ? 429 : 502;
