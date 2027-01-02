@@ -4,12 +4,15 @@ import { showToast } from '../../components/Toast';
 import { getToolSeoPage } from '../../utils/seoContent';
 import {
   FORMAT_META,
+  OUTPUT_FORMATS,
   buildConvertedZip,
   convertImageFile,
   detectInputFormat,
+  getDisabledOutputFormat,
   isHeicOrTiffFile,
   isSupportedConverterFile,
   isSvgFile,
+  pickFallbackOutputFormat,
   supportsAvifEncoding,
   type ConvertBg,
   type ConvertedImageItem,
@@ -25,7 +28,6 @@ interface SourceItem {
   srcFormat: string;
 }
 
-const FORMATS: ImageConvertFormat[] = ['jpeg', 'png', 'webp', 'avif', 'ico'];
 const ICO_SIZES: { value: IcoSizeOption; label: string }[] = [
   { value: 'multi', label: 'Multi (16–256)' },
   { value: '32', label: '32×32' },
@@ -82,8 +84,18 @@ export default function ImageConverter() {
   }, []);
 
   const hasSvg = useMemo(() => items.some(it => isSvgFile(it.file)), [items]);
+  const disabledFormat = useMemo(
+    () => getDisabledOutputFormat(items.map(it => it.file)),
+    [items],
+  );
   const seoPage = getToolSeoPage('/tools/image/image-converter')!;
   const busy = progress !== null;
+
+  useEffect(() => {
+    if ((disabledFormat && format === disabledFormat) || (format === 'avif' && !avifOk)) {
+      setFormat(pickFallbackOutputFormat(disabledFormat, avifOk));
+    }
+  }, [disabledFormat, format, avifOk]);
 
   const clearResults = () => {
     setResults(prev => {
@@ -284,31 +296,36 @@ export default function ImageConverter() {
 
           <div className="rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-sm space-y-4">
             <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-500">Convert to format</p>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                {FORMATS.map(fmt => {
-                  const disabled = fmt === 'avif' && !avifOk;
-                  const active = format === fmt;
+              <label htmlFor="image-converter-format" className="block text-xs font-bold text-slate-500">
+                Convert to format
+              </label>
+              <select
+                id="image-converter-format"
+                value={format}
+                disabled={busy}
+                onChange={e => {
+                  setFormat(e.target.value as ImageConvertFormat);
+                  clearResults();
+                }}
+                aria-label="Convert to format"
+                className="input-field font-semibold text-navy cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {OUTPUT_FORMATS.map(fmt => {
+                  const isSource = disabledFormat === fmt;
+                  const isUnsupported = fmt === 'avif' && !avifOk;
+                  const suffix = isSource ? ' (uploaded format)' : isUnsupported ? ' (not supported)' : '';
                   return (
-                    <button
-                      key={fmt}
-                      type="button"
-                      disabled={busy || disabled}
-                      onClick={() => {
-                        setFormat(fmt);
-                        clearResults();
-                      }}
-                      className={`min-h-10 px-2 rounded-xl border text-sm font-semibold transition-colors ${
-                        active
-                          ? 'border-navy bg-navy text-white'
-                          : 'border-line bg-white text-navy hover:border-line-strong'
-                      } disabled:opacity-40 disabled:cursor-not-allowed`}
-                    >
-                      {FORMAT_META[fmt].label}
-                    </button>
+                    <option key={fmt} value={fmt} disabled={isSource || isUnsupported}>
+                      {FORMAT_META[fmt].label}{suffix}
+                    </option>
                   );
                 })}
-              </div>
+              </select>
+              {disabledFormat && (
+                <p className="text-xs text-slate-500">
+                  {FORMAT_META[disabledFormat].label} is disabled because all uploaded images are already {FORMAT_META[disabledFormat].label}.
+                </p>
+              )}
               {!avifOk && (
                 <p className="text-xs text-slate-500">AVIF export is not supported by this browser yet. Use WebP or PNG instead.</p>
               )}
@@ -421,7 +438,7 @@ export default function ImageConverter() {
               <button
                 type="button"
                 className="btn-primary flex-1"
-                disabled={busy}
+                disabled={busy || format === disabledFormat || (format === 'avif' && !avifOk)}
                 onClick={convertAll}
               >
                 <IconRenderer name={busy ? 'refresh' : 'bolt'} className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />

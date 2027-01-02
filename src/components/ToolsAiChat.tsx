@@ -17,6 +17,14 @@ import { setPendingEditImage, tabForArgs } from '../utils/tools/editImageHandoff
 import type { EditImageArgs } from '../server/toolsText';
 import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps, type StoredFileRecord } from '../utils/toolsChatStore';
 import { formatIloveTest, parseIloveSlashCommand, planIloveCommand, runIloveCommand, runIloveTest } from '../utils/iloveApi';
+import {
+  FORMAT_META,
+  OUTPUT_FORMATS,
+  getDisabledOutputFormat,
+  pickFallbackOutputFormat,
+  supportsAvifEncoding,
+  type ImageConvertFormat,
+} from '../utils/tools/imageConverter';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
 
@@ -165,7 +173,77 @@ function EditImageEditor({ plan, onChange }: { plan: ToolPlan; onChange: (p: Too
   );
 }
 
-function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: (p: ToolPlan) => void; names?: string[] }) {
+function ImageConverterEditor({ plan, files, onChange }: { plan: Extract<ToolPlan, { tool: 'image_converter' }>; files: File[]; onChange: (p: ToolPlan) => void }) {
+  const a = plan.args;
+  const [avifOk, setAvifOk] = useState(true);
+  const disabledFormat = getDisabledOutputFormat(files);
+
+  useEffect(() => {
+    let alive = true;
+    void supportsAvifEncoding().then(ok => {
+      if (alive) setAvifOk(ok);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if ((disabledFormat && a.format === disabledFormat) || (a.format === 'avif' && !avifOk)) {
+      onChange({ ...plan, args: { ...a, format: pickFallbackOutputFormat(disabledFormat, avifOk) } });
+    }
+  }, [disabledFormat, a.format, avifOk]);
+
+  const effectiveFormat = (disabledFormat && a.format === disabledFormat) || (a.format === 'avif' && !avifOk)
+    ? pickFallbackOutputFormat(disabledFormat, avifOk)
+    : a.format;
+  const isLossy = effectiveFormat === 'jpeg' || effectiveFormat === 'webp' || effectiveFormat === 'avif';
+
+  return (
+    <div className="grid grid-cols-1 gap-2 pt-2">
+      <div className="space-y-1">
+        <select
+          value={effectiveFormat}
+          onChange={e => onChange({ ...plan, args: { ...a, format: e.target.value as ImageConvertFormat } })}
+          aria-label="Convert to format"
+          className="input-field !min-h-9 !py-1.5 !text-sm font-semibold text-navy cursor-pointer"
+        >
+          {OUTPUT_FORMATS.map(fmt => {
+            const isSource = disabledFormat === fmt;
+            const isUnsupported = fmt === 'avif' && !avifOk;
+            const suffix = isSource ? ' (uploaded format)' : isUnsupported ? ' (not supported)' : '';
+            return (
+              <option key={fmt} value={fmt} disabled={isSource || isUnsupported}>
+                {FORMAT_META[fmt].label}{suffix}
+              </option>
+            );
+          })}
+        </select>
+        {disabledFormat && (
+          <p className="text-[11px] text-slate-500">
+            {FORMAT_META[disabledFormat].label} is disabled because all uploaded images are already {FORMAT_META[disabledFormat].label}.
+          </p>
+        )}
+      </div>
+      {isLossy && (
+        <Toggle value={a.quality} options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]} onChange={v => onChange({ ...plan, args: { ...a, quality: v } })} />
+      )}
+      {effectiveFormat === 'jpeg' && (
+        <Toggle value={a.bg === 'black' ? 'black' : 'white'} options={[['white', 'White bg'], ['black', 'Black bg']]} onChange={v => onChange({ ...plan, args: { ...a, bg: v } })} />
+      )}
+      {effectiveFormat === 'ico' && (
+        <div className="grid grid-cols-5 gap-1">
+          {([['multi', 'Multi'], ['32', '32'], ['64', '64'], ['128', '128'], ['256', '256']] as const).map(([v, l]) => (
+            <button key={v} type="button" onClick={() => onChange({ ...plan, args: { ...a, icoSize: v } })}
+              className={`min-h-9 px-1 rounded-xl border text-xs font-semibold transition-colors ${a.icoSize === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlanEditor({ plan, onChange, names = [], files = [] }: { plan: ToolPlan; onChange: (p: ToolPlan) => void; names?: string[]; files?: File[] }) {
   if (plan.tool === 'pdf_to_image') {
     const a = plan.args;
     return (
@@ -224,38 +302,7 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
     );
   }
   if (plan.tool === 'edit_image') return <EditImageEditor plan={plan} onChange={onChange} />;
-  if (plan.tool === 'image_converter') {
-    const a = plan.args;
-    const isLossy = a.format === 'jpeg' || a.format === 'webp' || a.format === 'avif';
-    return (
-      <div className="grid grid-cols-1 gap-2 pt-2">
-        <div className="grid grid-cols-5 gap-1">
-          {([['jpeg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['avif', 'AVIF'], ['ico', 'ICO']] as const).map(([v, l]) => (
-            <button key={v} type="button" onClick={() => onChange({ ...plan, args: { ...a, format: v } })}
-              className={`min-h-9 px-1 rounded-xl border text-xs font-semibold transition-colors ${a.format === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
-              {l}
-            </button>
-          ))}
-        </div>
-        {isLossy && (
-          <Toggle value={a.quality} options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]} onChange={v => onChange({ ...plan, args: { ...a, quality: v } })} />
-        )}
-        {a.format === 'jpeg' && (
-          <Toggle value={a.bg === 'black' ? 'black' : 'white'} options={[['white', 'White bg'], ['black', 'Black bg']]} onChange={v => onChange({ ...plan, args: { ...a, bg: v } })} />
-        )}
-        {a.format === 'ico' && (
-          <div className="grid grid-cols-5 gap-1">
-            {([['multi', 'Multi'], ['32', '32'], ['64', '64'], ['128', '128'], ['256', '256']] as const).map(([v, l]) => (
-              <button key={v} type="button" onClick={() => onChange({ ...plan, args: { ...a, icoSize: v } })}
-                className={`min-h-9 px-1 rounded-xl border text-xs font-semibold transition-colors ${a.icoSize === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
+  if (plan.tool === 'image_converter') return <ImageConverterEditor plan={plan} files={files} onChange={onChange} />;
   return <GenericEditor plan={plan} onChange={onChange} />;
 }
 
@@ -1396,9 +1443,17 @@ export function ToolsAiChat() {
                     </div>
                   </div>
                 )}
-                {m.state === 'ready' && editing === m.id && m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (
-                  <PlanEditor plan={m.plan} names={((m.fileIds?.length ? hydrateFiles(m.fileIds) : m.files) ?? effectiveSessionFiles()).filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file.name)} onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }} />
-                )}
+                {m.state === 'ready' && editing === m.id && m.plan.tool !== 'protect_pdf' && m.plan.tool !== 'unlock_pdf' && (() => {
+                  const planFiles = ((m.fileIds?.length ? hydrateFiles(m.fileIds) : m.files) ?? effectiveSessionFiles()).filter(f => getTool(m.plan.tool)?.accepts(f.file)).map(f => f.file);
+                  return (
+                    <PlanEditor
+                      plan={m.plan}
+                      names={planFiles.map(f => f.name)}
+                      files={planFiles}
+                      onChange={plan => { chat.current = setPlan(chat.current, plan); patch(m.id, x => (x.role === 'plan' ? { ...x, plan } : x)); }}
+                    />
+                  );
+                })()}
                 {m.state === 'ready' && (
                   <div className="flex gap-2 pt-2.5">
                     <button type="button" className="btn-primary flex-1" disabled={busy || ((m.plan.tool === 'protect_pdf' || m.plan.tool === 'unlock_pdf' || lockedFor(m.plan, m.files, m.fileIds).length > 0) && !(passwords[m.id] || '').trim())} onClick={() => run(m.id, m.plan, m.files, m.fileIds)}>

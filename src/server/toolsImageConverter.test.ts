@@ -9,7 +9,15 @@ import {
   type FileInfo,
 } from './toolsPlanCore.ts';
 import { buildSystemInstruction } from './toolsIntentService.ts';
-import { encodePngsToIco, parseIcoEntries, extractBestIcoEntry } from '../utils/tools/imageConverter.ts';
+import {
+  OUTPUT_FORMATS,
+  encodePngsToIco,
+  extractBestIcoEntry,
+  getDisabledOutputFormat,
+  inputLabelToOutputFormat,
+  parseIcoEntries,
+  pickFallbackOutputFormat,
+} from '../utils/tools/imageConverter.ts';
 
 const JPG1: FileInfo[] = [{ name: 'photo.jpg', type: 'image/jpeg', size: 120_000 }];
 const PNG1: FileInfo[] = [{ name: 'logo.png', type: 'image/png', size: 80_000 }];
@@ -173,4 +181,48 @@ test('regressions: PDF tools and Edit Image keep priority over Image Converter',
   assert.equal(toolOf(resolveLocal('photo to pdf', JPG1, createChatState())), 'images_to_pdf');
   assert.equal(toolOf(resolveLocal('bg hatao', JPG1, createChatState())), 'edit_image');
   assert.equal(toolOf(resolveLocal('bg hatao png me do', JPG1, createChatState())), 'edit_image');
+});
+
+/* ---------- 7. Output dropdown disabling & fallback helpers ---------- */
+test('dropdown helpers: disables single uploaded output format and keeps all enabled for mixed/input-only batches', () => {
+  assert.deepEqual(OUTPUT_FORMATS, ['jpeg', 'png', 'webp', 'avif', 'ico']);
+
+  // Single output-format uploads disable that format
+  assert.equal(getDisabledOutputFormat(JPG1), 'jpeg');
+  assert.equal(getDisabledOutputFormat(PNG1), 'png');
+  assert.equal(getDisabledOutputFormat(WEBP1), 'webp');
+  assert.equal(getDisabledOutputFormat(AVIF1), 'avif');
+  assert.equal(getDisabledOutputFormat(ICO1), 'ico');
+
+  // Multiple files of the exact same format still disable that format
+  assert.equal(getDisabledOutputFormat([
+    { name: 'a.jpg', type: 'image/jpeg' },
+    { name: 'b.jpeg', type: 'image/jpeg' },
+  ]), 'jpeg');
+
+  // Mixed batches keep all enabled
+  assert.equal(getDisabledOutputFormat([...JPG1, ...PNG1]), null);
+  assert.equal(getDisabledOutputFormat([...WEBP1, ...ICO1]), null);
+
+  // Empty and input-only formats (SVG, GIF, BMP) keep all enabled
+  assert.equal(getDisabledOutputFormat([]), null);
+  assert.equal(getDisabledOutputFormat(SVG1), null);
+  assert.equal(getDisabledOutputFormat(GIF1), null);
+  assert.equal(getDisabledOutputFormat(BMP1), null);
+
+  // Mapping helper
+  assert.equal(inputLabelToOutputFormat('JPG'), 'jpeg');
+  assert.equal(inputLabelToOutputFormat('PNG'), 'png');
+  assert.equal(inputLabelToOutputFormat('WebP'), 'webp');
+  assert.equal(inputLabelToOutputFormat('AVIF'), 'avif');
+  assert.equal(inputLabelToOutputFormat('ICO'), 'ico');
+  assert.equal(inputLabelToOutputFormat('SVG'), null);
+  assert.equal(inputLabelToOutputFormat('GIF'), null);
+  assert.equal(inputLabelToOutputFormat('BMP'), null);
+
+  // Fallback helper never returns disabledFormat or unavailable AVIF
+  assert.equal(pickFallbackOutputFormat('jpeg', true), 'png');
+  assert.equal(pickFallbackOutputFormat('png', true), 'jpeg');
+  assert.equal(pickFallbackOutputFormat('avif', false), 'jpeg');
+  assert.equal(pickFallbackOutputFormat(null, true), 'jpeg');
 });
