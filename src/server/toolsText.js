@@ -12,10 +12,20 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 export const isPdfFile = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-export const isImageFile = (f) => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
+export const isImageFile = (f) => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|avif|svg|gif|heic|heif|bmp|ico)$/i.test(f.name);
+/** Browser-native image formats supported by Image Converter (excludes HEIC/TIFF). */
+export const isConvertibleImageFile = (f) => {
+    const t = (f.type || '').toLowerCase();
+    const n = (f.name || '').toLowerCase();
+    if (/\.(heic|heif|tiff?)$/.test(n) || /^image\/(heic|heif|tiff)/.test(t))
+        return false;
+    return /^image\/(jpe?g|png|webp|avif|svg\+xml|gif|bmp|x-ms-bmp|x-icon|vnd\.microsoft\.icon)$/.test(t)
+        || /\.(jpe?g|png|webp|avif|svg|gif|bmp|ico)$/.test(n);
+};
 export const DEFAULT_PDF_ARGS = { format: 'jpeg', quality: 'high', pages: 'all' };
 export const DEFAULT_IMG_ARGS = { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' };
 export const DEFAULT_COMPRESS_ARGS = { level: 'medium' };
+export const DEFAULT_CONVERT_IMG_ARGS = { format: 'png', quality: 'high', bg: 'white', icoSize: 'multi' };
 /* ---------------- text normalisation (English / Hinglish / Hindi) ---------------- */
 export const NUM_WORDS = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -44,13 +54,13 @@ export const VOCAB = new Set([
     'text', 'likho', 'sign', 'signature', 'watermark', 'highlight', 'whiteout', 'karo', 'kar',
     'background', 'backgrounds', 'white', 'black', 'safed', 'gray', 'grey', 'grayscale', 'greyscale', 'mirror', 'flip', 'blur', 'pixelate',
     'bright', 'brightness', 'dark', 'contrast', 'saturation', 'colour', 'color', 'vintage', 'sepia', 'vivid', 'warm', 'cool', 'dramatic', 'noir', 'summer',
-    'filter', 'passport', 'crop', 'resize', 'round', 'corner', 'corners', 'padding', 'webp', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'transparent',
+    'filter', 'passport', 'crop', 'resize', 'round', 'corner', 'corners', 'padding', 'webp', 'avif', 'svg', 'gif', 'bmp', 'ico', 'icon', 'icons', 'favicon', 'converter', 'heic', 'tiff', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'transparent',
     'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
 const TYPO_MAP = {
     pej: 'page', paje: 'page', pege: 'page', pagr: 'page', pgs: 'pages', pejes: 'pages', pdfe: 'pdf', pfd: 'pdf', pdg: 'pdf', pnd: 'png', pgn: 'png',
-    jgp: 'jpg', jpj: 'jpg', imgae: 'image', imgaes: 'images', fotu: 'photo', foto: 'photo', fotos: 'photos', phto: 'photo', convet: 'convert',
+    jgp: 'jpg', jpj: 'jpg', wepb: 'webp', wbep: 'webp', avf: 'avif', avfi: 'avif', favico: 'ico', favcon: 'ico', convter: 'converter', conveter: 'converter', imgae: 'image', imgaes: 'images', fotu: 'photo', foto: 'photo', fotos: 'photos', phto: 'photo', convet: 'convert',
     cnvrt: 'convert', convrt: 'convert', kro: 'karo', krdo: 'kardo', krna: 'karna', chaiye: 'chahiye', chahie: 'chahiye', chaahiye: 'chahiye', chiye: 'chahiye',
     hatado: 'hata do', htao: 'hatao', hta: 'hata', srf: 'sirf', sirff: 'sirf', bhe: 'bhi', bhii: 'bhi', qulity: 'quality', qualty: 'quality', quailty: 'quality',
     hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
@@ -965,4 +975,40 @@ export function mergeEditImage(prev, raw, s) {
         out.ops = [...ops].join(',');
     out.action = next.action === 'editor' ? 'editor' : (base.action && !newOps.length && !changed.length ? base.action : 'run');
     return { args: sanitizeEditImageArgs(out), changed: [...new Set(changed)] };
+}
+/* ---------------- Image Converter ---------------- */
+const IMG_SRC_FMT = '(?:jpe?g|png|webp|avif|svg|gif|bmp|ico|icon|favicon)';
+const IMG_DST_FMT = '(?:jpe?g|png|webp|avif|ico|icon|favicon)';
+const IMG_CONV_ONLY_FMT = '(?:webp|avif|ico|icon|favicon)';
+const RE_IMG_PAIR = new RegExp(`\\b${IMG_SRC_FMT}\\s*(?:2|to|->|→|into|in|se|ko|me|mein)\\s*(?:an?\\s+)?${IMG_DST_FMT}\\b`);
+const RE_IMG_CONVERT_CMD = new RegExp(`\\b(?:convert|conversion|badlo|badal|change|save|export|banao|bana|turn)\\b.{0,30}\\b(?:${IMG_DST_FMT}|format)\\b`);
+const RE_IMG_TARGET_SHORT = new RegExp(`\\b${IMG_CONV_ONLY_FMT}\\s+(?:me|mein|format|convert|banao|bana|karo|kardo|chahiye)\\b`);
+const RE_IMG_FORMAT_ASK = /\b(?:image|photo|pic|picture)s?\s+(?:converter|format\s+(?:badlo|badal|change|convert))\b/;
+export const readConvertFormat = (s) => pickLast(s, [
+    [/\bpng\b/, 'png'],
+    [/\bjpe?g\b/, 'jpeg'],
+    [/\bwebp\b/, 'webp'],
+    [/\bavif\b/, 'avif'],
+    [/\b(ico|icon|icons|favicon)\b/, 'ico'],
+]);
+export const readConvertQuality = (s) => pickLast(s, [
+    [/\b(low|small|less|kam|light|chhota|chota)\b/, 'low'],
+    [/\b(medium|normal|balanced|beech)\b/, 'medium'],
+    [/\b(high|hd|best|clear|sharp|full quality|achha|badhiya)\b/, 'high'],
+]);
+export const readConvertBg = (s) => pickLast(s, [
+    [/\b(?:white|safed)\s*(?:bg|background|matte)?\b/, 'white'],
+    [/\b(?:black|kala)\s*(?:bg|background|matte)?\b/, 'black'],
+    [/\btransparent\b/, 'transparent'],
+]);
+export const readIcoSize = (s) => {
+    if (/\b(multi|all sizes?|sab size)\b/.test(s))
+        return 'multi';
+    const m = s.match(/\b(32|64|128|256)\s*(?:px|x\1)?\b/);
+    return m ? m[1] : undefined;
+};
+/** True when a message explicitly asks to convert image file formats (excluding PDF/edit-image tasks). */
+export function isImageFormatConversion(s) {
+    return RE_IMG_PAIR.test(s) || RE_IMG_CONVERT_CMD.test(s) || RE_IMG_TARGET_SHORT.test(s) || RE_IMG_FORMAT_ASK.test(s)
+        || /\b(format\s+(?:badlo|badal|change|convert))\b/.test(s);
 }

@@ -27,6 +27,7 @@ const PAGES: Record<string, { heading: string; subtitle: string }> = {
   '/tools/pdf/pdf-to-word-excel-ppt': { heading: 'PDF to Word, Excel, PPT', subtitle: 'Convert a PDF to DOCX, XLSX, PPTX or TXT' },
   '/tools/pdf/protect-pdf': { heading: 'Protect PDF', subtitle: 'Lock a PDF with a password' },
   '/tools/pdf/unlock-pdf': { heading: 'Unlock PDF', subtitle: 'Remove password from a PDF' },
+  '/tools/image/image-converter': { heading: 'Image Converter', subtitle: 'Convert JPG, PNG, WebP, AVIF, SVG, GIF, BMP & ICO locally' },
   '/tools/image/edit-image': { heading: 'Edit Image', subtitle: 'Crop, resize, remove background, watermark, text, blur & filters' },
   '/tools/image/image-to-pdf': { heading: 'Images to PDF', subtitle: 'Combine JPG, PNG or WebP photos into one PDF' },
 };

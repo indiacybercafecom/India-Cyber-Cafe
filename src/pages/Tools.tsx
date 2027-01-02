@@ -168,6 +168,7 @@ export function ImageTools() {
       <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <CardGrid
         cards={[
+          { id: 'image-converter', title: 'Image Converter', description: 'Convert JPG, PNG, WebP, AVIF, SVG, GIF, BMP & ICO.', icon: 'image', to: '/tools/image/image-converter' },
           { id: 'edit-image', title: 'Edit Image', description: 'Crop, resize, rotate, filters, text, blur, watermark, background.', icon: 'image', to: '/tools/image/edit-image' },
           { id: 'image-to-pdf', title: 'Images to PDF', description: 'Combine photos into one PDF file.', icon: 'file-text', to: '/tools/image/image-to-pdf' },
         ]}

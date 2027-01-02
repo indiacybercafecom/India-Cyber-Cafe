@@ -8,7 +8,8 @@
  * Dependency-free: used by the browser and the server.
  */
 import {
-  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, readEditAction, readAngle, readEditImage,
+  isImageFile, isConvertibleImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, readEditAction, readAngle, readEditImage,
+  readConvertFormat, readConvertQuality, readConvertBg, readIcoSize,
   type FileInfo, type ToolId,
 } from './toolsText.js';
 
@@ -448,6 +449,75 @@ export const EDIT_IMAGE: ToolDefinition = {
   examples: ['photo ka background hatao', 'white part remove karo', 'is photo par watermark India Cyber Cafe lagao', 'passport size bana do', 'photo 50 kb me chahiye', 'black and white karo', 'photo ko left ghumao', 'bg blue kar do', 'upar likho Happy Birthday', 'फोटो का बैकग्राउंड हटाओ'],
 };
 
+export const IMAGE_CONVERTER: ToolDefinition = {
+  id: 'image_converter',
+  name: 'Image Converter',
+  aliases: [
+    'image converter', 'jpg to png', 'png to jpg', 'jpg to webp', 'png to webp', 'webp to jpg', 'webp to png',
+    'jpg to avif', 'png to avif', 'avif to jpg', 'avif to png', 'svg to png', 'svg to jpg',
+    'gif to png', 'gif to jpg', 'bmp to png', 'bmp to jpg', 'ico to png', 'png to ico',
+    'convert image', 'image format badlo', 'photo format badlo',
+  ],
+  description: 'Convert one or more browser-native images (JPG, PNG, WebP, AVIF, SVG, GIF, BMP, ICO) into JPG, PNG, WebP, AVIF or ICO. Does not handle HEIC, TIFF or PDFs.',
+  accepts: isConvertibleImageFile,
+  accept: 'image/jpeg,image/png,image/webp,image/avif,image/svg+xml,image/gif,image/bmp,image/x-icon,image/vnd.microsoft.icon,.jpg,.jpeg,.png,.webp,.avif,.svg,.gif,.bmp,.ico',
+  inputLabel: 'images (JPG, PNG, WebP, AVIF, SVG, GIF, BMP or ICO)',
+  input: { min: 1, single: false },
+  outputs: ['jpeg', 'png', 'webp', 'avif', 'ico'],
+  operations: ['convert_format'],
+  params: [
+    {
+      name: 'format', kind: 'enum', values: ['jpeg', 'png', 'webp', 'avif', 'ico'], default: 'png',
+      description: 'Target format: jpeg, png, webp, avif or ico.',
+      read: readConvertFormat,
+      label: v => (v === 'jpeg' ? 'JPG' : v.toUpperCase()),
+      labels: { jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', ico: 'ICO' },
+    },
+    {
+      name: 'quality', kind: 'enum', values: ['low', 'medium', 'high'], default: 'high',
+      description: 'Quality for JPG, WebP or AVIF.',
+      read: readConvertQuality,
+      label: v => (v === 'low' ? 'Low' : v === 'medium' ? 'Medium' : 'High'),
+      labels: { low: 'Low', medium: 'Medium', high: 'High' },
+    },
+    {
+      name: 'bg', kind: 'enum', values: ['white', 'black', 'transparent'], default: 'white',
+      description: 'Background matte when converting transparent images to JPG.',
+      read: readConvertBg,
+      label: v => (v === 'black' ? 'Black bg' : v === 'transparent' ? 'Transparent' : 'White bg'),
+      labels: { white: 'White', black: 'Black', transparent: 'Transparent' },
+    },
+    {
+      name: 'icoSize', kind: 'enum', values: ['multi', '32', '64', '128', '256'], default: 'multi',
+      description: 'Icon size when converting to ICO.',
+      read: readIcoSize,
+      label: v => (v === 'multi' ? 'Multi-size' : `${v}×${v}`),
+      labels: { multi: 'Multi', '32': '32px', '64': '64px', '128': '128px', '256': '256px' },
+    },
+  ],
+  intentPatterns: [
+    /\b(jpe?g|png|webp|avif|svg|gif|bmp|ico|icon|favicon)\s*(?:2|to|->|→|into|in|se|ko|me|mein)\s*(?:an?\s+)?(jpe?g|png|webp|avif|ico|icon|favicon)\b/,
+    /\b(image|photo|pic|picture)s?\s+(?:converter|format\s+(?:badlo|badal|change|convert))\b/,
+    /\b(webp|avif|ico|icon|favicon)\s+(?:me|mein|convert|banao|bana|karo|kardo|chahiye)\b/,
+    /\b(convert|badlo|badal|change|export|save)\b.{0,24}\b(webp|avif|ico|icon|favicon|format)\b/,
+    /\b(svg|gif|bmp|ico)\b.{0,12}\b(jpe?g|png|webp|avif)\b/,
+  ],
+  synonyms: /\b(webp|avif|svg|gif|bmp|ico|icon|favicon|converter)\b/,
+  messages: {
+    needInput: 'Image Converter needs an image (JPG, PNG, WebP, AVIF, SVG, GIF, BMP or ICO). Attach one with +.',
+    wrongInput: 'Only JPG, PNG, WebP, AVIF, SVG, GIF, BMP and ICO images are supported. HEIC and TIFF are not supported.',
+  },
+  ui: { button: 'Image Converter', icon: 'image' },
+  category: 'image',
+  slug: 'image-converter',
+  route: '/tools/image/image-converter',
+  outputKind: 'images',
+  limits: { maxFiles: 30, maxSizeMB: 40 },
+  status: 'live',
+  hideSeoSections: true,
+  examples: ['jpg to png', 'png to jpg', 'jpg to webp', 'webp to png', 'png to avif', 'svg to png', 'gif to png', 'bmp to jpg', 'ico to png', 'png to ico'],
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -467,6 +537,7 @@ registerTool(PROTECT_PDF);
 registerTool(UNLOCK_PDF);
 registerTool(EDIT_PDF);
 registerTool(EDIT_IMAGE);
+registerTool(IMAGE_CONVERTER);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {

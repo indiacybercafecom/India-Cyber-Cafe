@@ -14,7 +14,15 @@ export type ToolOutput =
   | { kind: 'pdfs'; parts: { blob: Blob; name: string; pages: number }[]; warning?: string; toast: string }
   | { kind: 'zip'; blob: Blob; name: string; count: number; warning?: string; toast: string }
   | { kind: 'text'; text: string; name: string; warning?: string; toast: string }
-  | { kind: 'image'; blob: Blob; name: string; url: string; warning?: string; toast: string };
+  | { kind: 'image'; blob: Blob; name: string; url: string; warning?: string; toast: string }
+  | {
+      kind: 'converted_images';
+      items: { blob: Blob; url: string; name: string; mime: string; ext: string; sizeBefore: number; sizeAfter: number; note?: string }[];
+      format: string;
+      ext: string;
+      warning?: string;
+      toast: string;
+    };
 
 export interface ToolRunContext {
   files: File[];
@@ -133,3 +141,6 @@ registerToolHandler('edit_pdf', async (plan, ctx) =>
 
 registerToolHandler('edit_image', async (plan, ctx) =>
   (await import('./tools/editImageRun')).run(plan, ctx));
+
+registerToolHandler('image_converter', async (plan, ctx) =>
+  (await import('./tools/imageConverterRun')).run(plan, ctx));

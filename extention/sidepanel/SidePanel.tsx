@@ -22,6 +22,7 @@ const ProtectPdf = lazy(() => import('../src/pages/tools/ProtectPdf'));
 const UnlockPdf = lazy(() => import('../src/pages/tools/UnlockPdf'));
 const EditPdf = lazy(() => import('../src/pages/tools/EditPdf'));
 const EditImage = lazy(() => import('../src/pages/tools/EditImage'));
+const ImageConverter = lazy(() => import('../src/pages/tools/ImageConverter'));
 
 function renderToolView(id: ExtToolId) {
   switch (id) {
@@ -45,6 +46,8 @@ function renderToolView(id: ExtToolId) {
       return <EditPdf />;
     case 'edit-image':
       return <EditImage />;
+    case 'image-converter':
+      return <ImageConverter />;
   }
 }
 

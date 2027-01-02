@@ -12,7 +12,7 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 
-export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office' | 'protect_pdf' | 'unlock_pdf' | 'edit_pdf' | 'edit_image';
+export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office' | 'protect_pdf' | 'unlock_pdf' | 'edit_pdf' | 'edit_image' | 'image_converter';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
 export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 /** each = every page its own PDF; extract = chosen pages as ONE PDF; groups = "1-3;4-6" each group its own PDF. */
@@ -49,6 +49,13 @@ export interface EditImageArgs {
   border?: number; padding?: number; radius?: number;
   fileIndex?: number;
 }
+export type ImageConvertFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'ico';
+export interface ImageConverterArgs {
+  format: ImageConvertFormat;
+  quality: 'low' | 'medium' | 'high';
+  bg: 'white' | 'black' | 'transparent';
+  icoSize: 'multi' | '32' | '64' | '128' | '256';
+}
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs }
@@ -59,7 +66,8 @@ export type ToolPlan =
   | { tool: 'protect_pdf'; args: ProtectPdfArgs }
   | { tool: 'unlock_pdf'; args: UnlockPdfArgs }
   | { tool: 'edit_pdf'; args: EditPdfArgs }
-  | { tool: 'edit_image'; args: EditImageArgs };
+  | { tool: 'edit_image'; args: EditImageArgs }
+  | { tool: 'image_converter'; args: ImageConverterArgs };
 export type AnyToolPlan = { tool: ToolId; args: Record<string, string | number> };
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
@@ -106,11 +114,20 @@ export type PagesMode = 'replace' | 'add' | 'remove';
 
 export const isPdfFile = (f: { name: string; type: string }) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 export const isImageFile = (f: { name: string; type: string }) =>
-  (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
+  (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|avif|svg|gif|heic|heif|bmp|ico)$/i.test(f.name);
+/** Browser-native image formats supported by Image Converter (excludes HEIC/TIFF). */
+export const isConvertibleImageFile = (f: { name: string; type: string }) => {
+  const t = (f.type || '').toLowerCase();
+  const n = (f.name || '').toLowerCase();
+  if (/\.(heic|heif|tiff?)$/.test(n) || /^image\/(heic|heif|tiff)/.test(t)) return false;
+  return /^image\/(jpe?g|png|webp|avif|svg\+xml|gif|bmp|x-ms-bmp|x-icon|vnd\.microsoft\.icon)$/.test(t)
+    || /\.(jpe?g|png|webp|avif|svg|gif|bmp|ico)$/.test(n);
+};
 
 export const DEFAULT_PDF_ARGS: Omit<PdfToImageArgs, 'fileIndex'> = { format: 'jpeg', quality: 'high', pages: 'all' };
 export const DEFAULT_IMG_ARGS: ImagesToPdfArgs = { pageSize: 'a4', orientation: 'auto', order: 'as_uploaded' };
 export const DEFAULT_COMPRESS_ARGS: Omit<CompressPdfArgs, 'fileIndex'> = { level: 'medium' };
+export const DEFAULT_CONVERT_IMG_ARGS: ImageConverterArgs = { format: 'png', quality: 'high', bg: 'white', icoSize: 'multi' };
 
 /* ---------------- text normalisation (English / Hinglish / Hindi) ---------------- */
 
@@ -142,13 +159,13 @@ export const VOCAB = new Set<string>([
   'text', 'likho', 'sign', 'signature', 'watermark', 'highlight', 'whiteout', 'karo', 'kar',
   'background', 'backgrounds', 'white', 'black', 'safed', 'gray', 'grey', 'grayscale', 'greyscale', 'mirror', 'flip', 'blur', 'pixelate',
   'bright', 'brightness', 'dark', 'contrast', 'saturation', 'colour', 'color', 'vintage', 'sepia', 'vivid', 'warm', 'cool', 'dramatic', 'noir', 'summer',
-  'filter', 'passport', 'crop', 'resize', 'round', 'corner', 'corners', 'padding', 'webp', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'transparent',
+  'filter', 'passport', 'crop', 'resize', 'round', 'corner', 'corners', 'padding', 'webp', 'avif', 'svg', 'gif', 'bmp', 'ico', 'icon', 'icons', 'favicon', 'converter', 'heic', 'tiff', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'transparent',
   'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
 const TYPO_MAP: Record<string, string> = {
   pej: 'page', paje: 'page', pege: 'page', pagr: 'page', pgs: 'pages', pejes: 'pages', pdfe: 'pdf', pfd: 'pdf', pdg: 'pdf', pnd: 'png', pgn: 'png',
-  jgp: 'jpg', jpj: 'jpg', imgae: 'image', imgaes: 'images', fotu: 'photo', foto: 'photo', fotos: 'photos', phto: 'photo', convet: 'convert',
+  jgp: 'jpg', jpj: 'jpg', wepb: 'webp', wbep: 'webp', avf: 'avif', avfi: 'avif', favico: 'ico', favcon: 'ico', convter: 'converter', conveter: 'converter', imgae: 'image', imgaes: 'images', fotu: 'photo', foto: 'photo', fotos: 'photos', phto: 'photo', convet: 'convert',
   cnvrt: 'convert', convrt: 'convert', kro: 'karo', krdo: 'kardo', krna: 'karna', chaiye: 'chahiye', chahie: 'chahiye', chaahiye: 'chahiye', chiye: 'chahiye',
   hatado: 'hata do', htao: 'hatao', hta: 'hata', srf: 'sirf', sirff: 'sirf', bhe: 'bhi', bhii: 'bhi', qulity: 'quality', qualty: 'quality', quailty: 'quality',
   hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
@@ -823,3 +840,49 @@ export function mergeEditImage(prev: EditImageArgs | undefined, raw: string, s?:
   out.action = next.action === 'editor' ? 'editor' : (base.action && !newOps.length && !changed.length ? base.action : 'run');
   return { args: sanitizeEditImageArgs(out), changed: [...new Set(changed)] };
 }
+
+/* ---------------- Image Converter ---------------- */
+
+const IMG_SRC_FMT = '(?:jpe?g|png|webp|avif|svg|gif|bmp|ico|icon|favicon)';
+const IMG_DST_FMT = '(?:jpe?g|png|webp|avif|ico|icon|favicon)';
+const IMG_CONV_ONLY_FMT = '(?:webp|avif|ico|icon|favicon)';
+const RE_IMG_PAIR = new RegExp(`\\b${IMG_SRC_FMT}\\s*(?:2|to|->|→|into|in|se|ko|me|mein)\\s*(?:an?\\s+)?${IMG_DST_FMT}\\b`);
+const RE_IMG_CONVERT_CMD = new RegExp(`\\b(?:convert|conversion|badlo|badal|change|save|export|banao|bana|turn)\\b.{0,30}\\b(?:${IMG_DST_FMT}|format)\\b`);
+const RE_IMG_TARGET_SHORT = new RegExp(`\\b${IMG_CONV_ONLY_FMT}\\s+(?:me|mein|format|convert|banao|bana|karo|kardo|chahiye)\\b`);
+const RE_IMG_FORMAT_ASK = /\b(?:image|photo|pic|picture)s?\s+(?:converter|format\s+(?:badlo|badal|change|convert))\b/;
+
+export const readConvertFormat = (s: string): ImageConvertFormat | undefined =>
+  pickLast<ImageConvertFormat>(s, [
+    [/\bpng\b/, 'png'],
+    [/\bjpe?g\b/, 'jpeg'],
+    [/\bwebp\b/, 'webp'],
+    [/\bavif\b/, 'avif'],
+    [/\b(ico|icon|icons|favicon)\b/, 'ico'],
+  ]);
+
+export const readConvertQuality = (s: string): 'low' | 'medium' | 'high' | undefined =>
+  pickLast<'low' | 'medium' | 'high'>(s, [
+    [/\b(low|small|less|kam|light|chhota|chota)\b/, 'low'],
+    [/\b(medium|normal|balanced|beech)\b/, 'medium'],
+    [/\b(high|hd|best|clear|sharp|full quality|achha|badhiya)\b/, 'high'],
+  ]);
+
+export const readConvertBg = (s: string): 'white' | 'black' | 'transparent' | undefined =>
+  pickLast<'white' | 'black' | 'transparent'>(s, [
+    [/\b(?:white|safed)\s*(?:bg|background|matte)?\b/, 'white'],
+    [/\b(?:black|kala)\s*(?:bg|background|matte)?\b/, 'black'],
+    [/\btransparent\b/, 'transparent'],
+  ]);
+
+export const readIcoSize = (s: string): 'multi' | '32' | '64' | '128' | '256' | undefined => {
+  if (/\b(multi|all sizes?|sab size)\b/.test(s)) return 'multi';
+  const m = s.match(/\b(32|64|128|256)\s*(?:px|x\1)?\b/);
+  return m ? (m[1] as '32' | '64' | '128' | '256') : undefined;
+};
+
+/** True when a message explicitly asks to convert image file formats (excluding PDF/edit-image tasks). */
+export function isImageFormatConversion(s: string): boolean {
+  return RE_IMG_PAIR.test(s) || RE_IMG_CONVERT_CMD.test(s) || RE_IMG_TARGET_SHORT.test(s) || RE_IMG_FORMAT_ASK.test(s)
+    || /\b(format\s+(?:badlo|badal|change|convert))\b/.test(s);
+}
+

@@ -134,10 +134,9 @@ test('Protect/Unlock: missing, wrong, mixed, and multi-PDF files handled safely'
   assert.equal(secondPdf.status, 'RESOLVED');
   assert.equal((secondPdf.result as any).plan.args.fileIndex, 1);
 
-  // Hello mentions all live tools including Protect PDF and Unlock PDF
+  // Hello stays <= 160 chars and advertises all 11 live tools
   const hello = resolveLocal('hi', NONE, null);
-  assert.match((hello.result as any).message, /Protect PDF/);
-  assert.match((hello.result as any).message, /Unlock PDF/);
+  assert.match((hello.result as any).message, /11 PDF & image tools/);
 
   // Non-PDF lock requests do not misroute to protect_pdf
   const vid = resolveLocal('video lock karo', PDF10, null);
@@ -188,5 +187,5 @@ test('real encryption: protectPdfBytes locks PDF with RC4 128-bit and pdfjs-dist
 });
 
 test('total live tool count check', () => {
-  assert.equal(listTools().length, 10);
+  assert.equal(listTools().length, 11);
 });

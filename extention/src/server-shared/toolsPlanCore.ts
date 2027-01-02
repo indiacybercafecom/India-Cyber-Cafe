@@ -14,7 +14,7 @@
  * Page merge: "only/sirf page 7 aur 8" replaces, "5 bhi" adds, "5 hata do" removes.
  */
 import {
-  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, readGroups, DEFAULT_IMG_ARGS, pagesFromText,
+  RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isConvertibleImageFile, isImageFormatConversion, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, readGroups, DEFAULT_IMG_ARGS, pagesFromText,
   type AgentDecision, type AgentIntentContext, type FileCatalogEntry, type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
   sanitizeEditImageArgs, mergeEditImage, readEditImage,
 } from './toolsText.js';
@@ -412,7 +412,7 @@ export function fileMismatch(
   }
   // Generic mismatch check for newly registered tools (leaves legacy 2-tool behavior unchanged).
   const ranked = listTools()
-    .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.id !== 'edit_image' && t.status !== 'coming_soon')
+    .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.id !== 'edit_image' && t.id !== 'image_converter' && t.status !== 'coming_soon')
     .map(t => ({ t, n: scores.get(t.id) || 0 }))
     .filter(x => x.n > 0)
     .sort((a, b) => b.n - a.n);
@@ -531,6 +531,41 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     for (const p of def.params) if (!onlyPages || p.kind === 'pages') args[p.name] = p.default;
     const plan = sanitizePlan({ tool: def.id, args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
+  }
+
+  // Image Converter: browser-native image format conversions ("jpg to png", "png to webp", "svg to png", "png to ico", etc.).
+  // Runs before Edit Image so pure format conversion goes to Image Converter instead of Edit Image.
+  {
+    const imgs = files.filter(isImageFile);
+    const convImgs = files.filter(isConvertibleImageFile);
+    const pdfs = files.filter(isPdfFile);
+    const hasHeicTiff = /\b(heic|heif|tiff?)\b/.test(s)
+      || imgs.some(f => /\.(heic|heif|tiff?)$/i.test(f.name) || /^image\/(heic|heif|tiff)/i.test(f.type || ''));
+    const convDef = getTool('image_converter');
+    const ask = readEditImage(text, s);
+    const editOps = String(ask.ops || '').split(',').filter(Boolean);
+    const pdfWords = /\b(pdf|pdfs|combine|merge|jodo|jod do|join|together|ek file)\b/.test(s);
+    const wantsConvert = isImageFormatConversion(s);
+    const prevConv = previous?.tool === 'image_converter';
+    const convParamHit = !!(convDef?.params.some(p => p.kind === 'enum' && p.read?.(s)));
+    const isMatteOnly = editOps.length > 0 && editOps.every(o => o === 'bg_fill') && /\b(?:white|black|transparent|safed|kala)\s*(?:bg|background|matte)\b/.test(s);
+    const hasEditOps = editOps.length > 0 && !(wantsConvert && isMatteOnly);
+    const followConv = prevConv && convImgs.length > 0 && !pdfWords && !RE_PDF_ONLY_WORDS.test(s) && !hasEditOps && (wantsConvert || convParamHit);
+    if (convDef && !pdfWords && !RE_PDF_ONLY_WORDS.test(s) && !hasEditOps && ask.action !== 'editor') {
+      if (hasHeicTiff && (wantsConvert || convImgs.length === 0)) {
+        return R('NEEDS_CLARIFICATION', reply('HEIC and TIFF are not supported. Use JPG, PNG, WebP, AVIF, SVG, GIF, BMP or ICO.', true), 'unsupported_image_format');
+      }
+      if (!files.length && wantsConvert && /\b(jpe?g|png|webp|avif|svg|gif|bmp|ico|icon|favicon)\b/.test(s)) {
+        return R('NEEDS_CLARIFICATION', reply(convDef.messages.needInput), 'no_files');
+      }
+      if (followConv || (convImgs.length > 0 && !pdfs.length && wantsConvert)) {
+        const out = mergeTool(convDef, text, files, previous);
+        return R(out.result.kind === 'plan' ? 'RESOLVED' : 'NEEDS_CLARIFICATION', out.result, followConv && !wantsConvert ? 'image_converter_followup' : 'image_converter');
+      }
+      if (imgs.length > 0 && convImgs.length === 0 && wantsConvert) {
+        return R('NEEDS_CLARIFICATION', reply(convDef.messages.wrongInput, true), 'wrong_file_for_image_converter');
+      }
+    }
   }
 
   // Edit Image: one photo + a photo edit ("bg hatao", "50 kb me", "passport size", "watermark lagao ICC").
@@ -710,7 +745,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
 
   // which tools can run on these files?
   // a tool needing more files than attached (Merge PDF with 1 PDF) only counts when asked for by name
-  const candidates = tools.filter(t => (t.id !== 'edit_image' || previous?.tool === 'edit_image') && files.some(t.accepts) && (files.filter(t.accepts).length >= t.input.min || (scores.get(t.id) || 0) > 0));
+  const candidates = tools.filter(t => (t.id !== 'edit_image' || previous?.tool === 'edit_image') && (t.id !== 'image_converter' || previous?.tool === 'image_converter' || (scores.get('image_converter') || 0) > 0) && files.some(t.accepts) && (files.filter(t.accepts).length >= t.input.min || (scores.get(t.id) || 0) > 0));
   let def: ToolDefinition | undefined;
   if (candidates.length === 1) {
     def = candidates[0];

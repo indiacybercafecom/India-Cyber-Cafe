@@ -28,6 +28,13 @@ type Msg =
   | { id: string; role: 'plan'; plan: ToolPlan; state: 'ready' | 'running' | 'done' | 'cancelled'; steps?: ToolPlan[]; files?: Attached[]; fileIds?: string[] }
   | { id: string; role: 'progress'; text: string; done: number; total: number }
   | { id: string; role: 'images'; pages: RenderedPage[]; ext: string; base: string }
+  | {
+      id: string;
+      role: 'converted_images';
+      items: { blob: Blob; url: string; name: string; mime: string; ext: string; sizeBefore: number; sizeAfter: number; note?: string }[];
+      format: string;
+      ext: string;
+    }
   | { id: string; role: 'pdf'; blob: Blob; name: string; pages: number; sizeBefore?: number; sizeAfter?: number }
   | { id: string; role: 'file'; blob: Blob; name: string; meta: string; url?: string };
 
@@ -50,8 +57,8 @@ function downloadBlob(blob: Blob, name: string) {
 
 /** Count "/Type /Page" objects to verify the PDF we wrote has the right page count. */
 
-const HINTS = ['PDF to image', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Edit PDF', 'Page 2 ghumao', 'Page number lagao', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
-const SUGGESTIONS = ['Convert this PDF to images', 'Compress this PDF', 'Protect this PDF with password', 'Unlock this PDF', 'Merge these PDFs', 'Split this PDF into pages'];
+const HINTS = ['PDF to image', 'JPG to PNG', 'PNG to WebP', 'Photos to PDF', 'Merge PDFs', 'Split PDF', 'Compress PDF', 'Edit PDF', 'Page 2 ghumao', 'Page number lagao', 'Protect PDF', 'Unlock PDF', 'Only page 2', 'Page 3 bhi', 'PNG me do', 'Page 5 hata do', 'High quality', 'Ulta order'];
+const SUGGESTIONS = ['Convert this PDF to images', 'Convert JPG to PNG', 'Compress this PDF', 'Protect this PDF with password', 'Unlock this PDF', 'Merge these PDFs', 'Split this PDF into pages'];
 const SLASH_COMMANDS = [
   { cmd: '/ilovepdf', desc: 'All iLovePDF & iLoveIMG tools' },
 ];
@@ -217,6 +224,38 @@ function PlanEditor({ plan, onChange, names = [] }: { plan: ToolPlan; onChange: 
     );
   }
   if (plan.tool === 'edit_image') return <EditImageEditor plan={plan} onChange={onChange} />;
+  if (plan.tool === 'image_converter') {
+    const a = plan.args;
+    const isLossy = a.format === 'jpeg' || a.format === 'webp' || a.format === 'avif';
+    return (
+      <div className="grid grid-cols-1 gap-2 pt-2">
+        <div className="grid grid-cols-5 gap-1">
+          {([['jpeg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['avif', 'AVIF'], ['ico', 'ICO']] as const).map(([v, l]) => (
+            <button key={v} type="button" onClick={() => onChange({ ...plan, args: { ...a, format: v } })}
+              className={`min-h-9 px-1 rounded-xl border text-xs font-semibold transition-colors ${a.format === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {isLossy && (
+          <Toggle value={a.quality} options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]} onChange={v => onChange({ ...plan, args: { ...a, quality: v } })} />
+        )}
+        {a.format === 'jpeg' && (
+          <Toggle value={a.bg === 'black' ? 'black' : 'white'} options={[['white', 'White bg'], ['black', 'Black bg']]} onChange={v => onChange({ ...plan, args: { ...a, bg: v } })} />
+        )}
+        {a.format === 'ico' && (
+          <div className="grid grid-cols-5 gap-1">
+            {([['multi', 'Multi'], ['32', '32'], ['64', '64'], ['128', '128'], ['256', '256']] as const).map(([v, l]) => (
+              <button key={v} type="button" onClick={() => onChange({ ...plan, args: { ...a, icoSize: v } })}
+                className={`min-h-9 px-1 rounded-xl border text-xs font-semibold transition-colors ${a.icoSize === v ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:border-line-strong'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
   return <GenericEditor plan={plan} onChange={onChange} />;
 }
 
@@ -622,6 +661,7 @@ export function ToolsAiChat() {
               return { ...m, state: nextState, fileIds: ids.length ? ids : m.fileIds, files: nextFiles };
             }
             if (m.role === 'images') return { ...m, pages: m.pages.map(pg => ({ ...pg, url: mk(pg.blob) })) };
+            if (m.role === 'converted_images') return { ...m, items: m.items.map(it => ({ ...it, url: mk(it.blob) })) };
             if (m.role === 'file' && m.url) return { ...m, url: mk(m.blob) };
             return m;
           });
@@ -1212,6 +1252,11 @@ export function ToolsAiChat() {
         const produced = [{ id: uid(), file: new File([out.blob], out.name, { type: out.blob.type || 'image/png' }) }];
         registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
         push({ id: outMsgId, role: 'file', blob: out.blob, name: out.name, meta: fmtSize(out.blob.size), url: out.url });
+      } else if (out.kind === 'converted_images') {
+        out.items.forEach(it => urls.current.push(it.url));
+        const produced = out.items.map(it => ({ id: uid(), file: new File([it.blob], it.name, { type: it.mime || it.blob.type || 'image/png' }) }));
+        registerOutputBatch(produced, parentIds, opLabel, outMsgId, plan.tool);
+        push({ id: outMsgId, role: 'converted_images', items: out.items, format: out.format, ext: out.ext });
       } else {
         push({ id: uid(), role: 'bot', text: 'Could not display the result.' });
         patch(msgId, m => (m.role === 'plan' ? { ...m, state: 'ready' } : m));
@@ -1239,6 +1284,16 @@ export function ToolsAiChat() {
     for (const p of pages) {
       downloadBlob(p.blob, `${base}-page-${p.index}.${ext}`);
       await new Promise(r => setTimeout(r, 350));
+    }
+  };
+  const downloadConvertedZip = async (items: { blob: Blob; name: string }[], ext: string) => {
+    try {
+      const { buildConvertedZip } = await import('../utils/tools/imageConverter');
+      const zip = await buildConvertedZip(items, `converted-${ext}.zip`);
+      downloadBlob(zip.blob, zip.name);
+      showToast(`Downloaded ${zip.count} images as ZIP`);
+    } catch {
+      showToast('Could not create ZIP file.', 'error');
     }
   };
 
@@ -1406,6 +1461,48 @@ export function ToolsAiChat() {
                 </div>
               </div>
             );
+            if (m.role === 'converted_images') return (
+              <div key={m.id} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-navy text-sm">{m.items.length} converted images <span className="font-medium text-slate-500 tabular">· {fmtSize(m.items.reduce((t, p) => t + p.blob.size, 0))}</span></p>
+                  {m.items.length > 1 && (
+                    <button type="button" className="btn-outline !py-1.5 !px-3 text-xs" onClick={() => void downloadConvertedZip(m.items, m.ext)}>
+                      <IconRenderer name="download" className="w-3.5 h-3.5" /> Download All (ZIP)
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {m.items.map((it, idx) => (
+                    <div key={`${it.name}-${idx}`} className="rounded-2xl border border-line bg-white p-2 shadow-sm flex flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-1 px-0.5">
+                        <span className="badge bg-surface-muted text-navy border border-line tabular text-[10px]">{fmtSize(it.sizeAfter)}</span>
+                        <span className="text-[10px] font-semibold text-slate-500 uppercase">{it.ext}</span>
+                      </div>
+                      <div role="button" tabIndex={0} title="View" onClick={() => openImgFile(it)}
+                        onKeyDown={e => { if (e.key === 'Enter') openImgFile(it); }}
+                        className="aspect-square bg-surface-muted rounded-xl overflow-hidden flex items-center justify-center cursor-zoom-in p-1">
+                        <img src={it.url} alt={it.name} className="max-w-full max-h-full object-contain" />
+                      </div>
+                      <div className="flex items-center justify-between gap-1 px-0.5">
+                        <span className="text-[11px] font-medium text-navy truncate" title={it.name}>{it.name}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {it.ext !== 'ico' && (
+                            <button type="button" onClick={() => { setPendingEditImage({ file: new File([it.blob], it.name, { type: it.mime || it.blob.type }), args: {}, tab: 'select' }); navigate('/tools/image/edit-image'); }}
+                              className="w-7 h-7 rounded-full border border-line text-navy flex items-center justify-center hover:bg-surface-muted transition" title="Open in editor" aria-label={`Edit ${it.name}`}>
+                              <IconRenderer name="image" className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button type="button" onClick={() => downloadBlob(it.blob, it.name)}
+                            className="w-7 h-7 rounded-full bg-primary/10 text-navy flex items-center justify-center hover:bg-primary transition" title="Download" aria-label={`Download ${it.name}`}>
+                            <IconRenderer name="download" className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
             if (m.role === 'file') return (
               <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
                 {m.url && /^image\//.test(m.blob.type)
@@ -1416,7 +1513,7 @@ export function ToolsAiChat() {
                   <span className="block font-semibold text-navy truncate">{m.name}</span>
                   <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.meta}</span>
                 </span>
-                {m.url && /^image\//.test(m.blob.type) && (
+                {m.url && /^image\//.test(m.blob.type) && !/\.ico$/i.test(m.name) && (
                   <button type="button" onClick={() => { setPendingEditImage({ file: new File([m.blob], m.name, { type: m.blob.type }), args: {}, tab: 'select' }); navigate('/tools/image/edit-image'); }}
                     className="h-10 px-3 rounded-full border border-green-300 text-xs font-semibold text-navy hover:bg-white transition shrink-0" title="Open in editor">
                     Open in editor

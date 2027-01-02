@@ -32,6 +32,7 @@ const STATIC_TITLES: Record<string, string> = {
   '/tools/pdf/edit-pdf': 'Edit PDF',
   '/tools/image/image-to-pdf': 'Images to PDF',
   '/tools/image/edit-image': 'Edit Image',
+  '/tools/image/image-converter': 'Image Converter',
   '/login': 'Login',
   '/auth/google-start': 'Sign in with Google',
   '/register': 'Create Account',

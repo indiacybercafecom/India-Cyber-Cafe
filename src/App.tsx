@@ -77,6 +77,7 @@ const ProtectPdf = lazy(() => import('./pages/tools/ProtectPdf'));
 const UnlockPdf = lazy(() => import('./pages/tools/UnlockPdf'));
 const EditPdf = lazy(() => import('./pages/tools/EditPdf'));
 const EditImage = lazy(() => import('./pages/tools/EditImage'));
+const ImageConverter = lazy(() => import('./pages/tools/ImageConverter'));
 
 // Preload function
 const preloadPages = () => {
@@ -561,6 +562,7 @@ function AppContent() {
             <Route path="/tools/image" element={<ImageTools />} />
             <Route path="/tools/image/image-to-pdf" element={<ImageToPdf />} />
             <Route path="/tools/image/edit-image" element={<EditImage />} />
+            <Route path="/tools/image/image-converter" element={<ImageConverter />} />
             <Route path="/price-list" element={<PriceList services={services} products={products} categories={productCategories} />} />
             <Route path="/forms-documents" element={<FormsDocuments />} />
             <Route path="/forms-documents/:categorySlug/:pdfSlug" element={<FormsDocumentDetail />} />

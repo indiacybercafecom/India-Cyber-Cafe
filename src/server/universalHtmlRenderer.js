@@ -1463,6 +1463,7 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
             { name: 'Unlock PDF', path: '/tools/pdf/unlock-pdf', desc: 'Remove password protection from a PDF in your browser' },
             { name: 'Edit PDF', path: '/tools/pdf/edit-pdf', desc: 'Add text, signature, page numbers, rotate, delete and reorder PDF pages in your browser' },
             { name: 'Free Image Tools', path: '/tools/image', desc: 'Browser-based photo and image utilities with zero server uploads' },
+            { name: 'Image Converter', path: '/tools/image/image-converter', desc: 'Convert JPG, PNG, WebP, AVIF, SVG, GIF, BMP and ICO images privately in your browser' },
             { name: 'Edit Image', path: '/tools/image/edit-image', desc: 'Crop, resize, rotate, filters, text, blur, watermark and background for photos in your browser' },
             { name: 'Images to PDF Converter', path: '/tools/image/image-to-pdf', desc: 'Combine JPG, PNG, and WebP photos into a single A4 or fit-size PDF' },
             { name: 'About India Cyber Cafe', path: '/about', desc: 'Company mission, Singrauli operational hub, team ethics, and citizen service commitment' },
@@ -1702,6 +1703,7 @@ export function renderUniversalPage(rawPath, baseUrl = PRODUCTION_DOMAIN, appRoo
                 { href: '/tools/pdf/compress-pdf', title: 'Compress PDF', desc: 'Make a PDF smaller.' },
             ],
             '/tools/image': [
+                { href: '/tools/image/image-converter', title: 'Image Converter', desc: 'Convert JPG, PNG, WebP, AVIF, SVG, GIF, BMP & ICO.' },
                 { href: '/tools/image/edit-image', title: 'Edit Image', desc: 'Crop, resize, rotate, filters, text, blur, watermark, background.' },
                 { href: '/tools/image/image-to-pdf', title: 'Images to PDF', desc: 'Combine photos into one PDF file.' },
             ],

@@ -7,6 +7,7 @@ export type ExtToolId =
   | 'pdf-to-office'
   | 'protect-pdf'
   | 'unlock-pdf'
+  | 'image-converter'
   | 'edit-image'
   | 'image-to-pdf';
 
@@ -101,7 +102,16 @@ export const EXT_TOOL_CATALOG: ExtCatalogItem[] = [
     icon: 'unlock',
     route: '/tools/pdf/unlock-pdf',
   },
-  // Image Tools (2 real)
+  // Image Tools (3 real)
+  {
+    id: 'image-converter',
+    toolId: 'image-converter',
+    category: 'image',
+    title: 'Image Converter',
+    description: 'Convert JPG, PNG, WebP, AVIF, SVG, GIF, BMP & ICO.',
+    icon: 'image',
+    route: '/tools/image/image-converter',
+  },
   {
     id: 'edit-image',
     toolId: 'edit-image',

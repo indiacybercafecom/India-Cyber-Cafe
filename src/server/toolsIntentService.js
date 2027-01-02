@@ -57,6 +57,7 @@ Rules:
 - pages_mode: "only/sirf/bas/just page 7 and 8" -> replace; "page 5 bhi / also 5 / add 5" -> add; "page 3 hatao / remove 3 / except 3 / 3 chhod ke" -> remove.
 - Keep the same tool as the current settings unless the user clearly asks for another one.
 - edit_image (ONE photo): put only what this message asks (bgRemove, bgFill, wmText, text, maxKB, preset, rotate, bw, filter...). Copy watermark / text words exactly. action editor only for hand work (crop, draw, hide a face).
+- image_converter (1+ browser-native images: JPG, PNG, WebP, AVIF, SVG, GIF, BMP, ICO): set format (jpeg/png/webp/avif/ico), quality (low/medium/high), bg (white/black/transparent), icoSize (multi/32/64/128/256). Use only for image format conversion (not PDF, not HEIC/TIFF).
 - images_to_pdf settings: pageSize ("same as image", "image jitna", "no margin" -> fit; "A4" -> a4), orientation, order, sequence.
 - sequence = custom photo order as uploaded photo numbers, e.g. "photo 3 ko pehle" with 4 photos -> "3,1,2,4"; "2 aur 3 swap" -> "1,3,2,4". Only when the message changes the order.
 - Words like "page size", "page order" with photos attached are images_to_pdf settings, NOT PDF pages.${agentRules}

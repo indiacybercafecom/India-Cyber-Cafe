@@ -1,0 +1,633 @@
+=====================================================================
+ INDIA CYBER CAFE - /tools PAR NAYA TOOL ADD KARNE KA COMPLETE PLAN
+ (Local-first AI chat + clean tool page + full testing)
+ Repo : github.com/indiacybercafecom/India-Cyber-Cafe
+ Site : https://b.indiacybercafe.com/tools
+ Date : 1 Jan 2027
+=====================================================================
+
+Is file me 3 cheezein hain:
+  PART A - One-time upgrade (ek baar karo, phir har tool aasaan)
+  PART B - Har naye tool ka step-by-step checklist
+  PART C - Testing (engine, AI chat har possibility, UI, build)
+
+Example ke liye poori file me naya tool "Compress PDF" (id: compress_pdf)
+liya gaya hai. Apne tool ke hisaab se naam badal lena.
+
+
+---------------------------------------------------------------------
+ SABSE ZAROORI RULE (PAGE DESIGN)
+---------------------------------------------------------------------
+
+1. Naye tool ke page ke NICHE ye sections BILKUL NAHI banenge:
+     - "About <Tool>"
+     - "How to use <Tool>"
+     - "Frequently Asked Questions"
+     - "Related Tools & Resources"
+   Matlab naye page par <ToolSeoSections /> component use NAHI hoga.
+
+2. Naya page sirf itna dikhaye:
+     - Breadcrumb (chhota, upar)
+     - Heading + 1 line subtitle
+     - Upload box (DropZone)
+     - Settings (options)
+     - Result / Download
+     - Privacy note ("file aapke phone me hi process hoti hai")
+   Bas. Kuch faltu nahi.
+
+3. SEO ke liye sirf <ToolSeoMeta /> (title, description, meta tags)
+   rahega. Ye page par dikhta nahi, sirf Google ke liye hai.
+   Structured data me bhi FAQ/HowTo schema mat daalo, kyunki page par
+   wo content nahi hai (Google mismatch ko penalise karta hai).
+
+4. Kaam sirf naye tool par hoga. PDF to Image aur Images to PDF ke
+   purane pages, unke SEO sections, unka code - jaise hain waise
+   rahenge. Koi refactor jo unka behaviour badle, wo mat karo.
+   (Neeche jo bhi "generic" code bana rahe ho, wo purane tools ke liye
+   BILKUL same output dena chahiye - ye tests se verify hoga.)
+
+
+=====================================================================
+ PART A - ONE-TIME UPGRADE (future tools ke liye foundation)
+=====================================================================
+
+Abhi code me registry (src/server/toolsRegistry.ts) hai, lekin kai
+jagah sirf 2 tools hardcoded hain. Naya tool aayega to ye jagah toot
+jaayengi. Pehle inhe generic banao.
+
+A1. toolsText.ts - ToolId aur ToolPlan
+------------------------------------------------
+Abhi:
+  export type ToolId = 'pdf_to_image' | 'images_to_pdf';
+  export type ToolPlan =
+    | { tool: 'pdf_to_image'; args: PdfToImageArgs }
+    | { tool: 'images_to_pdf'; args: ImagesToPdfArgs };
+
+Karo:
+  - ToolId me naya id jodo: 'compress_pdf'
+  - Naya args type: CompressPdfArgs { level: 'low'|'medium'|'high'; fileIndex: number }
+  - ToolPlan union me: | { tool: 'compress_pdf'; args: CompressPdfArgs }
+  - Ek generic type bhi rakho jo unknown tool ko handle kare:
+      export type AnyToolPlan = { tool: ToolId; args: Record<string, string|number> };
+    Generic UI code AnyToolPlan use karega, purana code apne specific types.
+
+A2. toolsRegistry.ts - ToolDefinition me naye fields
+------------------------------------------------
+ToolDefinition interface me ye OPTIONAL fields jodo (optional isliye
+taaki purane 2 tools bina badle chalte rahein):
+
+  category?: 'pdf' | 'image' | 'text' | 'other';
+  slug?: string;                 // 'compress-pdf'
+  route?: string;                // '/tools/pdf/compress-pdf'
+  outputKind?: 'images' | 'pdf' | 'zip' | 'text' | 'image';
+  limits?: { maxFiles: number; maxSizeMB: number; maxPages?: number };
+  examples?: string[];           // Hinglish/English/Hindi commands (tests + chips)
+  status?: 'live' | 'coming_soon';
+  accept?: string;               // file input accept: 'application/pdf,.pdf'
+  hideSeoSections?: boolean;     // naye tools ke liye hamesha true
+
+Param me ek optional field:
+  ui?: 'toggle' | 'text' | 'pages' | 'number';  // PlanEditor kaunsa control dikhaye
+  labels?: Record<string,string>;              // enum value -> button text
+
+A3. ToolsAiChat.tsx - generic PlanEditor
+------------------------------------------------
+Problem: line ~64 par
+  if (plan.tool === 'pdf_to_image') {...} else { images_to_pdf editor }
+Naya tool else me gir jaayega aur galat editor + galat args banenge.
+
+Fix:
+  function PlanEditor({ plan, onChange }) {
+    if (plan.tool === 'pdf_to_image')  return <OldPdfEditor .../>;   // purana code same
+    if (plan.tool === 'images_to_pdf') return <OldImagesEditor .../>; // purana code same
+    return <GenericEditor plan={plan} onChange={onChange} />;         // naye tools
+  }
+
+  GenericEditor: getTool(plan.tool).params par loop:
+    - kind 'enum'  -> <Toggle options={values.map(v => [v, p.label(v)])} />
+    - kind 'pages' -> text input (same as pdf editor ka)
+    - kind 'turns' -> skip (chat se hi set hota hai)
+  Is tarah purane tools ka UI 1 pixel bhi nahi badlega.
+
+A4. ToolsAiChat.tsx - pickTool default args
+------------------------------------------------
+Abhi line ~285 par default args hardcoded hain.
+Fix:
+  const def = getTool(tool);
+  const plan = prev ?? { tool, args: defaultArgs(def) };
+defaultArgs() registry me already hai. Purane tools ke defaults wahi
+hain (jpeg/high/all/0 aur a4/auto/as_uploaded) - test se confirm karo.
+
+A5. ToolsAiChat.tsx - quick buttons (offerButtons)
+------------------------------------------------
+Abhi line ~373 par 2 buttons fixed.
+Fix:
+  {listTools().filter(t => t.status !== 'coming_soon').map(t => (
+    <button key={t.id} className="btn-outline" onClick={() => pickTool(t.id)}>
+      <IconRenderer name={t.ui.icon} className="w-4 h-4" /> {t.ui.button}
+    </button>
+  ))}
+Tools 5 se zyada ho jaayein to: jo files attach hain unke hisaab se
+sirf matching tools dikhao (t.accepts(file)).
+
+A6. ToolsAiChat.tsx - file input accept
+------------------------------------------------
+Chat ka + button sab tools ki files le sake:
+  accept = unique(listTools().map(t => t.accept).filter(Boolean)).join(',')
+
+A7. toolHandlers.ts - naye output kinds
+------------------------------------------------
+ToolOutput me abhi sirf 'images' aur 'pdf'. Jodo (jo chahiye wahi):
+  | { kind: 'zip';   blob: Blob; name: string; count: number; warning?; toast }
+  | { kind: 'text';  text: string; name: string; warning?; toast }
+  | { kind: 'image'; blob: Blob; name: string; url: string; warning?; toast }
+Compress PDF ke liye 'pdf' kind hi kaafi hai, bas ek extra optional
+field: sizeBefore, sizeAfter (taaki "2.4 MB -> 780 KB (68% chhota)" dikhe).
+
+ToolsAiChat.tsx run() me (line ~314):
+  if / else if se har kind handle karo. Unknown kind aaye to error
+  message: "Result dikhane me dikkat aayi." - crash nahi.
+
+A8. Lazy loading (page fast rahe)
+------------------------------------------------
+Har naye tool ka handler alag file me:
+  src/utils/tools/compressPdf.ts
+toolHandlers.ts me:
+  registerToolHandler('compress_pdf', async (plan, ctx) =>
+    (await import('./tools/compressPdf')).run(plan, ctx));
+Isse /tools page open karte waqt compress ka code download nahi hoga,
+sirf jab user compress chalayega tab. 20 tools ho jaayein tab bhi page
+halka rahega.
+
+A9. Web Worker (low-end phone par freeze na ho)
+------------------------------------------------
+Heavy tools (compress, OCR, bade PDF) ko worker me chalao:
+  src/utils/tools/compressPdf.worker.ts
+  new Worker(new URL('./compressPdf.worker.ts', import.meta.url), { type: 'module' })
+Worker se progress message bhejo -> ctx.onProgress().
+Cancel button ke liye worker.terminate().
+Purane 2 tools ko worker me shift karna ZAROORI NAHI (rule 4).
+
+A10. toolsPlanCore.ts - hardcoded logic
+------------------------------------------------
+a) fileMismatch() (line ~237): pdf_to_image / images_to_pdf scores
+   hardcoded hain. Purane message same rakhne hain, isliye:
+     - purani 2-tool logic waise hi rehne do
+     - uske BAAD ek generic check jodo:
+       agar sabse zyada score wala tool naya hai aur
+       !files.some(def.accepts) -> def.messages.wrongInput return karo
+b) mergeTool() special cases (line ~377-410, ~477-500): sirf purane
+   tools ke liye hain. Naye tool ke liye koi special case mat likho;
+   agar zaroorat pade to registry me hook do:
+     resolve?: (s, files, prev) => Partial<args> | undefined
+c) "2 tools" wali lines jaise:
+     const names = listTools().map(t => t.name).join(' and ');
+   3+ tools par "A, B and C" format karo (helper: joinNames()).
+
+A11. toolsIntentService.ts - Gemini prompt auto-generate
+------------------------------------------------
+BAHUT ZAROORI. Abhi SYSTEM_INSTRUCTION me likha hai:
+  "Available tools right now: pdf_to_image ... and images_to_pdf ... Nothing else."
+  "(Word, Excel, ZIP, video, compress, merge, edit, OCR, etc.) ... coming soon"
+Compress add karoge aur ye nahi badla to Gemini bolega "coming soon"!
+
+Fix:
+  const live = listTools().filter(t => t.status !== 'coming_soon');
+  const toolLines = live.map(t => `- ${t.id}: ${t.description} Needs ${t.inputLabel}.`).join('\n');
+  const soon = COMING_SOON_WORDS.filter(w => !live.some(t => t.aliases.some(a => a.includes(w))));
+  SYSTEM_INSTRUCTION = `...Available tools:\n${toolLines}\nNothing else.
+  If they ask for ${soon.join(', ')} -> reply "coming soon".`;
+Aur: export type ToolName = ToolId | 'reply';  (manual union hatao)
+
+Prompt ko function me rakho (buildSystemInstruction()) taaki test
+me check kar sako ki naya tool prompt me hai.
+
+A12. Server cache (Gemini calls kam)
+------------------------------------------------
+Client par askedOnce cache hai. Server par bhi ek LRU cache:
+  key = normalised message + file types + current plan
+  value = validated action
+  size 500, TTL 24 ghante
+Cyber cafe me log same baatein baar baar likhte hain, isse Gemini
+kharcha aur delay dono kam.
+
+A13. Chat se seekhna (local rate badhana)
+------------------------------------------------
+Jo message Gemini tak gaya (UNRESOLVED), use server par log karo
+(sirf text + tool result, file ka content kabhi nahi, koi naam/phone nahi):
+  data/tools_unresolved.json  (last 1000)
+Har hafte dekho -> naye intentPatterns/synonyms banao ->
+toolsCorpus.test.ts me line jodo. Dheere dheere local rate 95%+.
+DATA_RETENTION_SCHEDULE.md me is file ki retention (30 din) likho.
+
+A14. Build ka dhyaan
+------------------------------------------------
+tsconfig.server.json ka outDir "." hai, matlab src/server/*.ts ki
+compiled .js copies wahi folder me banti hain aur production me
+"node server.js" YAHI .js files chalata hai.
+  -> .ts badlo to hamesha: npm run build:server
+  -> .js files bhi commit/deploy karo
+  -> Warna server purana registry use karega aur naye tool ka
+     message Gemini/validator reject kar dega.
+Ek check script bana lo (package.json):
+  "check:server-js": "tsc -p tsconfig.server.json && git diff --exit-code src/server/*.js"
+
+
+=====================================================================
+ PART B - HAR NAYE TOOL KA CHECKLIST (example: Compress PDF)
+=====================================================================
+
+B1. Tool decide karo (likh lo)
+  - Input      : 1 PDF (max 50 MB)
+  - Output     : 1 PDF (chhota)
+  - Settings   : level = low | medium | high  (default medium)
+  - Browser me ho sakta hai? Haan (pdf-lib / pdfjs + canvas re-encode)
+  - Server par file jaayegi? NAHI. Kabhi nahi.
+
+B2. toolsText.ts
+  - ToolId me 'compress_pdf'
+  - CompressPdfArgs type
+  - ToolPlan union
+  - Setting reader: export function readLevel(s) {
+      if (/\b(zyada|jyada|bahut|max|high|strong|kam se kam size|smallest)\b/.test(s)) return 'high';
+      if (/\b(thoda|halka|light|low|quality mat|quality kharab mat)\b/.test(s)) return 'low';
+      if (/\b(medium|normal|beech|balanced)\b/.test(s)) return 'medium';
+    }
+
+B3. toolsRegistry.ts - definition
+  export const COMPRESS_PDF: ToolDefinition = {
+    id: 'compress_pdf',
+    name: 'Compress PDF',
+    aliases: ['compress pdf','pdf chhota','pdf ka size kam','reduce pdf size','pdf size ghatao'],
+    description: 'Reduce the file size of ONE PDF.',
+    accepts: isPdfFile,
+    accept: 'application/pdf,.pdf',
+    inputLabel: 'a PDF',
+    input: { min: 1, single: true },
+    outputs: ['pdf'],
+    outputKind: 'pdf',
+    operations: ['compress'],
+    category: 'pdf',
+    slug: 'compress-pdf',
+    route: '/tools/pdf/compress-pdf',
+    limits: { maxFiles: 1, maxSizeMB: 50 },
+    status: 'live',
+    hideSeoSections: true,
+    params: [
+      { name: 'level', kind: 'enum', values: ['low','medium','high'], default: 'medium',
+        description: 'low = best quality, high = smallest size.', read: readLevel,
+        label: v => v === 'high' ? 'Smallest size' : v === 'low' ? 'Best quality' : 'Balanced' },
+    ],
+    intentPatterns: [
+      /\b(compress|compres|kompress)\b/,
+      /\b(size|saiz)\s*(kam|chhota|chota|ghata|ghatao|reduce|less)\b/,
+      /\b(chhota|chota|halka)\s*(karo|kar do|kardo|bana do|banao)\b/,
+      /\b(kb|mb)\s*(me|mein|tak|under|se kam)\b/,
+    ],
+    synonyms: /\b(compress|size|chhota|chota|halka|kb|mb|reduce)\b/,
+    messages: {
+      needInput: 'Compress PDF needs a PDF file. Attach one with +.',
+      wrongInput: 'These are photos, not a PDF. To make a PDF first, type "make PDF".',
+    },
+    ui: { button: 'Compress PDF', icon: 'minimize' },
+    examples: ['pdf compress karo','pdf ka size kam karo','isko chhota kar do',
+               'pdf 200 kb me chahiye','reduce pdf size','पीडीएफ छोटी करो','zyada compress karo'],
+  };
+  registerTool(COMPRESS_PDF);
+
+  DHYAAN: "merge/combine/jodo" pattern images_to_pdf ka hai. Compress
+  ke patterns me "pdf bana" jaisa kuch mat daalo, warna purana tool
+  galat pick hoga. (Test C2 me cross-check hai.)
+
+  "200 kb me chahiye" jaisa target size: pehle version me target ko
+  level me map karo (<300KB -> high, <1MB -> medium). Exact KB target
+  baad me.
+
+B4. Handler
+  src/utils/tools/compressPdf.ts:
+    export async function run(plan, ctx): Promise<ToolOutput> {
+      const src = ctx.files[plan.args.fileIndex];
+      if (!src) throw new Error('PDF not found. Attach it again with +.');
+      if (src.size > 50*1024*1024) throw new Error('PDF is too big. Max 50 MB.');
+      ctx.onProgress('Compressing', 0, 0);
+      const blob = await compressInWorker(src, plan.args.level, (d,t)=>ctx.onProgress('Compressing', d, t));
+      const saved = 1 - blob.size / src.size;
+      return {
+        kind: 'pdf', blob, name: baseName(src.name) + '-compressed.pdf', pages,
+        sizeBefore: src.size, sizeAfter: blob.size,
+        warning: saved < 0.05 ? 'This PDF is already small. Size did not go down much.' : undefined,
+        toast: `PDF ${Math.round(saved*100)}% smaller`,
+      };
+    }
+  Edge cases handler me:
+    - password wali PDF -> 'This PDF is password protected.'
+    - corrupt PDF      -> 'This PDF could not be opened. Please check the file.'
+    - compressed file original se BADI nikle -> original hi wapas do + message
+    - 0 page PDF       -> error message
+
+B5. toolHandlers.ts
+  registerToolHandler('compress_pdf', async (plan, ctx) =>
+    (await import('./tools/compressPdf')).run(plan, ctx));
+
+B6. Tool page (CLEAN - bina SEO sections)
+  src/pages/tools/CompressPdf.tsx (alag file, lazy route):
+
+    export default function CompressPdf() {
+      const seoPage = getToolSeoPage('/tools/pdf/compress-pdf')!;
+      return (
+        <div className="space-y-6 sm:space-y-8 max-w-4xl mx-auto">
+          <ToolSeoMeta page={seoPage} />        {/* sirf meta, dikhta nahi */}
+          <ToolBreadcrumbs page={seoPage} />
+          <PageHeader title="Compress PDF" subtitle="PDF ka size kam karein, phone me hi." />
+          <DropZone accept="application/pdf,.pdf" ... />
+          {file && <LevelOptions />}
+          {file && <CompressButton />}
+          {result && <ResultCard before after download />}
+          <PrivacyNote />
+          {/* YAHAN <ToolSeoSections /> NAHI HAI - jaan bujh ke */}
+        </div>
+      );
+    }
+
+  ToolBreadcrumbs, PageHeader, DropZone, PrivacyNote, ToolSeoMeta ko
+  Tools.tsx se export karo (ya src/components/tools/ me shift karo)
+  taaki naya page reuse kar sake. ToolSeoSections export karne ki
+  zaroorat hi nahi.
+
+  seoContent.ts me entry: sirf path, title, description, keywords,
+  heading, subtitle, breadcrumbs. summary/highlights/steps/faqs/
+  relatedLinks ko KHAALI rakho:  highlights: [], faqs: [], steps: [],
+  relatedLinks: []. (Agar ToolSeoPage type me ye required hain to
+  empty array do.)
+  buildToolStructuredData(): agar faqs/steps khaali hain to FAQPage /
+  HowTo schema mat banao, sirf WebApplication schema.
+
+B7. Route
+  src/App.tsx:
+    const CompressPdf = lazy(() => import('./pages/tools/CompressPdf'));
+    <Route path="/tools/pdf/compress-pdf" element={<CompressPdf />} />
+  SPA fallback server par already hai - check karo ki direct URL
+  refresh par 404 na aaye.
+
+B8. Listing cards
+  Tools.tsx me PdfTools() ki CardGrid me naya card:
+    { id: 'compress-pdf', title: 'Compress PDF', description: 'Make a PDF smaller.', icon: 'minimize', to: '/tools/pdf/compress-pdf' }
+  comingSoon('pdf-soon') wala card rehne do ya hata do - tumhari marzi.
+  /tools main page ka card "PDF Tools" ka description update kar sakte
+  ho: 'Convert and compress PDF files.'
+  (PdfTools page ke niche jo purana ToolSeoSections hai wo purane
+  page ka hai - rule 4 ke hisaab se chhedo mat. Agar chahte ho ki wo
+  bhi hat jaaye to alag se bolna.)
+
+B9. Sitemap
+  - public/sitemap.xml me <url><loc>https://b.indiacybercafe.com/tools/pdf/compress-pdf</loc></url>
+  - src/server/sitemapService.ts aur scripts/generate-seo-files.ts me
+    agar tool routes list hai to wahan bhi.
+  - Behtar: routes registry (route field) se generate karo, taaki
+    agle tool par bhoolna na pade.
+
+B10. Icon
+  IconRenderer me 'minimize' icon na ho to Icons.tsx me add karo.
+  Unknown icon par fallback icon dikhe - blank nahi.
+
+B11. Limits aur messages (simple English, chhote)
+  - Size limit cross -> 'PDF is too big. Max 50 MB.'
+  - Galat file -> registry ka wrongInput
+  - File nahi -> needInput
+  Sab messages max 2 chhote sentences.
+
+
+=====================================================================
+ PART C - TESTING (sab tarah se)
+=====================================================================
+
+Commands:
+  npm run test:tools-ai      (engine + AI chat tests)
+  npm run build              (vite + server build)
+  npm run build:server       (.js copies update)
+  npx tsc --noEmit           (type errors)
+
+Nayi test file banao: src/server/toolsNewTool.test.ts
+package.json me "test:tools-ai" script me ye file jodo.
+
+---------------------------------------------------------------------
+C1. Registry tests
+---------------------------------------------------------------------
+  [ ] getTool('compress_pdf') mil raha hai
+  [ ] listTools() me 3 tools, order: purane 2 pehle
+  [ ] defaultArgs(COMPRESS_PDF) = { level: 'medium', fileIndex: 0 }
+  [ ] defaultArgs(PDF_TO_IMAGE) = { format:'jpeg', quality:'high', pages:'all', fileIndex:0 }  (purana same)
+  [ ] defaultArgs(IMAGES_TO_PDF) = { pageSize:'a4', orientation:'auto', turns:'', order:'as_uploaded' } (purana same)
+  [ ] geminiToolDeclarations() me compress_pdf hai, level enum ke saath
+  [ ] buildSystemInstruction() me "compress_pdf" hai aur "compress"
+      coming-soon list me NAHI hai
+  [ ] har tool ka examples[] non-empty, ui.button, ui.icon, messages set
+
+---------------------------------------------------------------------
+C2. Local engine - AI CHAT HAR POSSIBILITY (sabse important)
+---------------------------------------------------------------------
+Har case me check: status (RESOLVED / NEEDS_CLARIFICATION / UNRESOLVED),
+tool, args. Aur mocked Gemini calls = 0 (jab tak case UNRESOLVED na ho).
+
+Files fixtures:
+  PDF10  = 1 PDF, 10 pages, 2.4 MB
+  PDF2   = 2 PDFs
+  IMG3   = 3 photos
+  MIX    = 1 PDF + 2 photos
+  TXT    = 1 .txt file
+  NONE   = koi file nahi
+
+(a) Seedhi request - languages/spellings (PDF10 ke saath -> compress_pdf, RESOLVED)
+  English : "compress pdf", "compress this pdf", "reduce pdf size",
+            "make it smaller", "reduce file size", "shrink pdf"
+  Hinglish: "pdf compress karo", "pdf ka size kam karo", "isko chhota kar do",
+            "size ghatao", "pdf halki karo", "file chhoti karni hai"
+  Typos   : "compres pdf", "kompress karo", "pdf chota kro", "saiz kam kro",
+            "compresss", "pfd compress"
+  Hindi   : "पीडीएफ छोटी करो", "पीडीएफ का साइज कम करो", "फाइल कंप्रेस करो"
+  Mixed   : "bhai ye pdf 200 kb me chahiye form bharna hai",
+            "pdf bahut badi hai upload nahi ho rahi"  (<- ye UNRESOLVED ho
+            sakta hai; decide karo local pakde ya Gemini - test me likh do)
+  KB/MB   : "200 kb me", "1 mb se kam", "under 500kb", "100kb tak"
+            -> level mapping check
+
+(b) Settings (level)
+  "zyada compress karo" -> high
+  "quality kharab mat karna" -> low
+  "normal" / "medium" -> medium
+  "sabse chhota" -> high
+  "thoda sa compress" -> low
+
+(c) Follow-up / multi-turn (commitTurn se chain)
+  ["pdf compress karo", "aur zyada"]            -> level medium -> high
+  ["pdf compress karo", "nahi thoda kam"]       -> high/medium -> low
+  ["compress karo high", "pehle wali setting"]  -> previous plan wapas
+  ["pdf ko jpg me", "nahi compress karo"]       -> tool switch pdf_to_image -> compress_pdf
+  ["compress karo", "png me chahiye"]           -> tool switch pdf_to_image, format png
+  ["compress karo", "page 2"]                   -> compress pages nahi leta:
+                                                   NEEDS_CLARIFICATION ya pdf_to_image? decide karo aur test likho
+  ["compress karo", "ok", "haan chalao"]        -> same plan, koi change nahi
+  ["compress karo", "cancel"]                   -> readCommand cancel ka behaviour same
+
+(d) Galat file / missing file
+  NONE  + "pdf compress karo"   -> NEEDS_CLARIFICATION, needInput message
+  IMG3  + "compress karo"       -> wrongInput (photos, not PDF)
+                                   (BAAD me image compress tool aaye to ye badlega)
+  TXT   + "compress"            -> wrongInput
+  PDF2  + "compress karo"       -> kaunsi? fileIndex 0 ya "dusri wali" -> 1
+  PDF2  + "dusri pdf compress karo" -> fileIndex 1
+  MIX   + "compress"            -> PDF pick ho (fileIndex sahi)
+  MIX   + "photos ki pdf bana do" -> images_to_pdf (purana, same)
+
+(e) Purane tools par ASAR NAHI (regression - zaroori)
+  [ ] toolsCorpus.test.ts + toolsPlanCore.test.ts + toolsEngine.test.ts
+      bina ek line badle PASS hone chahiye.
+  [ ] Ye messages ab bhi purane tool par jaayein:
+        "pdf ko jpg me convert karo"   -> pdf_to_image
+        "photos ki pdf bana do"        -> images_to_pdf
+        "combine karo" (IMG3)          -> images_to_pdf
+        "merge karo" (IMG3)            -> images_to_pdf
+        "page 2 png me"                -> pdf_to_image
+        "hd me chahiye"                -> pdf_to_image quality high
+        (DHYAAN: "quality kam karo" pdf_to_image ka hai - compress par na jaaye!
+         "size" word ko compress ka strong signal banao, "quality" ko nahi.)
+  [ ] Conflict words test: "quality", "chhota", "kam", "size", "halka"
+      har ek ko PDF10 aur IMG3 dono ke saath chalao, expected likho.
+
+(f) Unsupported / coming soon / random
+  "word me convert karo"        -> coming soon reply (local ya Gemini)
+  "excel banao"                 -> coming soon
+  "video compress karo"         -> coming soon (video nahi hai)
+  "hello" / "hi" / "kya kar sakte ho" -> help reply, sab LIVE tools ke naam
+                                  (3 tools: "PDF to Image, Images to PDF and Compress PDF")
+  "" (khaali) / "....." / emoji -> crash nahi, help reply
+  1000+ characters ka message   -> crash nahi, trim
+  script/HTML "<script>alert(1)</script>" -> text ki tarah dikhe, run na ho
+
+(g) UNRESOLVED -> Gemini path (Gemini mocked at fetch)
+  [ ] Sirf UNRESOLVED message par 1 call
+  [ ] Same message dobara -> 0 call (askedOnce cache)
+  [ ] Server cache: do alag clients, same message -> 1 call
+  [ ] Gemini returns { tool:'compress_pdf', args:{ level:'high' } } -> plan OK
+  [ ] Gemini returns { tool:'compress_pdf', args:{ level:'ultra' } } -> invalid
+      enum, default 'medium' (sanitizePlan)
+  [ ] Gemini returns { tool:'unknown_tool' } -> reply, crash nahi
+  [ ] Gemini returns compress_pdf lekin files = IMG3 -> checkPlan wrongInput
+  [ ] Gemini returns reply in Hindi -> (prompt kehta hai English) - validator
+      ya test sirf log kare
+  [ ] Gemini timeout (20s) -> local fallback message, UI atke nahi
+  [ ] Gemini 429/500 -> geminiFailures++ , user ko simple message
+  [ ] GEMINI_API_KEY na ho -> rules fallback, koi crash nahi
+  [ ] "ai-test" command -> model naam + success
+
+(h) Security / privacy
+  [ ] /api/tools/intent request me file content NAHI jaata - sirf
+      name, type, size, pages (test: body me koi base64/blob nahi)
+  [ ] Rate limit: 241 requests/min -> 429
+  [ ] Bahut bade body (>2mb) -> reject
+  [ ] file name me "../" ya HTML -> sanitize
+
+(i) Stats
+  [ ] clientStats.toolUsage['compress_pdf'] badhta hai
+  [ ] /api/tools/stats me local rate sahi
+  [ ] Final summary line: "handled locally: X, needed Gemini: Y"
+      Target: naye tool ke examples me Gemini = 0
+
+---------------------------------------------------------------------
+C3. Handler tests (browser logic - vitest + jsdom ya Playwright)
+---------------------------------------------------------------------
+Test PDFs folder banao: tests/fixtures/
+  small.pdf (50 KB), big-scan.pdf (10 MB scanned), text-only.pdf,
+  password.pdf, corrupt.pdf, zero-page.pdf, 100-pages.pdf,
+  hindi-text.pdf (Devanagari fonts)
+Check:
+  [ ] har level par output size: high < medium < low <= original
+  [ ] output PDF khulti hai (pdfjs se load) aur page count same
+  [ ] text-only PDF: text select hota rahe (agar method support kare)
+  [ ] password.pdf -> 'This PDF is password protected.'
+  [ ] corrupt.pdf  -> could not be opened message
+  [ ] already small -> warning, original return
+  [ ] 51 MB -> size limit message
+  [ ] progress callback 0 -> total tak
+  [ ] cancel -> worker terminate, memory free (URL.revokeObjectURL)
+
+---------------------------------------------------------------------
+C4. UI tests (Playwright - mobile + desktop)
+---------------------------------------------------------------------
+Devices: Android Chrome 360x800 (low-end), iPhone Safari, Desktop Chrome.
+Chat (/tools):
+  [ ] PDF attach + "compress karo" -> plan card "Compress PDF · Balanced"
+  [ ] Plan card "Change" -> GenericEditor me 3 toggle buttons
+  [ ] Toggle "Smallest size" -> args.level = high
+  [ ] Run -> progress -> result card: before/after size + Download
+  [ ] Quick buttons me 3 tools dikhen (offerButtons)
+  [ ] + button se PDF aur photos dono select ho saken
+  [ ] PDF to Image aur Images to PDF chat se PEHLE JAISE chalein (editor
+      same dikhna chahiye - screenshot compare)
+Tool page (/tools/pdf/compress-pdf):
+  [ ] Direct URL open + refresh -> 404 nahi
+  [ ] Page ke niche "About", "How to use", "Frequently Asked Questions",
+      "Related Tools & Resources" MAUJOOD NAHI:
+        expect(page.getByText('Frequently Asked Questions')).toHaveCount(0)
+        expect(page.getByText('How to use')).toHaveCount(0)
+        expect(page.getByText(/^About /)).toHaveCount(0)
+        expect(page.getByText('Related Tools')).toHaveCount(0)
+  [ ] <title> aur meta description set hain
+  [ ] Breadcrumb: Tools > PDF Tools > Compress PDF
+  [ ] /tools/pdf par naya card dikhe aur click se page khule
+  [ ] Offline (DevTools offline) - file compress phir bhi ho (local!)
+  [ ] Network tab: compress ke waqt koi file upload request nahi
+Purane pages:
+  [ ] /tools/pdf/pdf-to-image aur /tools/image/image-to-pdf bilkul
+      pehle jaise (unke sections bhi jaise the)
+
+---------------------------------------------------------------------
+C5. Performance
+---------------------------------------------------------------------
+  [ ] /tools initial JS bundle size pehle jitna (+ max 5 KB). Compress
+      ka code alag chunk me (vite build output me check)
+  [ ] Lighthouse mobile: Performance >= pehle wala score
+  [ ] 10 MB PDF compress par UI scroll/typing smooth (worker)
+
+---------------------------------------------------------------------
+C6. Build / deploy checklist
+---------------------------------------------------------------------
+  [ ] npx tsc --noEmit                 - 0 errors
+  [ ] npm run test:tools-ai            - sab pass
+  [ ] npm run build:server             - src/server/*.js updated
+  [ ] git diff src/server/*.js         - toolsRegistry.js / toolsText.js /
+                                         toolsPlanCore.js / toolsIntentService.js me naya tool dikhe
+  [ ] npm run build                    - vite + seo files
+  [ ] public/sitemap.xml me naya URL
+  [ ] Deploy ke baad live par:
+        - chat me "ai-test"
+        - "pdf compress karo" PDF ke saath
+        - "stats" / debug=1 se local rate dekho
+        - /tools/pdf/compress-pdf open karo, niche faltu sections nahi
+
+
+=====================================================================
+ ORDER (kis kram me karna hai)
+=====================================================================
+ Din 1 : PART A (A1-A7, A10, A11) + purane tests pass karao
+         -> commit "tools: generic registry UI (no behaviour change)"
+ Din 2 : B1-B5 (registry + handler + worker) + C1, C2, C3 tests
+         -> commit "tools: add compress_pdf engine + handler"
+ Din 3 : B6-B11 (clean page, route, card, sitemap) + C4, C5
+         -> commit "tools: compress pdf page (no seo sections)"
+ Din 4 : A8, A9, A12, A13 (lazy, worker, cache, learning log) + C6 deploy
+
+Har commit ke baad: npm run test:tools-ai aur npm run build:server.
+
+=====================================================================
+ NEXT TOOL KE LIYE SHORT TEMPLATE (PART A ke baad)
+=====================================================================
+ 1. toolsText.ts     : ToolId + Args type + ToolPlan + reader function
+ 2. toolsRegistry.ts : definition (examples, hideSeoSections: true) + registerTool
+ 3. utils/tools/<x>.ts (+ .worker.ts agar heavy) + toolHandlers.ts me lazy register
+ 4. pages/tools/<X>.tsx (clean page, ToolSeoSections NAHI)
+ 5. App.tsx route + category page card + sitemap
+ 6. seoContent.ts entry (faqs/steps/highlights/relatedLinks = [])
+ 7. Tests: C1, C2 (a-i), C3, C4 - naye tool ke liye copy karke badlo
+ 8. tsc, test:tools-ai, build:server, build, deploy, live check
+=====================================================================
