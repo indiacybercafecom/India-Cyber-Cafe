@@ -276,9 +276,9 @@ async function startServer() {
   configureToolsConfig({ getAdminDb: getUsableAdminRtdb });
   app.use(createToolsConfigRouter({ requireAdmin: requireAdminMiddleware }));
   // AI helper for /tools: picks a tool + settings only (files never uploaded).
-  app.use(createToolsIntentRouter());
+  app.use(createToolsIntentRouter({ requireAdmin: requireAdminMiddleware }));
   // Independent /ilovepdf command proxy powered by iLoveAPI (iLovePDF + iLoveIMG).
-  app.use(createIloveApiRouter());
+  app.use(createIloveApiRouter({ requireAdmin: requireAdminMiddleware }));
 
   const customImageUpload = multer({
     storage: multer.memoryStorage(),

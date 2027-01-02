@@ -1242,9 +1242,12 @@ const upload = multer({
     storage: multer.memoryStorage(),
     limits: { files: MAX_UPLOAD_FILES, fileSize: MAX_UPLOAD_FILE_BYTES },
 });
-export function createIloveApiRouter() {
+export function createIloveApiRouter(opts) {
     const router = express.Router();
-    router.post('/api/ilovepdf/test', async (req, res) => {
+    const requireAdmin = opts?.requireAdmin ?? ((_req, res) => {
+        res.status(403).json({ success: false, code: 'ADMIN_ONLY', error: 'Admin privileges required.' });
+    });
+    router.post('/api/ilovepdf/test', requireAdmin, async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
         if (!allow(ip, 10, 'ilove_test')) {

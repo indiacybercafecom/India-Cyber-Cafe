@@ -7,6 +7,7 @@ import {
   type AgentDecision, type AgentIntentContext, type ChatState, type FileCatalogEntry, type FileInfo, type IntentResult, type LocalStatus, type TimelineSnapshotMeta, type ToolPlan,
 } from '../server/toolsPlanCore';
 import { fetchPublicToolsConfig, setCachedToolsConfig } from './toolsConfig';
+import { auth as firebaseAuth } from '../firebase';
 
 export {
   checkPlan, guessIntent, sanitizePlan, isPdfFile, isImageFile, normaliseText, pagesFromText, describePlan,
@@ -269,14 +270,28 @@ export function formatStats(server: any): string {
 
 export interface AiTestResult { success: boolean; model?: string; ms?: number; status?: number; code?: string; detail?: string; reply?: string }
 
-/** Runs the server's raw Gemini health check (typed "ai-test" in the chat). */
+/** Runs the server's raw Gemini health check (admin only, typed "ai-test" in the chat). */
 export async function runAiTest(): Promise<AiTestResult> {
+  const idToken = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+  if (!idToken) {
+    return { success: false, code: 'ADMIN_ONLY', detail: 'Only admin can run ai-test.' };
+  }
   const cfg = await fetchPublicToolsConfig(true);
   if (!cfg.geminiEnabled) {
     return { success: false, code: 'GEMINI_DISABLED', detail: 'Gemini API is turned OFF by admin. Local tools are still working.' };
   }
   try {
-    const res = await fetch('/api/tools/ai-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const res = await fetch('/api/tools/ai-test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: '{}',
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { success: false, code: 'ADMIN_ONLY', detail: 'Only admin can run ai-test.' };
+    }
     const data = await res.json().catch(() => null);
     if (!data) return { success: false, code: 'BAD_RESPONSE', detail: `Server answered ${res.status} without JSON (old build deployed?).` };
     if (data?.code === 'GEMINI_DISABLED') setCachedToolsConfig({ geminiEnabled: false });
@@ -287,6 +302,7 @@ export async function runAiTest(): Promise<AiTestResult> {
 }
 
 export function formatAiTest(r: AiTestResult): string {
+  if (r.code === 'ADMIN_ONLY') return '🔒 Only admin can run ai-test.';
   const head = r.success ? '✅ AI test passed' : '❌ AI test failed';
   const lines = [head, `Model: ${r.model || 'unknown'}`];
   if (r.ms !== undefined) lines.push(`Time: ${r.ms} ms`);

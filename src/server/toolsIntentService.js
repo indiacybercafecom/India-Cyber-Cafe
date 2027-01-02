@@ -510,9 +510,12 @@ async function aiHealthCheck() {
         clearTimeout(timer);
     }
 }
-export function createToolsIntentRouter() {
+export function createToolsIntentRouter(opts) {
     const router = express.Router();
-    router.post('/api/tools/ai-test', async (req, res) => {
+    const requireAdmin = opts?.requireAdmin ?? ((_req, res) => {
+        res.status(403).json({ success: false, code: 'ADMIN_ONLY', error: 'Admin privileges required.' });
+    });
+    router.post('/api/tools/ai-test', requireAdmin, async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
         if (!allow(ip))

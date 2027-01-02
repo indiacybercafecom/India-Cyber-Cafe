@@ -4,6 +4,7 @@
  */
 
 import { fetchPublicToolsConfig, setCachedToolsConfig } from './toolsConfig';
+import { auth as firebaseAuth } from '../firebase';
 
 export interface IlovePlanResponse {
   group: 'pdf' | 'img';
@@ -171,6 +172,10 @@ export interface IloveTestResult {
 }
 
 export async function runIloveTest(): Promise<IloveTestResult> {
+  const idToken = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+  if (!idToken) {
+    return { success: false, code: 'ADMIN_ONLY', error: 'Only admin can run ilovepdf-test.' };
+  }
   const cfg = await fetchPublicToolsConfig(true);
   if (!cfg.ilovepdfEnabled && !cfg.geminiEnabled) {
     return { success: false, code: 'APIS_DISABLED', error: 'Both iLovePDF and Gemini APIs are turned OFF by admin.' };
@@ -178,9 +183,15 @@ export async function runIloveTest(): Promise<IloveTestResult> {
   try {
     const res = await fetch('/api/ilovepdf/test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
       body: '{}',
     });
+    if (res.status === 401 || res.status === 403) {
+      return { success: false, code: 'ADMIN_ONLY', error: 'Only admin can run ilovepdf-test.' };
+    }
     const data = await res.json().catch(() => null);
     if (!data) {
       return { success: false, code: 'BAD_RESPONSE', error: `Server answered ${res.status} without JSON.` };
@@ -192,6 +203,7 @@ export async function runIloveTest(): Promise<IloveTestResult> {
 }
 
 export function formatIloveTest(r: IloveTestResult): string {
+  if (r.code === 'ADMIN_ONLY') return '🔒 Only admin can run ilovepdf-test.';
   const head = r.success ? '✅ iLovePDF test passed' : '❌ iLovePDF test failed';
   const lines = [head];
   if (r.ms !== undefined) lines.push(`Total time: ${r.ms} ms`);

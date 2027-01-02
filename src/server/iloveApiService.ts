@@ -1289,10 +1289,13 @@ const upload = multer({
   limits: { files: MAX_UPLOAD_FILES, fileSize: MAX_UPLOAD_FILE_BYTES },
 });
 
-export function createIloveApiRouter() {
+export function createIloveApiRouter(opts?: { requireAdmin?: express.RequestHandler }) {
   const router = express.Router();
+  const requireAdmin: express.RequestHandler = opts?.requireAdmin ?? ((_req, res) => {
+    res.status(403).json({ success: false, code: 'ADMIN_ONLY', error: 'Admin privileges required.' });
+  });
 
-  router.post('/api/ilovepdf/test', async (req, res) => {
+  router.post('/api/ilovepdf/test', requireAdmin, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
     if (!allow(ip, 10, 'ilove_test')) {

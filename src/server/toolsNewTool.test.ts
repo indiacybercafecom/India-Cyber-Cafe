@@ -83,7 +83,7 @@ process.env.GEMINI_API_KEY = 'test-key';
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
-app.use(createToolsIntentRouter());
+app.use(createToolsIntentRouter({ requireAdmin: (_req, _res, next) => next() }));
 const server = app.listen(0);
 const base = () => `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 after(() => {

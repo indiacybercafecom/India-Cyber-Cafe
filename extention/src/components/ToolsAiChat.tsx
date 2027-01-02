@@ -7,14 +7,14 @@ import { showToast } from './Toast';
 import { countPdfPages, type RenderedPage } from '../utils/pdfToImages';
 import {
   checkPlan, commitTurn, createChatState, defaultArgs, describePlan, fetchServerStats, formatStats, getTool, guardNoFalseReupload, isPdfFile, isToolsDebug,
-  listTools, readCommand, resolveLocal, runAiTest, formatAiTest, setPlan, understandAgent,
+  listTools, readCommand, resolveLocal, setPlan, understandAgent,
   type AgentDecision, type AgentIntentContext, type ChatState, type FileCatalogEntry, type FileInfo, type IntentResult, type TimelineSnapshotMeta, type ToolPlan,
 } from '../utils/toolsIntent';
 import { getToolHandler, type ToolOutput } from '../utils/toolHandlers';
 import { useNavigate } from 'react-router-dom';
 import { setPendingEditFile } from '../utils/tools/editPdfHandoff';
 import { clearToolsChat, loadToolsChat, saveToolsChat, splitSteps, type StoredFileRecord } from '../utils/toolsChatStore';
-import { formatIloveTest, parseIloveSlashCommand, planIloveCommand, runIloveCommand, runIloveTest } from '../utils/iloveApi';
+import { parseIloveSlashCommand, planIloveCommand, runIloveCommand } from '../utils/iloveApi';
 import { CHAT_SYNC_CHANNEL, broadcastChatUpdated } from '../shared/ExtNavContext';
 
 /* Tools chat on /tools: the local engine picks (AI only for messages it cannot read) the tool + settings, the real browser tool does the work. */
@@ -658,15 +658,13 @@ export function ToolsAiChat({ compact = false, popup = false }: { compact?: bool
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-test') {
       push({ id: uid(), role: 'user', text: message, files: [] });
       setText('');
-      setThinking(true);
-      try { push({ id: uid(), role: 'bot', text: formatAiTest(await runAiTest()) }); } finally { setThinking(false); }
+      push({ id: uid(), role: 'bot', text: '🔒 Only admin can run ai-test.' });
       return;
     }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ilovepdf-test') {
       push({ id: uid(), role: 'user', text: message, files: [] });
       setText('');
-      setThinking(true);
-      try { push({ id: uid(), role: 'bot', text: formatIloveTest(await runIloveTest()) }); } finally { setThinking(false); }
+      push({ id: uid(), role: 'bot', text: '🔒 Only admin can run ilovepdf-test.' });
       return;
     }
     if (message.toLowerCase().replace(/\s+/g, '') === 'ai-stats') {
