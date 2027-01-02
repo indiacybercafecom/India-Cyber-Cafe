@@ -13,6 +13,7 @@ import express from 'express';
 import multer from 'multer';
 import { unzipSync } from 'fflate';
 import path from 'path';
+import { isGeminiEnabled, isIlovepdfEnabled } from './toolsConfigService.js';
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_GEMINI_MODEL = 'gemini-helium';
 const WINDOW_MS = 60_000;
@@ -615,6 +616,9 @@ function extractTextFromInteraction(data) {
     return text;
 }
 async function parseIloveCommandWithGemini(prompt, files, activeIds) {
+    if (!isGeminiEnabled()) {
+        throw Object.assign(new Error('Gemini AI parser is turned OFF by admin. Use a direct command (e.g. "/ilovepdf compress pdf") or local tools.'), { code: 'GEMINI_DISABLED' });
+    }
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
         throw Object.assign(new Error('GEMINI_API_KEY is not configured on the server.'), { code: 'NO_GEMINI_KEY' });
@@ -913,6 +917,9 @@ async function readIloveError(res, fallback) {
     }
 }
 export async function runIloveTask(spec, tool, files, params) {
+    if (!isIlovepdfEnabled()) {
+        throw Object.assign(new Error('iLovePDF API is turned OFF by admin. Please use local tools instead.'), { code: 'ILOVEPDF_DISABLED', status: 403 });
+    }
     const { region } = getIloveCredentials();
     let effectiveTool = tool;
     const startUrlFor = (t) => `${apiHostFor(spec.group)}/v1/start/${encodeURIComponent(t)}${region ? `/${encodeURIComponent(region)}` : ''}`;
@@ -1174,8 +1181,12 @@ async function iloveHealthCheck() {
     const geminiKeySet = Boolean((process.env.GEMINI_API_KEY || '').trim());
     const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
     const started = Date.now();
+    const geminiOn = isGeminiEnabled();
+    const ilovepdfOn = isIlovepdfEnabled();
     const geminiPromise = (async () => {
         const gStart = Date.now();
+        if (!geminiOn)
+            return { ok: false, ms: 0, model, code: 'GEMINI_DISABLED', error: 'Gemini API is turned OFF by admin.' };
         if (!geminiKeySet)
             return { ok: false, ms: 0, model, error: 'GEMINI_API_KEY is not set.' };
         try {
@@ -1199,12 +1210,16 @@ async function iloveHealthCheck() {
         }
     })();
     const [pdf, img, gemini] = await Promise.all([
-        publicKey
-            ? probeIloveGroup('pdf', 'compress', region)
-            : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
-        publicKey
-            ? probeIloveGroup('img', 'compressimage', region)
-            : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
+        !ilovepdfOn
+            ? Promise.resolve({ ok: false, ms: 0, code: 'ILOVEPDF_DISABLED', error: 'iLovePDF API is turned OFF by admin.' })
+            : publicKey
+                ? probeIloveGroup('pdf', 'compress', region)
+                : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
+        !ilovepdfOn
+            ? Promise.resolve({ ok: false, ms: 0, code: 'ILOVEPDF_DISABLED', error: 'iLovePDF API is turned OFF by admin.' })
+            : publicKey
+                ? probeIloveGroup('img', 'compressimage', region)
+                : Promise.resolve({ ok: false, ms: 0, code: 'NO_KEY', error: 'ILOVEPDF_PUBLIC_KEY is not set.' }),
         geminiPromise,
     ]);
     return {
@@ -1242,6 +1257,13 @@ export function createIloveApiRouter() {
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
         if (!allow(ip, PLAN_RATE_LIMIT, 'ilove_plan')) {
             return res.status(429).json({ success: false, code: 'RATE_LIMIT', error: 'Too many /ilovepdf requests. Wait a minute.' });
+        }
+        if (!isIlovepdfEnabled()) {
+            return res.status(403).json({
+                success: false,
+                code: 'ILOVEPDF_DISABLED',
+                error: 'iLovePDF API is turned OFF by admin. Please use local tools instead.',
+            });
         }
         const { publicKey } = getIloveCredentials();
         if (!publicKey) {
@@ -1286,7 +1308,7 @@ export function createIloveApiRouter() {
         }
         catch (e) {
             const code = e?.code || 'AI_ERROR';
-            const status = code === 'NO_GEMINI_KEY' ? 503 : code === 'AI_LIMIT' ? 429 : 502;
+            const status = code === 'GEMINI_DISABLED' ? 403 : code === 'NO_GEMINI_KEY' ? 503 : code === 'AI_LIMIT' ? 429 : 502;
             return res.status(status).json({
                 success: false,
                 code,
@@ -1311,6 +1333,13 @@ export function createIloveApiRouter() {
         const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
         if (!allow(ip, RUN_RATE_LIMIT, 'ilove_run')) {
             return res.status(429).json({ success: false, code: 'RATE_LIMIT', error: 'Too many /ilovepdf runs. Wait a minute.' });
+        }
+        if (!isIlovepdfEnabled()) {
+            return res.status(403).json({
+                success: false,
+                code: 'ILOVEPDF_DISABLED',
+                error: 'iLovePDF API is turned OFF by admin. Please use local tools instead.',
+            });
         }
         const { publicKey } = getIloveCredentials();
         if (!publicKey) {

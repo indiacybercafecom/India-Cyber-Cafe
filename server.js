@@ -9,6 +9,7 @@ import multer from "multer";
 import { syncAllPublicJson, syncDataType, initializePublicDataOnStartup } from "./src/server/dataSyncRuntime.js";
 import { getMetadataForUrl, isSocialCrawler } from "./src/server/shareMetadata.js";
 import { driveRouter } from "./src/server/driveRoutes.js";
+import { configureToolsConfig, createToolsConfigRouter } from "./src/server/toolsConfigService.js";
 import { createToolsIntentRouter } from "./src/server/toolsIntentService.js";
 import { createIloveApiRouter } from "./src/server/iloveApiService.js";
 import { renderUniversalPage, injectSsrIntoTemplate } from "./src/server/universalHtmlRenderer.js";
@@ -178,6 +179,8 @@ async function startServer() {
     // Android app Google sign-in bridge (must sit before SPA fallback).
     app.get(/^\/__\/(auth|firebase)\//, proxyFirebaseAuthHelper);
     app.use(createMobileAuthRouter());
+    configureToolsConfig({ getAdminDb: getUsableAdminRtdb });
+    app.use(createToolsConfigRouter({ requireAdmin: requireAdminMiddleware }));
     // AI helper for /tools: picks a tool + settings only (files never uploaded).
     app.use(createToolsIntentRouter());
     // Independent /ilovepdf command proxy powered by iLoveAPI (iLovePDF + iLoveIMG).

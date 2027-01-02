@@ -3,6 +3,8 @@
  * Zero dependency on India Cyber Cafe's local browser tools.
  */
 
+import { fetchPublicToolsConfig, setCachedToolsConfig } from './toolsConfig';
+
 export interface IlovePlanResponse {
   group: 'pdf' | 'img';
   tool: string;
@@ -60,6 +62,10 @@ export async function planIloveCommand(
   activeIds: string[],
   signal?: AbortSignal,
 ): Promise<{ ok: true; plan: IlovePlanResponse } | { ok: false; error: string }> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.ilovepdfEnabled) {
+    return { ok: false, error: 'iLovePDF API is turned OFF by admin. Local tools are working normally.' };
+  }
   const res = await fetch('/api/ilovepdf/plan', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -67,6 +73,8 @@ export async function planIloveCommand(
     signal,
   });
   const data = await res.json().catch(() => ({}));
+  if (data?.code === 'ILOVEPDF_DISABLED') setCachedToolsConfig({ ilovepdfEnabled: false });
+  if (data?.code === 'GEMINI_DISABLED') setCachedToolsConfig({ geminiEnabled: false });
   if (!res.ok || !data?.success || !data?.plan) {
     return {
       ok: false,
@@ -81,6 +89,10 @@ export async function runIloveCommand(
   files: File[],
   signal?: AbortSignal,
 ): Promise<{ ok: true; result: IloveRunResult } | { ok: false; error: string }> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.ilovepdfEnabled) {
+    return { ok: false, error: 'iLovePDF API is turned OFF by admin. Local tools are working normally.' };
+  }
   const form = new FormData();
   form.append('plan', JSON.stringify({ tool: plan.tool, params: plan.params }));
   for (const f of files) {
@@ -92,6 +104,7 @@ export async function runIloveCommand(
     signal,
   });
   const data = await res.json().catch(() => ({}));
+  if (data?.code === 'ILOVEPDF_DISABLED') setCachedToolsConfig({ ilovepdfEnabled: false });
   if (!res.ok || !data?.success) {
     return {
       ok: false,
@@ -158,6 +171,10 @@ export interface IloveTestResult {
 }
 
 export async function runIloveTest(): Promise<IloveTestResult> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.ilovepdfEnabled && !cfg.geminiEnabled) {
+    return { success: false, code: 'APIS_DISABLED', error: 'Both iLovePDF and Gemini APIs are turned OFF by admin.' };
+  }
   try {
     const res = await fetch('/api/ilovepdf/test', {
       method: 'POST',

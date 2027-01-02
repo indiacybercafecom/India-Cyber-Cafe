@@ -21,6 +21,7 @@ import { adminProcessDeletionRequest } from '../services/accountDeletionService'
 import { auth as firebaseAuth } from '../firebase';
 import { UserAvatar } from '../components/UserAvatar';
 import { VisitorAnalyticsDashboard } from '../components/VisitorAnalyticsDashboard';
+import { AdminToolsSettings } from '../components/AdminToolsSettings';
 import {
   formatPaymentMethodLabel,
   formatPaymentStatusLabel,
@@ -143,7 +144,7 @@ export function Admin({
 }: AdminProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  type AdminTab = 'apps' | 'users' | 'services' | 'payments' | 'products' | 'documents' | 'orders' | 'reviews' | 'privacy' | 'visitors';
+  type AdminTab = 'apps' | 'users' | 'services' | 'payments' | 'products' | 'documents' | 'orders' | 'reviews' | 'privacy' | 'visitors' | 'tools';
   const tabFromPath = (pathname: string): AdminTab => {
     const section = pathname.split('/')[2];
     const sectionMap: Record<string, AdminTab> = {
@@ -157,6 +158,7 @@ export function Admin({
       payments: 'payments',
       'privacy-requests': 'privacy',
       'visitor-analytics': 'visitors',
+      tools: 'tools',
     };
     return sectionMap[section] || 'apps';
   };
@@ -172,6 +174,7 @@ export function Admin({
       payments: 'payments',
       privacy: 'privacy-requests',
       visitors: 'visitor-analytics',
+      tools: 'tools',
     };
     return `/admin/${sectionMap[nextTab]}`;
   };
@@ -247,6 +250,7 @@ export function Admin({
     { id: 'payments', label: 'Payments', icon: 'credit-card' },
     { id: 'privacy', label: 'Privacy & Grievances', icon: 'shield-check' },
     { id: 'visitors', label: 'Visitor Analytics', icon: 'fingerprint' },
+    { id: 'tools', label: 'Tools', icon: 'wrench' },
   ] as const;
   const selectedSection = sectionOptions.find(option => option.id === tab) || sectionOptions[0];
 
@@ -1828,6 +1832,8 @@ export function Admin({
                       exportPrivacyRequests();
                     } else if (tab === 'visitors') {
                       showToast('Use "Export CSV" inside Visitor Analytics to export visit history.', 'info');
+                    } else if (tab === 'tools') {
+                      showToast('Tools API toggles are live settings and do not have export data.', 'info');
                     } else {
                       exportToExcel(tab);
                     }
@@ -1847,6 +1853,12 @@ export function Admin({
       {tab === 'visitors' && (
         <ErrorBoundary>
           <VisitorAnalyticsDashboard />
+        </ErrorBoundary>
+      )}
+
+      {tab === 'tools' && (
+        <ErrorBoundary>
+          <AdminToolsSettings />
         </ErrorBoundary>
       )}
 

@@ -6,6 +6,7 @@ import {
   checkPlan, createChatState, guardNoFalseReupload, resolveAgentLocal, resolveLocal, sanitizePlan,
   type AgentDecision, type AgentIntentContext, type ChatState, type FileCatalogEntry, type FileInfo, type IntentResult, type LocalStatus, type TimelineSnapshotMeta, type ToolPlan,
 } from '../server/toolsPlanCore';
+import { fetchPublicToolsConfig, setCachedToolsConfig } from './toolsConfig';
 
 export {
   checkPlan, guessIntent, sanitizePlan, isPdfFile, isImageFile, normaliseText, pagesFromText, describePlan,
@@ -57,6 +58,10 @@ export async function understand(text: string, files: FileInfo[], state: ChatSta
 
 async function askServer(text: string, files: FileInfo[], state: ChatState, context: ToolPlan | null): Promise<Understood> {
   const local = resolveLocal(text, files, state);
+  const cfg = await fetchPublicToolsConfig();
+  if (!cfg.geminiEnabled) {
+    return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_disabled' };
+  }
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 18_000);
@@ -70,6 +75,10 @@ async function askServer(text: string, files: FileInfo[], state: ChatState, cont
       signal: ctrl.signal,
     }).finally(() => clearTimeout(timer));
     const data = await res.json().catch(() => null);
+    if (data?.code === 'GEMINI_DISABLED') {
+      setCachedToolsConfig({ geminiEnabled: false });
+      return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_disabled' };
+    }
     if (!data?.success || !data.action) {
       clientStats.geminiFailures++;
       return { result: local.result, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_unavailable' };
@@ -149,6 +158,11 @@ async function askAgentServer(
   const toInfos = (ids: string[]): FileInfo[] =>
     ids.map(id => byId.get(id)!).map(c => ({ id: c.id, name: c.name, type: c.type, size: c.size, pages: c.pages }));
 
+  const cfg = await fetchPublicToolsConfig();
+  if (!cfg.geminiEnabled) {
+    return { decision: fallbackDecision, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_disabled' };
+  }
+
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 18_000);
@@ -167,6 +181,10 @@ async function askAgentServer(
       signal: ctrl.signal,
     }).finally(() => clearTimeout(timer));
     const data = await res.json().catch(() => null);
+    if (data?.code === 'GEMINI_DISABLED') {
+      setCachedToolsConfig({ geminiEnabled: false });
+      return { decision: fallbackDecision, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_disabled' };
+    }
     if (!data?.success || (!data.agentDecision && !data.action)) {
       clientStats.geminiFailures++;
       return { decision: fallbackDecision, status: 'UNRESOLVED', handledBy: 'LOCAL ENGINE', reason: 'gemini_unavailable' };
@@ -253,10 +271,15 @@ export interface AiTestResult { success: boolean; model?: string; ms?: number; s
 
 /** Runs the server's raw Gemini health check (typed "ai-test" in the chat). */
 export async function runAiTest(): Promise<AiTestResult> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.geminiEnabled) {
+    return { success: false, code: 'GEMINI_DISABLED', detail: 'Gemini API is turned OFF by admin. Local tools are still working.' };
+  }
   try {
     const res = await fetch('/api/tools/ai-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const data = await res.json().catch(() => null);
     if (!data) return { success: false, code: 'BAD_RESPONSE', detail: `Server answered ${res.status} without JSON (old build deployed?).` };
+    if (data?.code === 'GEMINI_DISABLED') setCachedToolsConfig({ geminiEnabled: false });
     return data;
   } catch (e: any) {
     return { success: false, code: 'NETWORK', detail: String(e?.message || e) };

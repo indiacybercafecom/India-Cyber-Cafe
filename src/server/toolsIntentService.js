@@ -13,6 +13,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { createChatState, geminiToolDeclarations, getTool, guardNoFalseReupload, listTools, plainEnglish, resolveAgentLocal, resolveLocal, sanitizePlan, validateAiAction, } from './toolsPlanCore.js';
+import { isGeminiEnabled } from './toolsConfigService.js';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const RATE_LIMIT = Number(process.env.TOOLS_AI_RATE_LIMIT) || 20; // Gemini requests per IP per minute
@@ -381,6 +382,8 @@ function allow(ip, limit = RATE_LIMIT, bucket = 'ai') {
 }
 /* ---------------- Gemini call ---------------- */
 async function askGemini(message, files, context, history = [], agentCtx) {
+    if (!isGeminiEnabled())
+        throw Object.assign(new Error('Gemini API is turned OFF by admin.'), { code: 'GEMINI_DISABLED' });
     const key = process.env.GEMINI_API_KEY;
     if (!key)
         throw Object.assign(new Error('AI not configured'), { code: 'NO_KEY' });
@@ -466,8 +469,11 @@ function parseInteraction(data) {
 }
 /* ---------------- ai-test: raw health check of the Gemini key + model ---------------- */
 async function aiHealthCheck() {
-    const key = process.env.GEMINI_API_KEY;
     const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+    if (!isGeminiEnabled()) {
+        return { success: false, model, ms: 0, code: 'GEMINI_DISABLED', detail: 'Gemini API is turned OFF by admin. Local tools are still working.' };
+    }
+    const key = process.env.GEMINI_API_KEY;
     const started = Date.now();
     if (!key)
         return { success: false, model, ms: 0, code: 'NO_KEY', detail: 'GEMINI_API_KEY is not set on the server.' };
@@ -575,7 +581,11 @@ export function createToolsIntentRouter() {
             const lr = resolveLocal(text, files, chatState);
             return { action: toAction(lr.result), agentDecision: undefined };
         };
-        // 2) UNRESOLVED -> Gemini fallback (once per identical message + context).
+        // 2) UNRESOLVED -> Gemini fallback (blocked immediately when admin turns Gemini OFF).
+        if (!isGeminiEnabled()) {
+            toolsStats.clarification++;
+            return res.json({ success: true, source: 'local', status: 'UNRESOLVED', code: 'GEMINI_DISABLED', ...fallbackLocal() });
+        }
         const key = cacheKey(text, files, context, agentContext);
         const cached = cacheGet(key);
         if (cached) {
