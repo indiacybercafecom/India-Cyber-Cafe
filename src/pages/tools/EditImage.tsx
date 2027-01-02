@@ -9,6 +9,9 @@ import {
 } from '../../utils/tools/editImageModel';
 import type { Src } from '../../utils/tools/editImage';
 import type { Tab } from '../../components/tools/ImageCanvasEditor';
+import { takePendingEditImage } from '../../utils/tools/editImageHandoff';
+import { exportOpts, planToState } from '../../utils/tools/editImagePlan';
+import type { EditImageArgs } from '../../server/toolsText';
 import {
   DropZone, PageHeader, PrivacyNote, ToolBreadcrumbs, ToolSeoMeta, baseName, downloadBlob, formatSize,
 } from '../Tools';
@@ -49,7 +52,7 @@ export default function EditImage() {
   const logos = useRef<Map<string, Src>>(new Map());
   const seoPage = getToolSeoPage('/tools/image/edit-image')!;
 
-  const open = async (files: File[]) => {
+  const open = async (files: File[], plan?: { args: EditImageArgs; tab: Tab }) => {
     const f = files.find(isImage);
     if (!f) { showToast('Please choose an image (JPG, PNG or WebP)', 'error'); return; }
     setError(''); setResult(null); setLoading('Opening image...');
@@ -58,15 +61,31 @@ export default function EditImage() {
       const full = await fileToCanvas(f);
       logos.current = new Map();
       setFile({ name: f.name, type: f.type, size: f.size, full });
-      setState(DEFAULT_STATE);
-      setFormat(defaultFormat(f.type, f.name));
-      setEditorTab('select');
+      if (plan) {
+        // photo + edits handed over from the /tools chat
+        const ex = exportOpts(plan.args, defaultFormat(f.type, f.name));
+        setState(planToState(plan.args, DEFAULT_STATE, { w: full.width, h: full.height }));
+        setFormat(ex.format);
+        setMaxKB(ex.maxKB || null);
+        setEditorTab(plan.tab);
+      } else {
+        setState(DEFAULT_STATE);
+        setFormat(defaultFormat(f.type, f.name));
+        setEditorTab('select');
+      }
     } catch (e: any) {
       setError(e?.message || 'This image could not be opened. Please check the file.');
     } finally {
       setLoading('');
     }
   };
+
+  /* photo handed over from the /tools chat */
+  useEffect(() => {
+    const p = takePendingEditImage();
+    if (p) void open([p.file], { args: p.args, tab: p.tab });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* preview of the current edit on the page */
   useEffect(() => {

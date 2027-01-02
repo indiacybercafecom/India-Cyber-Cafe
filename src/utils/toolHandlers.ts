@@ -130,3 +130,6 @@ registerToolHandler('unlock_pdf', async (plan, ctx) =>
 
 registerToolHandler('edit_pdf', async (plan, ctx) =>
   (await import('./tools/editPdfChat')).run(plan, ctx));
+
+registerToolHandler('edit_image', async (plan, ctx) =>
+  (await import('./tools/editImageRun')).run(plan, ctx));

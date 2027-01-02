@@ -129,3 +129,17 @@ test('exportOpts, toast, helpers', () => {
   assert.equal(toHex('#abc'), '#AABBCC'); assert.equal(toHex('nope'), '');
   assert.equal(needsEditor({ action: 'editor' }), true);
 });
+
+test('editor handoff: tab for the ask + one-shot pending', async () => {
+  const { tabForArgs, setPendingEditImage, takePendingEditImage } = await import('../utils/tools/editImageHandoff');
+  assert.equal(tabForArgs({}, 'crop karna hai'), 'crop');
+  assert.equal(tabForArgs({}, 'chehra chhupao'), 'blur');
+  assert.equal(tabForArgs({ ops: 'watermark' }), 'watermark');
+  assert.equal(tabForArgs({ ops: 'bg_remove' }), 'background');
+  assert.equal(tabForArgs({ ops: 'preset' }), 'resize');
+  assert.equal(tabForArgs({}), 'select');
+  const file = { name: 'a.jpg' } as unknown as File;
+  setPendingEditImage({ file, args: { ops: 'bw' }, tab: 'filters' });
+  assert.equal(takePendingEditImage()?.tab, 'filters');
+  assert.equal(takePendingEditImage(), null);
+});
