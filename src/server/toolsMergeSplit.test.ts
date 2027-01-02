@@ -33,7 +33,7 @@ function check(cases: Case[]) {
 /* ---------- registry ---------- */
 test('registry: merge_pdf and split_pdf are registered with defaults and Gemini declarations', () => {
   assert.ok(getTool('merge_pdf') && getTool('split_pdf'));
-  assert.deepEqual(listTools().map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf', 'pdf_to_office', 'protect_pdf', 'unlock_pdf', 'edit_pdf']);
+  assert.deepEqual(listTools().map(t => t.id), ['pdf_to_image', 'images_to_pdf', 'merge_pdf', 'split_pdf', 'compress_pdf', 'pdf_to_office', 'protect_pdf', 'unlock_pdf', 'edit_pdf', 'edit_image']);
   assert.deepEqual(defaultArgs(getTool('merge_pdf')!), { order: 'as_uploaded', sequence: '' });
   assert.deepEqual(defaultArgs(getTool('split_pdf')!), { mode: 'each', pages: 'all', groups: '', fileIndex: 0 });
   assert.deepEqual(defaultArgs(getTool('pdf_to_image')!), { format: 'jpeg', quality: 'high', pages: 'all', fileIndex: 0 });

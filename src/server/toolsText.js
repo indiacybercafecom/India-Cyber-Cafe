@@ -701,11 +701,12 @@ export function readImgBlur(s) {
 export function readImgPixelate(s) { return /\b(pixelate|pixel|mosaic)\b/.test(s); }
 export function readBorder(s) {
     const out = {};
-    if (/\b(border|frame|kinara)\b/.test(s) && !/\b(border|frame)\s*(hatao|remove|mat|nahi)\b/.test(s))
+    const neg = /\b(bina|without|no|mat|nahi|nhi|hatao|hata do|hata|remove|nikalo|khatam)\b/.test(s);
+    if (/\b(border|frame)\b/.test(s) && /\b(lagao|laga do|add|daalo|dalo|chahiye|karo|kar do|do|banao|bana do)\b/.test(s) && !neg)
         out.border = 3;
     if (/\b(round|rounded|gol)\s*(corners?|kone|kinare)?\b/.test(s) && /\b(corners?|kone|kinare|round karo|rounded)\b/.test(s))
         out.radius = 12;
-    if (/\b(padding|margin|space)\b/.test(s) && /\b(do|add|lagao|chahiye|karo)\b/.test(s))
+    if (/\b(padding)\b/.test(s) && /\b(do|add|lagao|chahiye|karo)\b/.test(s) && !neg)
         out.padding = 5;
     return out;
 }
@@ -813,4 +814,117 @@ export function readEditImage(raw, s) {
     if (ops.length)
         a.ops = ops.join(',');
     return a;
+}
+const IMG_ENUMS = {
+    action: ['editor', 'run'], rotate: ['left', 'right', '180'], flip: ['h', 'v'],
+    preset: ['passport', 'photo-200', 'sign', 'ssc-photo', 'insta'], format: ['jpeg', 'png', 'webp'],
+    filter: ['vivid', 'warm', 'cool', 'vintage', 'sepia', 'fade', 'dramatic', 'noir', 'summer'],
+    wmPos: ['center', 'tl', 'tr', 'bl', 'br', 'tile'], textPos: ['top', 'center', 'bottom'],
+};
+const IMG_NUMS = {
+    width: [0, 12000], height: [0, 12000], maxKB: [0, 51200], brightness: [-100, 100], contrast: [-100, 100], saturation: [-100, 100],
+    blur: [0, 100], pixelate: [0, 100], border: [0, 50], padding: [0, 50], radius: [0, 50], gray: [0, 1], bw: [0, 1], bgRemove: [0, 1],
+};
+const IMG_OPS = new Set(['bg_remove', 'bg_fill', 'watermark', 'text', 'max_kb', 'preset', 'resize', 'rotate', 'flip', 'bw', 'gray', 'filter', 'adjust', 'blur', 'pixelate', 'border']);
+/** Clamp any (AI / client) edit_image args to safe values; unknown keys and bad values are dropped. */
+export function sanitizeEditImageArgs(raw) {
+    const a = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const [k, vals] of Object.entries(IMG_ENUMS))
+        if (typeof a[k] === 'string' && vals.includes(a[k]))
+            out[k] = a[k];
+    for (const [k, [lo, hi]] of Object.entries(IMG_NUMS)) {
+        if (a[k] === undefined || a[k] === '' || a[k] === null)
+            continue;
+        const n = Number(a[k]);
+        if (Number.isFinite(n))
+            out[k] = Math.min(hi, Math.max(lo, Math.round(n)));
+    }
+    const key = String(a.bgKey ?? '').trim().toLowerCase();
+    if (key === 'auto' || key === 'white' || /^#[0-9a-f]{6}$/.test(key))
+        out.bgKey = key.startsWith('#') ? key.toUpperCase() : key;
+    const fill = String(a.bgFill ?? '').trim().toLowerCase();
+    if (fill === 'transparent')
+        out.bgFill = fill;
+    else if (/^#[0-9a-f]{6}$/.test(fill))
+        out.bgFill = fill.toUpperCase();
+    else if (RE_IMG_COLORS[fill])
+        out.bgFill = RE_IMG_COLORS[fill];
+    const clean = (v, n) => String(v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+    if (typeof a.wmText === 'string')
+        out.wmText = clean(a.wmText, 60);
+    if (typeof a.text === 'string' && a.text.trim())
+        out.text = clean(a.text, 80);
+    if (typeof a.ops === 'string') {
+        const ops = a.ops.split(',').map(x => x.trim()).filter(x => IMG_OPS.has(x));
+        if (ops.length)
+            out.ops = [...new Set(ops)].join(',');
+    }
+    if (Number.isInteger(a.fileIndex) && Number(a.fileIndex) >= 0)
+        out.fileIndex = Number(a.fileIndex);
+    return out;
+}
+/**
+ * Merge a follow-up message into the previous edit_image args (multi-turn):
+ * "ab blue karo" after bg remove -> bgFill; "neeche right" after a watermark -> wmPos;
+ * "nahi, vintage" after B&W -> filter only; "50 kb me" -> adds maxKB.
+ */
+export function mergeEditImage(prev, raw, s) {
+    const n = s ?? normaliseText(raw);
+    const base = sanitizeEditImageArgs(prev || {});
+    const next = readEditImage(raw, n);
+    const prevOps = String(base.ops || '').split(',').filter(Boolean);
+    const ops = new Set(prevOps);
+    const out = { ...base };
+    const changed = [];
+    const no = /^\s*(?:no|nahi|nhi|nahin|nai|na|not|galat|arre)\b/.test(n);
+    // follow-ups that only make sense with the previous ops
+    if (prev && !next.bgFill && ops.has('bg_remove')) {
+        const c = n.match(new RegExp(`(#[0-9a-f]{6}\\b|\\b(?:${Object.keys(RE_IMG_COLORS).join('|')})\\b)`));
+        if (c && !/\b(watermark|text|likho|border)\b/.test(n))
+            next.bgFill = c[1].startsWith('#') ? c[1].toUpperCase() : RE_IMG_COLORS[c[1]];
+    }
+    if (prev && ops.has('watermark') && next.wmText === undefined) {
+        const p = readWmPos(n);
+        if (p)
+            next.wmPos = p;
+    }
+    if (prev && ops.has('text') && !next.text) {
+        const p = readTextPos(n);
+        if (p)
+            next.textPos = p;
+    }
+    if (no && (next.filter || next.gray || next.bw)) {
+        // "nahi, vintage" replaces the earlier colour look
+        for (const k of ['bw', 'gray', 'filter']) {
+            delete out[k];
+            ops.delete(k);
+        }
+    }
+    const newOps = String(next.ops || '').split(',').filter(Boolean);
+    for (const [k, v] of Object.entries(next)) {
+        if (k === 'ops' || k === 'action')
+            continue;
+        if (out[k] !== v)
+            changed.push(k);
+        out[k] = v;
+    }
+    if (next.bgFill && !newOps.includes('bg_fill'))
+        newOps.push('bg_fill');
+    if (next.wmPos && !newOps.includes('watermark') && ops.has('watermark'))
+        changed.push('wmPos');
+    if (next.bw) {
+        delete out.gray;
+        ops.delete('gray');
+    }
+    if (next.gray) {
+        delete out.bw;
+        ops.delete('bw');
+    }
+    for (const o of newOps)
+        ops.add(o);
+    if (ops.size)
+        out.ops = [...ops].join(',');
+    out.action = next.action === 'editor' ? 'editor' : (base.action && !newOps.length && !changed.length ? base.action : 'run');
+    return { args: sanitizeEditImageArgs(out), changed: [...new Set(changed)] };
 }

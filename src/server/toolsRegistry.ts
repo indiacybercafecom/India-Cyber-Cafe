@@ -8,7 +8,7 @@
  * Dependency-free: used by the browser and the server.
  */
 import {
-  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, readEditAction, readAngle,
+  isImageFile, isPdfFile, readFormat, readLevel, readOrder, readOrientation, readPageSize, readQuality, readSplitMode, readOfficeTarget, readEditAction, readAngle, readEditImage,
   type FileInfo, type ToolId,
 } from './toolsText.js';
 
@@ -404,6 +404,50 @@ export const EDIT_PDF: ToolDefinition = {
   examples: ['edit pdf', 'pdf rotate karo', 'page 2 ghumao', 'page 3 delete karo', 'page number lagao', 'pdf par sign karna hai'],
 };
 
+export const EDIT_IMAGE: ToolDefinition = {
+  id: 'edit_image',
+  name: 'Edit Image',
+  aliases: ['edit image', 'photo edit', 'edit photo', 'image edit', 'photo ka bg hatao', 'resize photo', 'photo kb me', 'passport photo', 'watermark lagao', 'photo black white'],
+  description: 'Edit ONE photo in the browser: remove background (bgRemove 1, bgKey auto/white), new background colour (bgFill), watermark text (wmText, wmPos), text on photo (text, textPos), resize (width/height or preset passport/photo-200/sign/ssc-photo/insta), file size limit (maxKB), rotate (left/right/180), flip (h/v), black & white (bw 1), grayscale (gray 1), filter, brightness/contrast/saturation (-100..100), blur, border/padding/radius, output format. action run = do it now; action editor = open the editor for hand work (crop, draw, face blur). ops = comma list of what was asked.',
+  accepts: isImageFile,
+  inputLabel: 'a photo',
+  input: { min: 1, single: true },
+  outputs: ['jpeg', 'png', 'webp'],
+  operations: ['bg_remove', 'bg_fill', 'watermark', 'text', 'max_kb', 'preset', 'resize', 'rotate', 'flip', 'bw', 'gray', 'filter', 'adjust', 'blur', 'pixelate', 'border'],
+  params: [
+    { name: 'action', kind: 'enum', values: ['run', 'editor'], default: 'run', description: 'run = apply the edits now; editor = open the editor with the edits applied (for crop / draw / manual work).', read: s => (readEditImage(s, s).action === 'editor' ? 'editor' : undefined), label: v => (v === 'editor' ? 'Open editor' : 'Apply'), labels: { run: 'Apply', editor: 'Editor' } },
+  ],
+  intentPatterns: [
+    /\b(bg|background|backgrounds)\b[^.]{0,25}?\b(hatao|hata do|hata|remove|nikal do|nikalo|nikal|saaf|delete|erase|cut)\b|\b(remove|hatao|delete)\b[^.]{0,12}?\b(bg|background)\b/,
+    /\b(white|safed)\s*(part|hissa|hisse|area|jagah|portion)\b/,
+    /\b(bg|background)\b\s*(?:ko\s+|ka\s+|color\s+|colour\s+)?(white|black|blue|red|green|yellow|orange|purple|pink|gray|grey|safed|neela|laal|lal|transparent|#[0-9a-f]{3,6})\b|\b(white|black|blue|red|green|yellow|safed|neela|transparent)\s+(bg|background)\b/,
+    /\bwatermark\b/,
+    /\b(passport|pasport|ssc photo|form photo|instagram)\b/,
+    /\b\d+(?:\.\d+)?\s*(kb|mb)\b/,
+    /\b\d{2,5}\s*(?:x|×|\*)\s*\d{2,5}\b/,
+    /\b(black\s*(?:and|&|n|aur)?\s*white|b\s*&\s*w|bnw|grayscale|greyscale|gray|grey|monochrome|sepia|vintage|vivid|dramatic|noir|filter)\b/,
+    /\b(mirror|flip)\b/,
+    /\b(bright|brightness|roshni|contrast|saturation|blur|dhundhla|pixelate|round corners?|rounded)\b/,
+    /\b(likho|likh do|caption)\b/,
+    /\b(crop|resize|edit)\b/,
+  ],
+  synonyms: /\b(bg|background|watermark|passport|crop|resize|mirror|flip|blur|grayscale|sepia|vintage|bright|contrast|likho|edit)\b/,
+  messages: {
+    needInput: 'Attach a photo with + first.',
+    wrongInput: 'This is a PDF. To edit a PDF, type "edit pdf".',
+  },
+  ui: { button: 'Edit Image', icon: 'image' },
+  accept: 'image/*,.jpg,.jpeg,.png,.webp',
+  category: 'image',
+  slug: 'edit-image',
+  route: '/tools/image/edit-image',
+  outputKind: 'image',
+  limits: { maxFiles: 1, maxSizeMB: 40 },
+  status: 'live',
+  hideSeoSections: true,
+  examples: ['photo ka background hatao', 'white part remove karo', 'is photo par watermark India Cyber Cafe lagao', 'passport size bana do', 'photo 50 kb me chahiye', 'black and white karo', 'photo ko left ghumao', 'bg blue kar do', 'upar likho Happy Birthday', 'फोटो का बैकग्राउंड हटाओ'],
+};
+
 const REGISTRY = new Map<string, ToolDefinition>();
 export function registerTool(def: ToolDefinition): void {
   if (!def.id || !Array.isArray(def.params)) throw new Error('Invalid tool definition');
@@ -422,6 +466,7 @@ registerTool(PDF_TO_OFFICE);
 registerTool(PROTECT_PDF);
 registerTool(UNLOCK_PDF);
 registerTool(EDIT_PDF);
+registerTool(EDIT_IMAGE);
 
 /** Default args for a tool. */
 export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {
