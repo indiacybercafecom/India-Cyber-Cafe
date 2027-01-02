@@ -60,7 +60,7 @@ export default function EditImage() {
       setFile({ name: f.name, type: f.type, size: f.size, full });
       setState(DEFAULT_STATE);
       setFormat(defaultFormat(f.type, f.name));
-      setEditorTab('crop');
+      setEditorTab('select');
     } catch (e: any) {
       setError(e?.message || 'This image could not be opened. Please check the file.');
     } finally {
@@ -129,13 +129,13 @@ export default function EditImage() {
               <p className="text-xs text-slate-500 tabular">{file.full.width} × {file.full.height} px · {formatSize(file.size)}{edits ? ` · ${edits} edit${edits === 1 ? '' : 's'}` : ''}</p>
             </div>
             <div className="flex gap-2 w-full sm:w-auto">
-              <button type="button" onClick={() => setEditorTab('crop')} className="btn-primary min-h-10 px-4 flex-1 sm:flex-none"><Maximize2 className="w-4 h-4" /> Open editor</button>
+              <button type="button" onClick={() => setEditorTab('select')} className="btn-primary min-h-10 px-4 flex-1 sm:flex-none"><Maximize2 className="w-4 h-4" /> Open editor</button>
               <button type="button" onClick={reset} className="btn-outline min-h-10 px-4"><X className="w-4 h-4" /> Close</button>
             </div>
           </div>
 
           <div className="rounded-2xl border border-line bg-white p-3 sm:p-4 shadow-sm">
-            <button type="button" onClick={() => setEditorTab('crop')} className="block w-full rounded-xl overflow-hidden border border-line"
+            <button type="button" onClick={() => setEditorTab('select')} className="block w-full rounded-xl overflow-hidden border border-line"
               style={{ background: 'repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% / 16px 16px' }} aria-label="Open editor">
               {previewUrl ? <img src={previewUrl} alt="Edited preview" className="block mx-auto max-h-[420px] w-auto max-w-full object-contain" /> : <span className="block py-16 text-sm text-slate-400">Loading...</span>}
             </button>

@@ -56,7 +56,7 @@ interface Drag {
   orig?: Box; points?: number[]; moved?: boolean; baseSize?: number;
 }
 
-export default function ImageCanvasEditor({ full, name, state: initial, logos, startTab = 'crop', onClose }: Props) {
+export default function ImageCanvasEditor({ full, name, state: initial, logos, startTab = 'select', onClose }: Props) {
   const [s, setS] = useState<ImgState>(initial);
   const [tab, setTab] = useState<Tab>(startTab);
   const [selected, setSelected] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
         const img = compare ? preview : isCrop ? geoStage(preview, s) : renderImage(preview, s, k, 'full', { skipObjects: editingId, logos });
         c.width = img.width; c.height = img.height;
         const x = c.getContext('2d')!; x.clearRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
-      } catch { /* keep last frame */ }
+      } catch (err) { console.error("render", err); }
     });
     return () => cancelAnimationFrame(raf);
   }, [s, isCrop, editingId, compare, preview, k, logos]);

@@ -85,6 +85,7 @@ export function geoStage(src: Src, s: Pick<ImgState, 'rot' | 'flipH' | 'flipV' |
   x.rotate((s.rot * Math.PI) / 180);
   x.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
   x.drawImage(src, -w / 2, -h / 2);
+  x.setTransform(1, 0, 0, 1, 0, 0);
   if (s.angle) {
     const g = straightenSize(r.w, r.h, s.angle);
     const c2 = makeCanvas(g.w, g.h);
@@ -94,6 +95,7 @@ export function geoStage(src: Src, s: Pick<ImgState, 'rot' | 'flipH' | 'flipV' |
     x.rotate((s.angle * Math.PI) / 180);
     x.imageSmoothingQuality = 'high';
     x.drawImage(c, -r.w / 2, -r.h / 2);
+    x.setTransform(1, 0, 0, 1, 0, 0);
     c = c2;
   }
   return c;
@@ -149,6 +151,7 @@ export function renderImage(base: Src, s: ImgState, k = 1, stage: 'geo' | 'conte
 
   // overlay objects
   const x = ctx2d(content);
+  x.setTransform(1, 0, 0, 1, 0, 0);
   for (const o of s.objects) if (o.id !== opts.skipObjects) drawObj(x, o, W, H, opts.logos);
 
   // watermark
