@@ -50,7 +50,7 @@ interface Props {
 }
 
 interface Drag {
-  kind: 'move' | 'resize' | 'create' | 'pen' | 'crop-move' | 'crop-resize';
+  kind: 'move' | 'resize' | 'create' | 'pen' | 'crop-move' | 'crop-resize' | 'rotate';
   id?: string; handle?: string;
   sx: number; sy: number;
   orig?: Box; points?: number[]; moved?: boolean; baseSize?: number;
@@ -251,6 +251,7 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
     begin();
     if (isCrop) { drag.current = { kind: 'crop-resize', handle, sx: p.x, sy: p.y, orig: cropBox }; return; }
     if (!sel) return;
+    if (handle === 'rot') { drag.current = { kind: 'rotate', id: sel.id, handle, sx: p.x, sy: p.y, orig: { x: sel.x, y: sel.y, w: sel.w, h: sel.h } }; return; }
     drag.current = { kind: 'resize', id: sel.id, handle, sx: p.x, sy: p.y, orig: { x: sel.x, y: sel.y, w: sel.w, h: sel.h }, baseSize: sel.type === 'text' ? sel.size : undefined };
   };
 
@@ -285,6 +286,15 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
     }
     const o = s.objects.find(x => x.id === d.id); if (!o || !d.orig) return;
     const g = d.orig;
+    if (d.kind === 'rotate' && o.type === 'text') {
+      // angle from the box centre to the finger, in real pixels (snaps to 0 / ±90 / 180 within 4°)
+      const cx = (g.x + g.w / 2) * content.w, cy = (g.y + g.h / 2) * content.h;
+      let deg = (Math.atan2(p.y * content.h - cy, p.x * content.w - cx) * 180) / Math.PI + 90;
+      deg = ((deg + 540) % 360) - 180;
+      for (const snap of [-180, -90, 0, 90, 180]) if (Math.abs(deg - snap) < 4) deg = snap === -180 ? 180 : snap;
+      patchObj(o.id, { angle: Math.round(deg) } as Partial<ImgTextObj>, false);
+      return;
+    }
     if (d.kind === 'move') { patchObj(o.id, { x: clamp(g.x + dx, -g.w * 0.8, 1 - g.w * 0.2), y: clamp(g.y + dy, -g.h * 0.8, 1 - g.h * 0.2) }, false); return; }
     let { x, y, w, h } = g; const hd = d.handle!;
     if (hd.includes('r')) w = Math.max(0.02, g.w + dx);
@@ -608,19 +618,61 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
     }
   })();
 
+  /* ---------- pinch zoom on the canvas (two fingers) ---------- */
+  const zoomRef = useRef(zoom); zoomRef.current = zoom;
+  useEffect(() => {
+    const el = areaRef.current; if (!el) return;
+    let start = 0; let startZoom = 1;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      drag.current = null; setLive(null);
+      start = dist(e.touches); startZoom = zoomRef.current;
+      e.preventDefault();
+    };
+    const onMoveT = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !start) return;
+      e.preventDefault();
+      const z = clamp(+(startZoom * (dist(e.touches) / start)).toFixed(2), 0.5, 4);
+      if (z !== zoomRef.current) setZoom(z);
+    };
+    const onEndT = (e: TouchEvent) => { if (e.touches.length < 2) start = 0; };
+    el.addEventListener('touchstart', onStart, { passive: false, capture: true });
+    el.addEventListener('touchmove', onMoveT, { passive: false, capture: true });
+    el.addEventListener('touchend', onEndT, { capture: true });
+    el.addEventListener('touchcancel', onEndT, { capture: true });
+    return () => {
+      el.removeEventListener('touchstart', onStart, { capture: true } as any);
+      el.removeEventListener('touchmove', onMoveT, { capture: true } as any);
+      el.removeEventListener('touchend', onEndT, { capture: true } as any);
+      el.removeEventListener('touchcancel', onEndT, { capture: true } as any);
+    };
+  }, []);
+
   /* ---------- text editing box ---------- */
   const editing = s.objects.find(o => o.id === editingId && o.type === 'text') as ImgTextObj | undefined;
 
-  const handles = (box: Box, onlyCorners = false) => {
+  // 44px touch area around each visible dot (easy to grab on mobile)
+  const handles = (box: Box, onlyCorners = false, rotate = false) => {
     const list = onlyCorners ? ['tl', 'tr', 'bl', 'br'] : ['tl', 'tr', 'bl', 'br', 't', 'b', 'l', 'r'];
-    return list.map(hd => {
+    const dots = list.map(hd => {
       const left = hd.includes('l') ? 0 : hd.includes('r') ? 100 : 50;
       const top = hd.includes('t') ? 0 : hd.includes('b') ? 100 : 50;
       return (
-        <span key={hd} onPointerDown={e => onHandleDown(e, hd)} onPointerMove={onMove} onPointerUp={onUp}
-          className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-white border-2 border-navy shadow" style={{ left: `${left}%`, top: `${top}%`, touchAction: 'none', cursor: 'pointer', pointerEvents: 'auto' }} />
+        <span key={hd} onPointerDown={e => onHandleDown(e, hd)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          className="absolute w-11 h-11 -ml-[22px] -mt-[22px] flex items-center justify-center" style={{ left: `${left}%`, top: `${top}%`, touchAction: 'none', cursor: 'pointer', pointerEvents: 'auto' }}>
+          <span className="w-4 h-4 rounded-full bg-white border-2 border-navy shadow pointer-events-none" />
+        </span>
       );
     });
+    if (rotate) dots.push(
+      <span key="rot" onPointerDown={e => onHandleDown(e, 'rot')} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        className="absolute w-11 h-11 -ml-[22px] flex items-center justify-center" style={{ left: '50%', top: -56, touchAction: 'none', cursor: 'grab', pointerEvents: 'auto' }} aria-label="Rotate text" title="Rotate">
+        <span className="w-6 h-6 rounded-full bg-white border-2 border-primary shadow pointer-events-none flex items-center justify-center text-[13px] leading-none text-navy">↻</span>
+      </span>,
+    );
+    void box;
+    return dots;
   };
 
   return createPortal(
@@ -664,7 +716,7 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
       </div>
 
       {/* canvas */}
-      <div ref={areaRef} className="relative flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y pinch-zoom' }}>
+      <div ref={areaRef} className="relative flex-1 overflow-auto" style={{ touchAction: 'pan-x pan-y' }}>
         <div className="min-h-full min-w-full flex items-center justify-center p-3" style={{ width: cssW + 24 > area.w ? cssW + 24 : undefined, height: cssH + 24 > area.h ? cssH + 24 : undefined }}>
           <div className="relative shadow-lg" style={{ width: cssW, height: cssH, background: 'repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% / 16px 16px' }}>
             <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
@@ -688,8 +740,8 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
                 </>
               )}
               {!isCrop && !compare && sel && !editing && (
-                <div className="absolute border-2 border-dashed border-primary pointer-events-none" style={{ left: `${sel.x * 100}%`, top: `${sel.y * 100}%`, width: `${sel.w * 100}%`, height: `${sel.h * 100}%` }}>
-                  {handles(sel, sel.type === 'image' || sel.type === 'draw')}
+                <div className="absolute border-2 border-dashed border-primary pointer-events-none" style={{ left: `${sel.x * 100}%`, top: `${sel.y * 100}%`, width: `${sel.w * 100}%`, height: `${sel.h * 100}%`, transform: sel.type === 'text' && sel.angle ? `rotate(${sel.angle}deg)` : undefined }}>
+                  {handles(sel, sel.type === 'image' || sel.type === 'draw', sel.type === 'text')}
                 </div>
               )}
               {!isCrop && tab === 'blur' && !compare && s.objects.filter(o => (o.type === 'blur' || o.type === 'pixelate') && o.id !== selected).map(o => (
