@@ -91,6 +91,44 @@ export function isSupportedConverterFile(f: { name: string; type: string }): boo
     || /\.(jpe?g|png|webp|avif|svg|gif|bmp|ico)$/.test(n);
 }
 
+export const OUTPUT_FORMATS: ImageConvertFormat[] = ['jpeg', 'png', 'webp', 'avif', 'ico'];
+
+/** Map a detected input format label to an output ImageConvertFormat, or null for input-only types (SVG, GIF, BMP, IMG). */
+export function inputLabelToOutputFormat(label: string): ImageConvertFormat | null {
+  switch (label) {
+    case 'JPG': return 'jpeg';
+    case 'PNG': return 'png';
+    case 'WebP': return 'webp';
+    case 'AVIF': return 'avif';
+    case 'ICO': return 'ico';
+    default: return null;
+  }
+}
+
+/**
+ * Return the output format to disable when every uploaded file has the exact same
+ * image type and that type is one of the output formats.
+ * Returns null for empty batches, mixed batches (e.g. JPG + PNG), or input-only types.
+ */
+export function getDisabledOutputFormat(files: { name: string; type: string }[]): ImageConvertFormat | null {
+  if (!files.length) return null;
+  const uniqueLabels = new Set(files.map(detectInputFormat));
+  if (uniqueLabels.size !== 1) return null;
+  const [onlyLabel] = uniqueLabels;
+  return inputLabelToOutputFormat(onlyLabel);
+}
+
+/** Pick a valid fallback output format that is neither disabled nor unsupported (e.g. AVIF). */
+export function pickFallbackOutputFormat(
+  disabledFormat: ImageConvertFormat | null,
+  avifOk = true,
+): ImageConvertFormat {
+  const preferred: ImageConvertFormat[] = disabledFormat === 'jpeg'
+    ? ['png', 'webp', 'ico', 'avif']
+    : ['jpeg', 'png', 'webp', 'ico', 'avif'];
+  return preferred.find(f => f !== disabledFormat && (f !== 'avif' || avifOk)) ?? 'png';
+}
+
 /* ---------------- Pure JS ICO codec (zero dependencies, Node-testable) ---------------- */
 
 export interface IcoEntry {
