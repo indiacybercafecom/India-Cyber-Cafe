@@ -12,7 +12,7 @@
  *   remove   "page 3 hatao", "except 3", "3 ko chhod ke"        -> previous - these
  */
 
-export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office' | 'protect_pdf' | 'unlock_pdf' | 'edit_pdf';
+export type ToolId = 'pdf_to_image' | 'images_to_pdf' | 'merge_pdf' | 'split_pdf' | 'compress_pdf' | 'pdf_to_office' | 'protect_pdf' | 'unlock_pdf' | 'edit_pdf' | 'edit_image';
 export interface PdfToImageArgs { format: 'jpeg' | 'png'; quality: 'normal' | 'high'; pages: string; fileIndex: number }
 export interface ImagesToPdfArgs { pageSize: 'a4' | 'fit'; orientation: 'auto' | 'portrait' | 'landscape'; turns?: string; order: 'as_uploaded' | 'reverse' | 'by_name'; sequence?: string }
 /** each = every page its own PDF; extract = chosen pages as ONE PDF; groups = "1-3;4-6" each group its own PDF. */
@@ -24,6 +24,31 @@ export interface ProtectPdfArgs { fileIndex: number }
 export interface UnlockPdfArgs { fileIndex: number }
 /** rotate = turn `pages`; delete = keep only `pages` (the rest are deleted); numbers = add page numbers; editor = open the full Edit PDF page. */
 export interface EditPdfArgs { action: 'rotate' | 'delete' | 'numbers' | 'editor'; angle: 'right' | 'left' | '180'; pages: string; fileIndex: number }
+/**
+ * Edit Image plan args. Every field is a plain string | number so sanitizePlan can clamp it.
+ * Empty string / 0 = "not asked". ops is a comma list of what was asked (for chips + toasts).
+ */
+export interface EditImageArgs {
+  action?: 'editor' | 'run' | '';
+  ops?: string;
+  rotate?: 'left' | 'right' | '180' | '';
+  flip?: 'h' | 'v' | '';
+  width?: number; height?: number;
+  preset?: 'passport' | 'photo-200' | 'sign' | 'ssc-photo' | 'insta' | '';
+  maxKB?: number;
+  format?: 'jpeg' | 'png' | 'webp' | '';
+  filter?: 'vivid' | 'warm' | 'cool' | 'vintage' | 'sepia' | 'fade' | 'dramatic' | 'noir' | 'summer' | '';
+  gray?: 0 | 1; bw?: 0 | 1;
+  brightness?: number; contrast?: number; saturation?: number;
+  blur?: number; pixelate?: number;
+  bgRemove?: 0 | 1;
+  bgKey?: string;
+  bgFill?: string;
+  wmText?: string; wmPos?: 'center' | 'tl' | 'tr' | 'bl' | 'br' | 'tile' | '';
+  text?: string; textPos?: 'top' | 'center' | 'bottom' | '';
+  border?: number; padding?: number; radius?: number;
+  fileIndex?: number;
+}
 export type ToolPlan =
   | { tool: 'pdf_to_image'; args: PdfToImageArgs }
   | { tool: 'images_to_pdf'; args: ImagesToPdfArgs }
@@ -33,7 +58,8 @@ export type ToolPlan =
   | { tool: 'pdf_to_office'; args: PdfToOfficeArgs }
   | { tool: 'protect_pdf'; args: ProtectPdfArgs }
   | { tool: 'unlock_pdf'; args: UnlockPdfArgs }
-  | { tool: 'edit_pdf'; args: EditPdfArgs };
+  | { tool: 'edit_pdf'; args: EditPdfArgs }
+  | { tool: 'edit_image'; args: EditImageArgs };
 export type AnyToolPlan = { tool: ToolId; args: Record<string, string | number> };
 export type IntentResult =
   | { kind: 'plan'; plan: ToolPlan; source: 'ai' | 'rules'; note?: string }
@@ -114,6 +140,9 @@ export const VOCAB = new Set<string>([
   'protect', 'lock', 'encrypt', 'secure', 'password', 'unlock', 'decrypt', 'unprotect', 'lagao', 'daalo', 'kholo',
   'edit', 'editor', 'rotate', 'ghumao', 'ghuma', 'left', 'right', 'clockwise', 'anticlockwise', 'delete', 'number', 'numbers', 'numbering',
   'text', 'likho', 'sign', 'signature', 'watermark', 'highlight', 'whiteout', 'karo', 'kar',
+  'background', 'backgrounds', 'white', 'black', 'safed', 'gray', 'grey', 'grayscale', 'greyscale', 'mirror', 'flip', 'blur', 'pixelate',
+  'bright', 'brightness', 'dark', 'contrast', 'saturation', 'colour', 'color', 'vintage', 'sepia', 'vivid', 'warm', 'cool', 'dramatic', 'noir', 'summer',
+  'filter', 'passport', 'crop', 'resize', 'round', 'corner', 'corners', 'padding', 'webp', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'transparent',
   'want', 'need', 'give', 'thanks', 'hello', 'namaste', 'help', 'file', 'files', 'download', 'export', 'extract', 'save', 'tools', 'tool',
 ]);
 /** Common misspellings that edit distance alone would miss or get wrong. */
@@ -125,6 +154,8 @@ const TYPO_MAP: Record<string, string> = {
   hight: 'high', hig: 'high', revers: 'reverse', ulta: 'ulta', sbhi: 'sabhi', saari: 'saare', rest: 'reset', resset: 'reset', setings: 'settings', seting: 'setting',
   compres: 'compress', compresss: 'compress', kompress: 'compress', kompres: 'compress', comprs: 'compress', saiz: 'size', sise: 'size', saze: 'size',
   chota: 'chhota', choti: 'chhoti', ghatao: 'ghatao', hlka: 'halka', hlki: 'halki', jyada: 'zyada', jada: 'zyada', mediam: 'medium',
+  bakground: 'background', bakgraund: 'background', baikgraund: 'background', backgraund: 'background', bckground: 'background', backgroud: 'background',
+  wotermark: 'watermark', watrmark: 'watermark', watermrk: 'watermark', pasport: 'passport', passpot: 'passport', blak: 'black', whit: 'white', gryscale: 'grayscale',
   unlok: 'unlock', unloc: 'unlock', rotat: 'rotate', roatate: 'rotate', rotete: 'rotate', edt: 'edit', eidt: 'edit', delet: 'delete', dlete: 'delete', signatur: 'signature', watermak: 'watermark', protct: 'protect', protekt: 'protect', lok: 'lock', passwrd: 'password', pasword: 'password', passwrod: 'password', pswrd: 'password', pwd: 'password', encryp: 'encrypt',
 };
 function editDistance(a: string, b: string): number {
@@ -158,6 +189,10 @@ export function fixTypos(s: string): string {
 export function normaliseText(t: string): string {
   let s = fixTypos((t || '').toLowerCase().replace(/[०-९]/g, d => DEV_DIGITS[d]));
   const dev: [RegExp, string][] = [
+    // image words first ("पृष्ठभूमि" must not become "page")
+    [/बैकग्राउंड|बेकग्राउंड|पृष्ठभूमि/g, ' background '], [/वॉटरमार्क|वाटरमार्क/g, ' watermark '], [/पासपोर्ट/g, ' passport '],
+    [/केबी/g, ' kb '], [/एमबी/g, ' mb '], [/सफेद|सफ़ेद/g, ' white '], [/श्वेत श्याम|ब्लैक एंड व्हाइट|ब्लैक व्हाइट/g, ' black and white '],
+    [/नीला|नीले|नीली/g, ' blue '], [/लिखो|लिख दो/g, ' likho '],
     [/पेज|पृष्ठ|पन्ना|पन्ने/g, ' page '], [/फोटो|फ़ोटो|तस्वीर|चित्र|इमेज|छवि/g, ' photo '], [/पीडीएफ/g, ' pdf '],
     [/फाइल|फ़ाइल/g, ' file '],
     [/कंप्रेस|कम्प्रेस|कॉम्प्रेस/g, ' compress '], [/साइज|साइज़|साइज़|आकार/g, ' size '],
@@ -492,3 +527,213 @@ export const readOfficeTarget = (s: string) => pickLast<'docx' | 'xlsx' | 'pptx'
   [/\b(powerpoint|power point|ppt|pptx|presentation|slides?|slide show)\b/, 'pptx'],
   [/\b(txt|text file|plain text|notepad|text me|text)\b/, 'txt'],
 ]);
+
+/* ---------------- Edit Image (photo) ---------------- */
+// All readers take normalised text (normaliseText) unless noted. Raw text is needed where the user's own
+// words are copied (watermark / text), so those take the ORIGINAL message.
+
+const BG = '(?:bg|background|backgrounds|baikgraund|bakground)';
+const RM = '(?:hatao|hata do|hata|hatado|remove|removed|nikal do|nikalo|nikal|saaf|saf|delete|erase|mita do|mitao|clear|cut)';
+export const RE_IMG_COLORS: Record<string, string> = {
+  white: '#FFFFFF', safed: '#FFFFFF', black: '#000000', kala: '#000000', kaala: '#000000', blue: '#1E63D6', neela: '#1E63D6', nila: '#1E63D6',
+  red: '#E53935', laal: '#E53935', lal: '#E53935', green: '#2E7D32', hara: '#2E7D32', yellow: '#FDD835', peela: '#FDD835', pila: '#FDD835',
+  orange: '#FB8C00', purple: '#7B1FA2', pink: '#EC407A', gray: '#9E9E9E', grey: '#9E9E9E', 'sky blue': '#4FC3F7', 'light blue': '#90CAF9',
+};
+const COLOR_WORDS = Object.keys(RE_IMG_COLORS).sort((a, b) => b.length - a.length).join('|');
+const RE_COLOR = new RegExp(`(#[0-9a-f]{6}\\b|#[0-9a-f]{3}\\b|\\b(?:${COLOR_WORDS})\\b)`);
+const colorHex = (c: string) => (c.startsWith('#') ? c.toUpperCase() : RE_IMG_COLORS[c] || '');
+
+/** "bg hatao", "background remove karo", "remove background", "white part hata do". */
+export function readBgRemove(s: string): boolean {
+  if (new RegExp(`\\b${BG}\\b[^.]{0,25}?\\b${RM}\\b`).test(s)) return true;
+  if (new RegExp(`\\b${RM}\\b[^.]{0,12}?\\b${BG}\\b`).test(s)) return true;
+  if (/\b(white|safed)\s*(part|hissa|hisse|area|jagah|portion|bg|background|wala|wali|rang|colou?r)\b[^.]{0,40}?\b(hatao|hata do|hata|remove|nikal|nikalo|saaf|delete|transparent)\b/.test(s)) return true;
+  if (/\b(transparent|png cutout|cut out|cutout)\b/.test(s) && !/\bwatermark\b/.test(s)) return true;
+  return false;
+}
+/** Key colour for bg removal: white when the user names the white part, else auto. */
+export function readBgKey(s: string): string | undefined {
+  if (/\b(white|safed)\s*(part|hissa|hisse|area|jagah|portion|wala|wali|rang|colou?r)\b/.test(s)) return 'white';
+  if (/\b(white|safed)\s*(bg|background)\b[^.]{0,25}?\b(hatao|hata|remove|nikal|nikalo|saaf|delete)\b/.test(s)) return 'white';
+  return readBgRemove(s) ? 'auto' : undefined;
+}
+/** New background colour: "background blue karo", "bg ko white kar do", "blue background lagao", "transparent bg". */
+export function readBgFill(s: string): string | undefined {
+  if (/\btransparent\b/.test(s) && new RegExp(`\\b${BG}\\b`).test(s)) return 'transparent';
+  const after = s.match(new RegExp(`\\b${BG}\\b\\s*(?:ko|ka|ki|me|mein|color|colour|rang)?\\s*(?:ko\\s+)?${RE_COLOR.source}\\s*(?:karo|kar do|kardo|kar|lagao|laga do|chahiye|bana|banao|make|rakho|me|mein|do)?`));
+  if (after && !new RegExp(`\\b${RM}\\b`).test(s.slice((after.index || 0) + after[0].length, (after.index || 0) + after[0].length + 10))) return colorHex(after[1]);
+  const before = s.match(new RegExp(`${RE_COLOR.source}\\s*(?:colou?r\\s+(?:ka|ki|wala)?\\s*|rang\\s+(?:ka|ki)?\\s*)?${BG}\\b\\s*(?!\\s*${RM})(?:karo|kar do|lagao|laga do|chahiye|bana|banao|do|add|rakho|me|mein|$)`));
+  if (before && !/\b(white|safed)\b/.test(before[1]) ) return colorHex(before[1]);
+  if (before && /\b(white|safed)\b/.test(before[1]) && /\b(lagao|laga do|chahiye|bana|banao|rakho|karo|kar do)\b/.test(s) && !new RegExp(`\\b${RM}\\b`).test(s)) return '#FFFFFF';
+  return undefined;
+}
+
+/** Watermark text: 'watermark "ICC"', "watermark add karo India Cyber Cafe", "is photo par watermark India Cyber Cafe lagao". */
+export function readWatermark(raw: string): string | undefined {
+  const r = String(raw || '');
+  if (!/watermark|वॉटरमार्क|वाटरमार्क|wotermark|watermak/i.test(r)) return undefined;
+  const q = r.match(/["“”'‘’]([^"“”'‘’]{1,60})["“”'‘’]/);
+  if (q) return q[1].trim();
+  // "watermark India Cyber Cafe lagao" / "watermark lagao India Cyber Cafe" / "watermark add karo ICC"
+  const m = r.match(/(?:watermark|वॉटरमार्क|वाटरमार्क|wotermark|watermak)\s+(.+)$/i);
+  if (!m) return '';
+  let t = m[1];
+  t = t.replace(/^\s*(?:add|lagao|laga do|lagaa do|daalo|dalo|daal do|karo|kar do|lagana hai|chahiye|me|mein|par|pe|of|with|text|:|-)(?:\s+(?:karo|kar do|do|hai))?\s*/i, '');
+  t = t.replace(/\s*\b(?:lagao|laga do|lagaa do|daalo|dalo|daal do|add karo|add kar do|add|karo|kar do|chahiye|please|plz|pls|lagana hai|(?:neeche|niche|upar|bottom|top|center|beech)\s*(?:right|left|daaye|baaye|me|mein)?(?:\s+(?:me|mein))?)\s*$/i, '');
+  t = t.replace(/\s*\b(?:lagao|laga do|daalo|add|karo|kar do)\s*$/i, '').trim();
+  if (!t || /^(lagao|laga do|daalo|add|karo|kar do|chahiye|hai)$/i.test(t)) return '';
+  return t.slice(0, 60);
+}
+/** Watermark position. */
+export function readWmPos(s: string): 'center' | 'tl' | 'tr' | 'bl' | 'br' | 'tile' | undefined {
+  const down = /\b(neeche|niche|bottom|nichle|lower)\b/.test(s); const up = /\b(upar|top|upper)\b/.test(s);
+  const right = /\b(right|daaye|dayen|daen|daayi)\b/.test(s); const left = /\b(left|baaye|bayen|baen|baayi)\b/.test(s);
+  if (/\b(tile|tiled|repeat|poore|pure|all over|har jagah|sab jagah|full photo)\b/.test(s)) return 'tile';
+  if (down && right) return 'br'; if (down && left) return 'bl'; if (up && right) return 'tr'; if (up && left) return 'tl';
+  if (/\b(center|centre|beech|bich|middle)\b/.test(s)) return 'center';
+  if (down) return 'br';
+  return undefined;
+}
+/** Text to write on the photo: "upar likho Happy Birthday", "is par likho ...", 'text add karo "Hello"'. RAW message. */
+export function readPhotoText(raw: string): string | undefined {
+  const r = String(raw || '');
+  if (/watermark/i.test(r)) return undefined;
+  const q = r.match(/["“”‘’]([^"“”‘’]{1,80})["“”‘’]/);
+  if (q && /\b(likho|likh do|likhna|text|write|caption|लिखो|लिख दो)\b/i.test(r)) return q[1].trim();
+  const m = r.match(/(?:likho|likh do|likhna hai|लिखो|लिख दो|write|caption)\s*[:\-]?\s+(.+)$/i)
+    || r.match(/\btext\s+(?:add\s+)?(?:karo|kar do|lagao|daalo|likho)\s*[:\-]?\s+(.+)$/i);
+  if (m) {
+    const t = m[1].replace(/\s*\b(please|plz|pls|karo|kar do|likho)\s*$/i, '').trim();
+    return t ? t.slice(0, 80) : undefined;
+  }
+  const pre = r.match(/^(.+?)\s+(?:likho|likh do|लिखो|लिख दो)\s*$/i);
+  if (pre) {
+    const t = pre[1].replace(/^(?:photo|image|is|isme|is par|is pe|iske|upar|neeche|niche|beech|me|mein|par|pe|top|bottom|center|\s)+/i, '').trim();
+    return t ? t.slice(0, 80) : undefined;
+  }
+  return undefined;
+}
+export function readTextPos(s: string): 'top' | 'center' | 'bottom' | undefined {
+  if (/\b(upar|top|upper)\b/.test(s)) return 'top';
+  if (/\b(neeche|niche|bottom|lower)\b/.test(s)) return 'bottom';
+  if (/\b(beech|bich|center|centre|middle)\b/.test(s)) return 'center';
+  return undefined;
+}
+/** Target file size: "50 kb", "1 mb" -> 1024, "2.5mb". */
+export function readKB(s: string): number | undefined {
+  const m = s.match(/\b(\d+(?:\.\d+)?)\s*(kb|mb)\b/);
+  if (!m) return undefined;
+  const v = Number(m[1]); const kb = Math.round(m[2] === 'mb' ? v * 1024 : v);
+  return kb > 0 && kb <= 50 * 1024 ? kb : undefined;
+}
+/** "200x230", "200 × 230", "200*230 px". */
+export function readSize(s: string): { width: number; height: number } | undefined {
+  const m = s.match(/\b(\d{2,5})\s*(?:x|×|\*|by)\s*(\d{2,5})\b/);
+  if (!m) return undefined;
+  const w = Number(m[1]); const h = Number(m[2]);
+  return w > 0 && h > 0 && w <= 12000 && h <= 12000 ? { width: w, height: h } : undefined;
+}
+export function readPreset(s: string): 'passport' | 'photo-200' | 'sign' | 'ssc-photo' | 'insta' | undefined {
+  if (/\b(passport|pasport|passpot)\b/.test(s)) return 'passport';
+  if (/\bssc\b/.test(s) && /\b(photo|pic|image)\b/.test(s)) return 'ssc-photo';
+  if (/\b(signature|sign|hastakshar|dastakhat)\b/.test(s) && /\b(size|resize|bana|banao|form|chota|chhota|kb)\b/.test(s)) return 'sign';
+  if (/\bform\s*(photo|pic|size)\b/.test(s)) return 'photo-200';
+  if (/\b(insta|instagram)\b/.test(s)) return 'insta';
+  return undefined;
+}
+export function readImgRotate(s: string): 'left' | 'right' | '180' | undefined {
+  if (/\b(seedha|sidha)\s*(karo|kar do|kardo)\b/.test(s)) return undefined; // needs the editor (unknown angle)
+  const rot = /\b(rotate|rotation|ghumao|ghuma|ghumana|ghuma do|palto|palat do|turn|clockwise|anticlockwise|anti clockwise)\b/.test(s);
+  if (/\b(ulta|ulti|upside down)\s*(karo|kar do|kardo|kar)\b/.test(s) && !/\b(left right|mirror|side)\b/.test(s)) return '180';
+  if (!rot && !/\b(90|180|270)\s*(deg|degree|degrees|°)\b/.test(s)) return undefined;
+  if (/\b(180|upside down|ulta|ulti)\b/.test(s)) return '180';
+  if (/\b(left|baaye|bayen|baen|anticlockwise|anti clockwise|counter\s*clockwise|270)\b/.test(s)) return 'left';
+  return 'right';
+}
+export function readFlip(s: string): 'h' | 'v' | undefined {
+  if (/\b(mirror|mirrored|mirror image|flip horizontal|horizontal flip|ulta left right|left right ulta|side badlo|flip)\b/.test(s)) {
+    return /\b(vertical|upar neeche|upside|top bottom)\b/.test(s) ? 'v' : 'h';
+  }
+  return undefined;
+}
+export function readBW(s: string): boolean {
+  return /\b(black\s*(?:and|&|n|aur|or)?\s*white|b\s*&\s*w|b\s*and\s*w|bnw|bw|blak\s*(?:and|&)?\s*white|shwet shyam)\b/.test(s)
+    || /b&w/.test(s);
+}
+export function readGray(s: string): boolean {
+  return /\b(gray|grey|grayscale|greyscale|gryscale|monochrome)\b/.test(s) && !/\b(gray|grey)\s*(bg|background)\b/.test(s) && !/\b(bg|background)\s*(?:ko\s+)?(gray|grey)\b/.test(s);
+}
+export function readImgFilter(s: string) {
+  return pickLast<'vivid' | 'warm' | 'cool' | 'vintage' | 'sepia' | 'dramatic' | 'noir' | 'summer'>(s, [
+    [/\bvintage\b|\bpurana look\b|\bold look\b|\bretro\b/, 'vintage'], [/\bsepia\b/, 'sepia'], [/\bwarm\b/, 'warm'], [/\bcool\b/, 'cool'],
+    [/\bvivid\b/, 'vivid'], [/\bdramatic\b/, 'dramatic'], [/\bnoir\b/, 'noir'], [/\bsummer\b/, 'summer'],
+  ]);
+}
+/** brightness / contrast / saturation nudges (+-30, "zyada" +-50). */
+export function readAdjust(s: string): { brightness?: number; contrast?: number; saturation?: number } {
+  const out: { brightness?: number; contrast?: number; saturation?: number } = {};
+  const amt = /\b(zyada|jyada|bahut|very|much|more|aur)\b/.test(s) ? 50 : 30;
+  const UP = '(?:badhao|badha do|badhaao|increase|up|zyada|jyada|tez|karo|kar do|kardo|more|high)';
+  const DOWN = '(?:kam|ghatao|ghata do|decrease|down|low|less|halka)';
+  if (/\b(roshni|brightness|bright|light|ujala|roshan)\b/.test(s)) {
+    if (new RegExp(`\\b(?:roshni|brightness|bright|light|ujala)\\b\\s*${DOWN}\\b`).test(s)) out.brightness = -amt;
+    else if (/\b(bright|roshni|brightness|ujala|roshan)\b/.test(s)) out.brightness = amt;
+  } else if (/\b(dark|andhera|kala karo|dim)\b/.test(s) && !/\b(bg|background)\b/.test(s)) out.brightness = -amt;
+  if (/\bcontrast\b/.test(s)) out.contrast = new RegExp(`\\bcontrast\\b\\s*${DOWN}\\b`).test(s) ? -amt : amt;
+  if (/\b(saturation|colou?rs?\s+(?:tez|badhao|zyada|bright|vivid|gehra)|rang\s+(?:tez|badhao|gehra))\b/.test(s)) {
+    out.saturation = new RegExp(`\\b(?:saturation|colou?rs?|rang)\\b\\s*${DOWN}\\b`).test(s) ? -amt : amt;
+  }
+  void UP;
+  return out;
+}
+/** Blur: whole-photo blur amount, or 'face' (needs editor box). */
+export function readImgBlur(s: string): 'face' | 'all' | undefined {
+  if (/\b(chehra|chehre|face|muh|number plate|naam)\b[^.]{0,20}\b(chhupao|chupao|hide|blur|dhundhla)\b|\b(blur|hide)\b[^.]{0,10}\b(face|chehra)\b/.test(s)) return 'face';
+  if (/\b(blur|dhundhla|dhundla|dhundhli|dhundli|blurry)\b/.test(s)) return 'all';
+  return undefined;
+}
+export function readImgPixelate(s: string): boolean { return /\b(pixelate|pixel|mosaic)\b/.test(s); }
+export function readBorder(s: string): { border?: number; padding?: number; radius?: number } {
+  const out: { border?: number; padding?: number; radius?: number } = {};
+  if (/\b(border|frame|kinara)\b/.test(s) && !/\b(border|frame)\s*(hatao|remove|mat|nahi)\b/.test(s)) out.border = 3;
+  if (/\b(round|rounded|gol)\s*(corners?|kone|kinare)?\b/.test(s) && /\b(corners?|kone|kinare|round karo|rounded)\b/.test(s)) out.radius = 12;
+  if (/\b(padding|margin|space)\b/.test(s) && /\b(do|add|lagao|chahiye|karo)\b/.test(s)) out.padding = 5;
+  return out;
+}
+export const readImgFormat = (s: string) => pickLast<'jpeg' | 'png' | 'webp'>(s, [[/\bpng\b/, 'png'], [/\bjpe?g\b/, 'jpeg'], [/\bwebp\b/, 'webp']]);
+/** "editor kholo", "crop karna hai", "edit karna hai", "haath se" -> open the editor instead of running. */
+export function readImgEditor(s: string): boolean {
+  return /\b(editor|edit karna|edit karni|edit karo|khud edit|haath se|manually|crop|kaat|kaato|cut karo|draw|sticker|seedha karo|sidha karo|straighten)\b/.test(s)
+    || readImgBlur(s) === 'face';
+}
+
+/** Everything the message says about a photo edit, as plan args (only the keys it mentions). */
+export function readEditImage(raw: string, s?: string): EditImageArgs {
+  const n = s ?? normaliseText(raw);
+  const a: EditImageArgs = {}; const ops: string[] = [];
+  const bgRm = readBgRemove(n);
+  if (bgRm) { a.bgRemove = 1; a.bgKey = readBgKey(n) || 'auto'; ops.push('bg_remove'); }
+  const fill = readBgFill(n);
+  if (fill && !(bgRm && fill === '#FFFFFF' && a.bgKey === 'white')) { a.bgFill = fill; ops.push('bg_fill'); }
+  const wm = readWatermark(raw);
+  if (wm !== undefined) { a.wmText = wm; const p = readWmPos(n); if (p) a.wmPos = p; ops.push('watermark'); }
+  const tx = wm === undefined ? readPhotoText(raw) : undefined;
+  if (tx) { a.text = tx; a.textPos = readTextPos(n) || 'bottom'; ops.push('text'); }
+  const kb = readKB(n) || (/\b(compress|shrink|reduce|size\s+(?:kam|chhota|ghatao)|chhota karo|chhoti karo)\b/.test(n) ? 200 : 0);
+  if (kb) { a.maxKB = kb; ops.push('max_kb'); }
+  const preset = readPreset(n); if (preset) { a.preset = preset; ops.push('preset'); }
+  const size = readSize(n); if (size) { a.width = size.width; a.height = size.height; ops.push('resize'); }
+  const rot = readImgRotate(n); if (rot) { a.rotate = rot; ops.push('rotate'); }
+  const flip = readFlip(n); if (flip) { a.flip = flip; ops.push('flip'); }
+  if (readBW(n)) { a.bw = 1; ops.push('bw'); } else if (readGray(n)) { a.gray = 1; ops.push('gray'); }
+  const f = readImgFilter(n); if (f) { a.filter = f; ops.push('filter'); }
+  const adj = readAdjust(n); if (Object.keys(adj).length) { Object.assign(a, adj); ops.push('adjust'); }
+  const bl = readImgBlur(n); if (bl === 'all') { a.blur = 30; ops.push('blur'); }
+  if (readImgPixelate(n)) { a.pixelate = 30; ops.push('pixelate'); }
+  const bd = readBorder(n); if (Object.keys(bd).length) { Object.assign(a, bd); ops.push('border'); }
+  const fmt = readImgFormat(n); if (fmt) a.format = fmt;
+  if (readImgEditor(n)) a.action = 'editor';
+  else if (ops.length || fmt) a.action = 'run';
+  if (ops.length) a.ops = ops.join(',');
+  return a;
+}
