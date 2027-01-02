@@ -89,3 +89,15 @@ test('sanitizePlan clamps edit_image args', () => {
   assert.equal(p.args.maxKB, 51200); assert.equal(p.args.rotate, undefined); assert.equal(p.args.filter, undefined);
   assert.equal(p.args.brightness, -100); assert.equal(p.args.wmText, 'bICC/b'); assert.equal(p.args.bgFill, '#1E63D6'); assert.equal(p.args.ops, 'bg_fill');
 });
+
+test('Gemini fallback: edit_image declaration + prompt, AI args clamped and ops inferred', async () => {
+  const { geminiToolDeclarations } = await import('./toolsPlanCore');
+  const { buildSystemInstruction } = await import('./toolsIntentService');
+  const d: any = geminiToolDeclarations().find((t: any) => t.name === 'edit_image');
+  assert.ok(d); for (const k of ['bgRemove', 'wmText', 'maxKB', 'preset', 'fileIndex']) assert.ok(d.parameters.properties[k], k);
+  const prompt = buildSystemInstruction();
+  assert.match(prompt, /edit_image/);
+  assert.doesNotMatch(prompt, /coming soon\)?[^\n]*\bedit\b/i);
+  const p: any = sanitizePlan({ tool: 'edit_image', args: { bgRemove: 1, maxKB: 50, wmText: 'ICC' } }, IMG1);
+  assert.equal(p.args.ops, 'bg_remove,watermark,max_kb');
+});

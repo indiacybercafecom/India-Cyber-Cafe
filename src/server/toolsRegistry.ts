@@ -476,6 +476,27 @@ export function defaultArgs(def: ToolDefinition): Record<string, ParamValue> {
   return out;
 }
 
+const only = ' Only if THIS message asks for it.';
+const EDIT_IMAGE_AI_FIELDS: [string, Record<string, unknown>][] = [
+  ['bgRemove', { type: 'integer', enum: [0, 1], description: '1 = remove the background.' + only }],
+  ['bgKey', { type: 'string', description: 'Colour to remove: "auto" or "white" (when the user says the white part).' + only }],
+  ['bgFill', { type: 'string', description: 'New background colour: "transparent", a colour name (white, blue, red...) or #RRGGBB.' + only }],
+  ['wmText', { type: 'string', description: 'Watermark text exactly as the user wrote it.' + only }],
+  ['wmPos', { type: 'string', enum: ['center', 'tl', 'tr', 'bl', 'br', 'tile'], description: 'Watermark position.' + only }],
+  ['text', { type: 'string', description: 'Text to write on the photo, exactly as the user wrote it.' + only }],
+  ['textPos', { type: 'string', enum: ['top', 'center', 'bottom'], description: 'Where the text goes.' + only }],
+  ['maxKB', { type: 'integer', description: 'Maximum file size in KB (1 MB = 1024).' + only }],
+  ['preset', { type: 'string', enum: ['passport', 'photo-200', 'sign', 'ssc-photo', 'insta'], description: 'Ready size.' + only }],
+  ['width', { type: 'integer', description: 'Width in px.' + only }], ['height', { type: 'integer', description: 'Height in px.' + only }],
+  ['rotate', { type: 'string', enum: ['left', 'right', '180'], description: 'Rotate.' + only }],
+  ['flip', { type: 'string', enum: ['h', 'v'], description: 'Mirror: h = left-right, v = upside down.' + only }],
+  ['bw', { type: 'integer', enum: [0, 1], description: '1 = black and white.' + only }], ['gray', { type: 'integer', enum: [0, 1], description: '1 = grayscale.' + only }],
+  ['filter', { type: 'string', enum: ['vivid', 'warm', 'cool', 'vintage', 'sepia', 'fade', 'dramatic', 'noir', 'summer'], description: 'Colour filter.' + only }],
+  ['brightness', { type: 'integer', description: '-100..100.' + only }], ['contrast', { type: 'integer', description: '-100..100.' + only }], ['saturation', { type: 'integer', description: '-100..100.' + only }],
+  ['blur', { type: 'integer', description: 'Blur the whole photo 0..100.' + only }],
+  ['format', { type: 'string', enum: ['jpeg', 'png', 'webp'], description: 'Output format.' + only }],
+];
+
 /** Gemini function declarations built from the registry (only for the fallback). */
 export function geminiToolDeclarations() {
   const tools: any[] = listTools().map(def => ({
@@ -494,6 +515,7 @@ export function geminiToolDeclarations() {
           : { type: 'string', description: `${p.description} Only the pages mentioned in THIS message. Omit if not mentioned.` }]),
         ...(def.params.some(p => p.kind === 'pages') ? [['pages_mode', { type: 'string', enum: ['replace', 'add', 'remove'], description: 'replace = only these pages; add = keep previous and add; remove = previous minus these.' }]] : []),
         ...(def.input.single ? [['fileIndex', { type: 'integer', description: 'Index (0-based) of the file to use.' }]] : []),
+        ...(def.id === 'edit_image' ? EDIT_IMAGE_AI_FIELDS : []),
       ]),
       required: [],
     },

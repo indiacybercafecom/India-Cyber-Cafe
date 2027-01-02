@@ -862,6 +862,44 @@ export function sanitizeEditImageArgs(raw) {
     }
     if (Number.isInteger(a.fileIndex) && Number(a.fileIndex) >= 0)
         out.fileIndex = Number(a.fileIndex);
+    if (!out.ops) {
+        // AI args often skip ops: infer them from the fields that are set
+        const inf = [];
+        if (out.bgRemove === 1)
+            inf.push('bg_remove');
+        if (out.bgFill)
+            inf.push('bg_fill');
+        if (out.wmText !== undefined)
+            inf.push('watermark');
+        if (out.text)
+            inf.push('text');
+        if (out.maxKB)
+            inf.push('max_kb');
+        if (out.preset)
+            inf.push('preset');
+        if (out.width && out.height)
+            inf.push('resize');
+        if (out.rotate)
+            inf.push('rotate');
+        if (out.flip)
+            inf.push('flip');
+        if (out.bw === 1)
+            inf.push('bw');
+        else if (out.gray === 1)
+            inf.push('gray');
+        if (out.filter)
+            inf.push('filter');
+        if (out.brightness || out.contrast || out.saturation)
+            inf.push('adjust');
+        if (out.blur)
+            inf.push('blur');
+        if (out.pixelate)
+            inf.push('pixelate');
+        if (out.border || out.padding || out.radius)
+            inf.push('border');
+        if (inf.length)
+            out.ops = inf.join(',');
+    }
     return out;
 }
 /**
