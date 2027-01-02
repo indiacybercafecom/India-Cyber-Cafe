@@ -7,6 +7,7 @@ export type ExtToolId =
   | 'pdf-to-office'
   | 'protect-pdf'
   | 'unlock-pdf'
+  | 'edit-image'
   | 'image-to-pdf';
 
 export type ExtToolCategory = 'pdf' | 'image';
@@ -100,7 +101,16 @@ export const EXT_TOOL_CATALOG: ExtCatalogItem[] = [
     icon: 'unlock',
     route: '/tools/pdf/unlock-pdf',
   },
-  // Image Tools (1 real)
+  // Image Tools (2 real)
+  {
+    id: 'edit-image',
+    toolId: 'edit-image',
+    category: 'image',
+    title: 'Edit Image',
+    description: 'Crop, resize, bg remove, watermark, text, blur & filters.',
+    icon: 'image',
+    route: '/tools/image/edit-image',
+  },
   {
     id: 'image-to-pdf',
     toolId: 'image-to-pdf',

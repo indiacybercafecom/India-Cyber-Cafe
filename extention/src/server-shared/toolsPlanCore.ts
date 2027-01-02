@@ -16,6 +16,7 @@
 import {
   RE_ALL, applyPages, collectPages, extractPageRequest, isImageFile, isPdfFile, normalisePages, normaliseText, parsePages, VOCAB, readOrientation, readFormat, readPageSize, readOrder, readGroups, DEFAULT_IMG_ARGS, pagesFromText,
   type AgentDecision, type AgentIntentContext, type FileCatalogEntry, type FileInfo, type IntentResult, type PagesMode, type PageRequest, type ToolId, type ToolPlan,
+  sanitizeEditImageArgs, mergeEditImage, readEditImage,
 } from './toolsText.js';
 import { defaultArgs, getTool, listTools, type ParamValue, type ToolDefinition } from './toolsRegistry.js';
 
@@ -75,6 +76,11 @@ export function sanitizePlan(raw: any, files: FileInfo[] = []): ToolPlan | null 
     if (p.kind === 'sequence') { args[p.name] = cleanSequence(a[p.name], files.filter(def.accepts).length); continue; }
     if (p.kind === 'groups') { const g = typeof a[p.name] === 'string' ? a[p.name].replace(/\s+/g, '') : ''; args[p.name] = /^\d+(-\d+)?(,\d+(-\d+)?)*(;\d+(-\d+)?(,\d+(-\d+)?)*)*$/.test(g) ? g : ''; continue; }
     args[p.name] = p.kind === 'turns' ? (typeof a[p.name] === 'string' && /^\d+:[LP](,\d+:[LP])*$/.test(a[p.name]) ? a[p.name] : '') : p.kind === 'pages' ? normalisePages(a[p.name], total) : cleanEnum(def, p.name, a[p.name]) ?? p.default;
+  }
+  if (def.id === 'edit_image') {
+    const extra = sanitizeEditImageArgs(a) as Record<string, ParamValue>;
+    delete extra.fileIndex;
+    Object.assign(args, extra);
   }
   return { tool: def.id, args } as unknown as ToolPlan;
 }
@@ -297,6 +303,20 @@ export function mergeTool(def: ToolDefinition, text: string, files: FileInfo[], 
     }
     if (args.mode === 'each' && changed.includes('mode')) args.pages = 'all';
   }
+  if (def.id === 'edit_image') {
+    const prevImg = prev ? { ...(prev as Record<string, unknown>) } : undefined;
+    const { args: img, changed: ch } = mergeEditImage(prevImg as any, text, s);
+    const fromAi = ai ? sanitizeEditImageArgs(ai) : {};
+    for (const [k, v] of Object.entries(fromAi)) if (k !== 'fileIndex' && (img as any)[k] === undefined) { (img as any)[k] = v; ch.push(k); }
+    const keepIdx = args.fileIndex;
+    for (const k of Object.keys(args)) if (k !== 'fileIndex') delete args[k];
+    Object.assign(args, img, { fileIndex: keepIdx });
+    if (!args.action) args.action = 'run';
+    changed.push(...ch.filter(k => !changed.includes(k)));
+    if (!args.ops && args.action === 'run' && !args.format) {
+      return { changed, result: { kind: 'reply', source: 'rules', message: 'What should I do with the photo? Say "bg hatao", "50 kb me", "passport size" or "watermark lagao".' } };
+    }
+  }
   if (def.id === 'edit_pdf') {
     // a new action starts from all pages ("page 2 ghumao" then "page 3 delete karo")
     if (changed.includes('action') && prev) {
@@ -379,7 +399,7 @@ export function fileMismatch(
   }
   // a tool asked for by name that none of these files can feed ("split" on photos), when no usable tool was asked for
   const usable = listTools().filter(t => files.some(t.accepts));
-  const wanted = listTools().filter(t => !files.some(t.accepts)).map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n)[0];
+  const wanted = listTools().filter(t => t.id !== 'edit_image' && !files.some(t.accepts)).map(t => ({ t, n: scores.get(t.id) || 0 })).sort((a, b) => b.n - a.n)[0];
   if (wanted && wanted.n > 0 && usable.every(t => (scores.get(t.id) || 0) === 0) && wanted.t.id !== 'pdf_to_image' && wanted.t.id !== 'images_to_pdf') {
     return { reason: 'wrong_file_for_tool', message: wanted.t.messages.wrongInput };
   }
@@ -392,7 +412,7 @@ export function fileMismatch(
   }
   // Generic mismatch check for newly registered tools (leaves legacy 2-tool behavior unchanged).
   const ranked = listTools()
-    .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.status !== 'coming_soon')
+    .filter(t => t.id !== 'pdf_to_image' && t.id !== 'images_to_pdf' && t.id !== 'merge_pdf' && t.id !== 'split_pdf' && t.id !== 'edit_image' && t.status !== 'coming_soon')
     .map(t => ({ t, n: scores.get(t.id) || 0 }))
     .filter(x => x.n > 0)
     .sort((a, b) => b.n - a.n);
@@ -470,6 +490,7 @@ const reply = (message: string, offerButtons?: boolean): IntentResult => ({ kind
 const HELLO = () => {
   const names = joinNames(listTools().filter(t => t.status !== 'coming_soon').map(t => t.name));
   const full = `Hi! I can do ${names}. Attach a file with +.`;
+  if (full.length > 160 && `Hi! I can do ${names}.`.length <= 160) return `Hi! I can do ${names}.`;
   return full.length <= 160 ? full : `Hi! I can do ${listTools().filter(t => t.status !== 'coming_soon').length} PDF & image tools. Attach a file with +.`;
 };
 
@@ -510,6 +531,32 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
     for (const p of def.params) if (!onlyPages || p.kind === 'pages') args[p.name] = p.default;
     const plan = sanitizePlan({ tool: def.id, args }, files)!;
     return R('RESOLVED', { kind: 'plan', source: 'rules', plan, note: onlyPages ? 'Page selection reset to all pages.' : 'Settings reset to default.' }, 'reset');
+  }
+
+  // Edit Image: one photo + a photo edit ("bg hatao", "50 kb me", "passport size", "watermark lagao ICC").
+  // Runs before the Images-to-PDF readers so photo edits never turn into PDF settings.
+  {
+    const imgs = files.filter(isImageFile); const pdfs = files.filter(isPdfFile);
+    const ask = readEditImage(text, s);
+    const ops = String(ask.ops || '').split(',').filter(Boolean);
+    const IMG_ONLY = ['bg_remove', 'bg_fill', 'preset', 'bw', 'gray', 'filter', 'flip', 'adjust', 'blur', 'pixelate', 'border'];
+    const imgOnly = ops.some(o => IMG_ONLY.includes(o)) || /\b(photo|image|pic|tasveer|selfie)\b/.test(s) && (ops.length > 0 || ask.action === 'editor');
+    const pdfWords = /\b(pdf|pdfs|combine|merge|jodo|jod do|join|together|ek file)\b/.test(s);
+    const weakOnly = ops.every(o => o === 'max_kb' || o === 'rotate' || o === 'resize');
+    const prevImg = previous?.tool === 'edit_image';
+    const follow = prevImg && imgs.length > 0 && !pdfWords && mergeEditImage(previous!.args as any, text, s).changed.length > 0;
+    const asked = ops.length > 0 || ask.action === 'editor' || (!!ask.format && imgs.length === 1 && !pdfs.length);
+    if (!pdfWords && !RE_PDF_ONLY_WORDS.test(s) && (asked || follow)) {
+      const def = getTool('edit_image')!;
+      if (!files.length) {
+        if (imgOnly) return R('NEEDS_CLARIFICATION', reply(def.messages.needInput), 'no_files');
+      } else if (imgs.length && (imgs.length === 1 || !weakOnly || prevImg || imgOnly)) {
+        const out = mergeTool(def, text, files, previous);
+        return R(out.result.kind === 'plan' ? 'RESOLVED' : 'NEEDS_CLARIFICATION', out.result, follow && !asked ? 'edit_image_followup' : 'edit_image');
+      } else if (pdfs.length && !imgs.length && imgOnly && ops.some(o => IMG_ONLY.includes(o))) {
+        return R('NEEDS_CLARIFICATION', reply(def.messages.wrongInput, true), 'wrong_file_for_edit_image');
+      }
+    }
   }
 
   // orientation: "landscape karo", "1 ko landscape", "pehli photo aadi", "1 landscape 2 portrait",
@@ -663,7 +710,7 @@ export function resolveLocal(text: string, files: FileInfo[], stateOrPlan?: Chat
 
   // which tools can run on these files?
   // a tool needing more files than attached (Merge PDF with 1 PDF) only counts when asked for by name
-  const candidates = tools.filter(t => files.some(t.accepts) && (files.filter(t.accepts).length >= t.input.min || (scores.get(t.id) || 0) > 0));
+  const candidates = tools.filter(t => (t.id !== 'edit_image' || previous?.tool === 'edit_image') && files.some(t.accepts) && (files.filter(t.accepts).length >= t.input.min || (scores.get(t.id) || 0) > 0));
   let def: ToolDefinition | undefined;
   if (candidates.length === 1) {
     def = candidates[0];

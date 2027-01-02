@@ -3,6 +3,7 @@
  * Zero dependency on India Cyber Cafe's local browser tools.
  */
 import { apiUrl } from './apiConfig';
+import { fetchPublicToolsConfig, setCachedToolsConfig } from './toolsConfig';
 
 export interface IlovePlanResponse {
   group: 'pdf' | 'img';
@@ -61,6 +62,10 @@ export async function planIloveCommand(
   activeIds: string[],
   signal?: AbortSignal,
 ): Promise<{ ok: true; plan: IlovePlanResponse } | { ok: false; error: string }> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.ilovepdfEnabled) {
+    return { ok: false, error: 'iLovePDF API is turned OFF by admin. Local tools are working normally.' };
+  }
   const res = await fetch(apiUrl('/api/ilovepdf/plan'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -68,6 +73,8 @@ export async function planIloveCommand(
     signal,
   });
   const data = await res.json().catch(() => ({}));
+  if (data?.code === 'ILOVEPDF_DISABLED') setCachedToolsConfig({ ilovepdfEnabled: false });
+  if (data?.code === 'GEMINI_DISABLED') setCachedToolsConfig({ geminiEnabled: false });
   if (!res.ok || !data?.success || !data?.plan) {
     return {
       ok: false,
@@ -82,6 +89,10 @@ export async function runIloveCommand(
   files: File[],
   signal?: AbortSignal,
 ): Promise<{ ok: true; result: IloveRunResult } | { ok: false; error: string }> {
+  const cfg = await fetchPublicToolsConfig(true);
+  if (!cfg.ilovepdfEnabled) {
+    return { ok: false, error: 'iLovePDF API is turned OFF by admin. Local tools are working normally.' };
+  }
   const form = new FormData();
   form.append('plan', JSON.stringify({ tool: plan.tool, params: plan.params }));
   for (const f of files) {
@@ -93,6 +104,7 @@ export async function runIloveCommand(
     signal,
   });
   const data = await res.json().catch(() => ({}));
+  if (data?.code === 'ILOVEPDF_DISABLED') setCachedToolsConfig({ ilovepdfEnabled: false });
   if (!res.ok || !data?.success) {
     return {
       ok: false,
@@ -159,23 +171,11 @@ export interface IloveTestResult {
 }
 
 export async function runIloveTest(): Promise<IloveTestResult> {
-  try {
-    const res = await fetch(apiUrl('/api/ilovepdf/test'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    });
-    const data = await res.json().catch(() => null);
-    if (!data) {
-      return { success: false, code: 'BAD_RESPONSE', error: `Server answered ${res.status} without JSON.` };
-    }
-    return data as IloveTestResult;
-  } catch (e: any) {
-    return { success: false, code: 'NETWORK', error: String(e?.message || e) };
-  }
+  return { success: false, code: 'ADMIN_ONLY', error: 'Only admin can run ilovepdf-test.' };
 }
 
 export function formatIloveTest(r: IloveTestResult): string {
+  if (r.code === 'ADMIN_ONLY') return '🔒 Only admin can run ilovepdf-test.';
   const head = r.success ? '✅ iLovePDF test passed' : '❌ iLovePDF test failed';
   const lines = [head];
   if (r.ms !== undefined) lines.push(`Total time: ${r.ms} ms`);
