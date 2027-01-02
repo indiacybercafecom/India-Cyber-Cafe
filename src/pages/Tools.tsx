@@ -126,7 +126,7 @@ export function Tools() {
       <CardGrid
         cards={[
           { id: 'pdf', title: 'PDF Tools', description: 'Edit, convert, merge, split and compress PDFs.', icon: 'file-text', to: '/tools/pdf' },
-          { id: 'image', title: 'Image Tools', description: 'Combine JPG, PNG, and WebP photos into one PDF.', icon: 'image', to: '/tools/image' },
+          { id: 'image', title: 'Image Tools', description: 'Edit photos and combine JPG, PNG, and WebP into one PDF.', icon: 'image', to: '/tools/image' },
           comingSoon('soon-1'),
         ]}
       />
@@ -168,8 +168,8 @@ export function ImageTools() {
       <PageHeader title={seoPage.heading} subtitle={seoPage.subtitle} />
       <CardGrid
         cards={[
+          { id: 'edit-image', title: 'Edit Image', description: 'Crop, resize, rotate, filters, text, blur, watermark, background.', icon: 'image', to: '/tools/image/edit-image' },
           { id: 'image-to-pdf', title: 'Images to PDF', description: 'Combine photos into one PDF file.', icon: 'file-text', to: '/tools/image/image-to-pdf' },
-          comingSoon('image-soon'),
         ]}
       />
     </div>
