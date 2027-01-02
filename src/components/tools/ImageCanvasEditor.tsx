@@ -19,12 +19,13 @@ import {
 } from '../../utils/tools/editImageModel';
 import { geoStage, loadImage, measureTextH, pickColor, renderImage, scaleTo, IMG_FONT_CSS, type Src } from '../../utils/tools/editImage';
 
-export type Tab = 'crop' | 'rotate' | 'resize' | 'adjust' | 'filters' | 'text' | 'draw' | 'blur' | 'watermark' | 'logo' | 'background' | 'border';
+export type Tab = 'select' | 'crop' | 'rotate' | 'resize' | 'adjust' | 'filters' | 'text' | 'draw' | 'blur' | 'watermark' | 'logo' | 'background' | 'border';
 type DrawMode = 'pen' | 'marker' | 'rect' | 'ellipse' | 'arrow' | 'line';
 type BlurMode = 'blur' | 'pixelate';
 
 const COLORS = ['#000000', '#FFFFFF', '#000080', '#1D4ED8', '#DC2626', '#15803D', '#E87516', '#FACC15', '#7C3AED'];
 const TABS: { id: Tab; label: string; icon: any }[] = [
+  { id: 'select', label: 'Select', icon: MousePointer2 },
   { id: 'crop', label: 'Crop', icon: Crop },
   { id: 'rotate', label: 'Rotate', icon: RotateCw },
   { id: 'resize', label: 'Resize', icon: Scaling },
@@ -405,6 +406,9 @@ export default function ImageCanvasEditor({ full, name, state: initial, logos, s
 
   const panel = (() => {
     switch (tab) {
+      case 'select': return (
+        <span className="text-[11px] text-slate-500 shrink-0">{s.objects.length ? 'Tap any text, logo, drawing or box to move, resize or delete it' : 'Nothing added yet. Use Text, Draw, Blur or Logo'}</span>
+      );
       case 'crop': return (
         <>
           {CROP_RATIOS.map(r => <Chip key={r.id} active={ratio === r.id} onClick={() => setRatioChip(r.id)}>{r.label}</Chip>)}
