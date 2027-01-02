@@ -303,6 +303,11 @@ export function ToolsAiChat() {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const openPdf = (blob: Blob, name: string) => setViewer({ kind: 'pdf', url: URL.createObjectURL(blob), blob, name });
   const isOpen = viewer !== null;
+  // edited photo (file card) -> same full-screen image viewer as page images
+  const openImgFile = (m: { blob: Blob; name: string; url?: string }) => {
+    const url = m.url || URL.createObjectURL(m.blob);
+    setViewer({ kind: 'img', pages: [{ index: 1, url, blob: m.blob } as any], start: 0, base: baseName(m.name), ext: (m.name.split('.').pop() || 'img').toLowerCase(), title: m.name, fileName: m.name, tempUrl: m.url ? undefined : url });
+  };
   // phone/browser Back closes the viewer: push a history entry on open, close on popstate
   useEffect(() => {
     if (!isOpen) return;
@@ -1404,9 +1409,10 @@ export function ToolsAiChat() {
             if (m.role === 'file') return (
               <div key={m.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-xl border border-green-200 text-sm min-w-0">
                 {m.url && /^image\//.test(m.blob.type)
-                  ? <img src={m.url} alt={m.name} className="w-12 h-12 rounded-xl object-cover bg-white border border-green-200 shrink-0" />
+                  ? <img src={m.url} alt={m.name} role="button" tabIndex={0} title="View" onClick={() => openImgFile(m)} onKeyDown={e => { if (e.key === 'Enter') openImgFile(m); }}
+                      className="w-12 h-12 rounded-xl object-cover bg-white border border-green-200 shrink-0 cursor-zoom-in" />
                   : <span className="w-10 h-10 rounded-xl bg-white border border-green-200 text-navy flex items-center justify-center shrink-0"><IconRenderer name="file-text" className="w-5 h-5" /></span>}
-                <span className="flex-1 min-w-0">
+                <span className={`flex-1 min-w-0 ${m.url && /^image\//.test(m.blob.type) ? 'cursor-zoom-in' : ''}`} onClick={() => { if (m.url && /^image\//.test(m.blob.type)) openImgFile(m); }}>
                   <span className="block font-semibold text-navy truncate">{m.name}</span>
                   <span className="block text-xs text-slate-500 tabular mt-0.5"><span className="text-green-600 font-bold">✓</span> {m.meta}</span>
                 </span>
